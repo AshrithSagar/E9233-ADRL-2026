@@ -5,7 +5,10 @@ description = "Representation Learning"
 readme = "README.md"
 authors = [{ name = "Ashrith Sagar", email = "ashrithy@iisc.ac.in" }]
 requires-python = ">=3.14"
-dependencies = ["plum-dispatch>=2.9.0"]
+dependencies = [
+    "plum>=2.9.0",
+    "plum-dispatch>=2.9.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.6,<0.13.0"]
