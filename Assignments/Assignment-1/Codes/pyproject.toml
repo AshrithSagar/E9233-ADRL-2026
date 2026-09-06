@@ -1,0 +1,36 @@
+[project]
+name = "adrl-a1"
+version = "0.1.0"
+description = "E9233: Advanced Deep Representation Learning; Assignment-1"
+authors = [{ name = "Ashrith Sagar", email = "ashrithy@iisc.ac.in" }]
+requires-python = ">=3.14"
+dependencies = [
+    "matplotlib>=3.11.1",
+    "numpy>=2.5.2",
+    "rich>=15.0.0",
+    "typingkit",
+]
+
+[dependency-groups]
+lint = ["ruff>=0.16.6"]
+test = ["pytest>=9.1.1", "pytest-memray>=1.10.0"]
+typecheck = [
+    "basedpyright>=1.39.10",
+    "mypy[mypyc]>=2.3.1",
+    "pycroscope>=0.5.0",
+    "pyrefly>=1.2.0",
+    "pyright>=1.1.411",
+    "ty>=0.0.78",
+    "zuban>=0.9.3",
+]
+
+[tool.basedpyright]
+reportAny = false
+reportExplicitAny = false
+reportUnusedCallResult = false
+
+[tool.ruff.lint]
+ignore = ["F403", "F405"]
+
+[tool.uv.sources]
+typingkit = { git = "https://github.com/AshrithSagar/typingkit.git", rev = "main" }
