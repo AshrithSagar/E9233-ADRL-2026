@@ -13,6 +13,7 @@ dependencies = [
 
 [dependency-groups]
 lint = ["ruff>=0.16.6"]
+notebook = ["jupyter>=1.1.1", "nbdime>=4.0.4", "nbstripout>=0.9.1"]
 test = ["pytest>=9.1.1", "pytest-memray>=1.10.0"]
 typecheck = [
     "basedpyright>=1.39.10",
