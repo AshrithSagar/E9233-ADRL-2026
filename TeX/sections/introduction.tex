@@ -5,6 +5,10 @@
 
 \section{Function approximation}
 
+\(
+  f: X \to Y
+\)
+
 \section{Deterministic framework}
 
 \section{Probabilistic framework}
@@ -13,17 +17,64 @@
 
 \section{Probability triplet}
 
+\(
+  (\Omega, \mathbb{F}, \mathbb{P})
+\)
+
 \subsection{Sample space}
 
+\(
+  \Omega
+\)
+
 \subsection{Sigma algebra}
+
+\begin{equation*}
+  \mathbb{F} \subseteq 2^{\Omega}
+  , \qquad
+  \Omega \in \mathbb{F}
+  , \qquad
+  A \in \mathbb{F}
+  \implies
+  A^c \in \mathbb{F}
+  , \qquad
+  A_i \in \mathbb{F}
+  \implies
+  \bigcup_{i = 1}^{\infty} A_i \in \mathbb{F}
+\end{equation*}
 
 \subsubsection{Borel sigma algebra}
 
 \subsection{Probability measure}
 
+\begin{equation*}
+  \mathbb{P}: \mathbb{F} \to [0, 1]
+  , \qquad
+  \mathbb{P}(\Omega) = 1
+  , \qquad
+  \func{\mathbb{P}}{\bigcup_{i} A_i}
+  =
+  \sum_{i} \func{\mathbb{P}}{A_i}
+  , \; \text{ for disjoint } A_i
+\end{equation*}
+
 \section{Random variable}
 
+\begin{equation*}
+  X: (\Omega, \mathbb{F}) \to (\mathbb{R}, B)
+  , \qquad
+  \func{X^{-1}}{B} \in \mathbb{F}
+\end{equation*}
+
 \subsection{Push-forward measure}
+
+\begin{equation*}
+  \func{\mathbb{P}_X}{B}
+  =
+  \func{\mathbb{P}}{X \in B}
+  =
+  \func{\mathbb{P}}{\func{X^{-1}}{B}}
+\end{equation*}
 
 \section{Distributions}
 
@@ -36,6 +87,8 @@
 \chapter{Machine learning}
 
 \section{Problem}
+
+Given \( D = {\{ x_i, y_i \}}_{i = 1}^{n} \), learn \( f_\theta: X \to Y \).
 
 \section{Distribution estimation}
 
@@ -61,5 +114,4 @@
 
 \section{Variational auto-encoders}
 
-\newpage
 \section{Denoising diffusion probabilistic models}
