@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=2.5.3",
     "rich>=15.0.0",
     "torch>=2.14.1",
+    "torchvision>=0.29.1",
     "typingkit",
 ]
 
@@ -16,9 +17,11 @@ dependencies = [
 lint = ["ruff>=0.16.9"]
 notebook = [
     "jupyter>=1.1.1",
+    "jupyterlab-lsp>=5.3.0",
     "nb-clean>=4.0.1",
     "nbdime>=4.0.4",
     "nbstripout>=0.9.1",
+    "python-lsp-server[all]>=1.15.0",
 ]
 test = ["pytest>=9.1.1", "pytest-memray>=1.11.0"]
 typecheck = [
