@@ -114,8 +114,114 @@ Given \( D = {\{ x_i, y_i \}}_{i = 1}^{n} \), learn \( f_\theta: X \to Y \).
 
 \chapter{Variational autoencoders (VAE)}
 
+\newpage
 \chapter{Diffusion models}
 
 \section{Denoising diffusion probabilistic models (DDPM)}
+
+\begin{equation*}
+    \mathbf{x}_0
+    \to
+    \mathbf{x}_1
+    \to
+    \mathbf{x}_2
+    \to
+    \dots
+    \to
+    \mathbf{x}_T
+\end{equation*}
+
+\subsection{Encoding/Forward process}
+
+First-order Markov chain (FOMC)
+\begin{equation*}
+    \mathbf{x}_t
+    =
+    \sqrt{\alpha_t} \,
+    \mathbf{x}_{t - 1}
+    +
+    \sqrt{1 - \alpha_t} \,
+    \boldsymbol{\epsilon}_t,
+    \quad
+    \boldsymbol{\epsilon}_t
+    \sim
+    \mathcal{N}(
+        \mathbf{0},
+        \mathbf{I}
+    )
+\end{equation*}
+
+Conditional forward/encoding distributions,
+\begin{equation*}
+    q(
+        \mathbf{x}_t
+        \mid
+        \mathbf{x}_{t - 1}
+    )
+    =
+    \mathcal{N}(
+        \mathbf{x}_t
+        \,;\,
+        \sqrt{\alpha_t} \,
+        \mathbf{x}_{t - 1}
+        ,\,
+        \sqrt{1 - \alpha_t} \,
+        \mathbf{I}
+    )
+\end{equation*}
+
+Stationary distribution of the Markov chain,
+\begin{equation*}
+    q(
+        \mathbf{x}_T
+    )
+    \sim
+    \mathcal{N}(
+        \mathbf{0},
+        \mathbf{I}
+    )
+\end{equation*}
+
+Model
+\begin{equation*}
+    p_{\theta}(
+        \mathbf{x}_0
+        ,
+        \mathbf{x}_1
+        ,
+        \mathbf{x}_2
+        ,
+        \dots
+        ,
+        \mathbf{x}_T
+    )
+    =
+    p_{\theta}(
+        \mathbf{x}_T
+    )
+    \prod_{t = 1}^{T}
+    p_{\theta}(
+        \mathbf{x}_{t - 1}
+        \mid
+        \mathbf{x}_t
+    )
+\end{equation*}
+\begin{equation*}
+    p_{\theta}(
+        \mathbf{x}_{t - 1}
+        \mid
+        \mathbf{x}_t
+    )
+    \triangleq
+    \mathcal{N} \left(
+        \mathbf{x}_{t - 1}
+        \,;\,
+        \mu_{\theta}(\mathbf{x}_t)
+        ,\,
+        \Sigma_{\theta}(\mathbf{x}_t)
+    \right)
+\end{equation*}
+
+\subsection{Reverse process}
 
 \section{Denoising diffusion implicit models (DDIM)}
