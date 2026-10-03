@@ -115,42 +115,165 @@ Given \( D = {\{ x_i, y_i \}}_{i = 1}^{n} \), learn \( f_\theta: X \to Y \).
 \chapter{Variational autoencoders (VAE)}
 
 \newpage
-\chapter{Diffusion Models}
+\chapter{Diffusion models}
 
-\section{Denoising Diffusion Probabilistic Models (DDPM)}
+\section{Denoising diffusion probabilistic models (DDPM)}
 
-DDPMs are latent variable generative models structured as hierarchical VAEs with fixed (non-learnable) encodings and learnable decodings:
+DDPMs are latent variable generative models structured as hierarchical VAEs with fixed (non-learnable) encodings and learnable decodings.
 \begin{equation*}
-    \mathbf{x}_0 \to \mathbf{x}_1 \to \mathbf{x}_2 \to \dots \to \mathbf{x}_T, \quad \text{where } \text{dim}(\mathbf{x}_t) = \text{dim}(\mathbf{x}_0) = d
+    \mathbf{x}_0
+    \to
+    \mathbf{x}_1
+    \to
+    \mathbf{x}_2
+    \to
+    \dots
+    \to
+    \mathbf{x}_T
+\end{equation*}
+where \(
+    \dim{\mathbf{x}_t}
+    =
+    \dim{\mathbf{x}_0}
+    =
+    d
+    ,\;
+    \forall t \in \set{0, 1, \dots, T}
+\).
+
+\subsection{Encoding/forward process}
+
+A first-order Markov chain adding Gaussian noise at each step \( t \in \set{1, \dots, T} \),
+\begin{equation*}
+    \mathbf{x}_t
+    =
+    \sqrt{\alpha_t} \,
+    \mathbf{x}_{t - 1}
+    +
+    \sqrt{1 - \alpha_t} \,
+    \boldsymbol{\epsilon}_t
+    , \quad
+    \boldsymbol{\epsilon}_t
+    \sim
+    \mathcal{N}(
+        \mathbf{0},
+        \mathbf{I}
+    )
 \end{equation*}
 
-\subsection{Encoding / Forward Process}
-A first-order Markov chain adding Gaussian noise at each step $t \in \{1, \dots, T\}$:
+Conditional forward/encoding distributions,
 \begin{equation*}
-    \mathbf{x}_t = \sqrt{\alpha_t} \, \mathbf{x}_{t-1} + \sqrt{1 - \alpha_t} \, \boldsymbol{\epsilon}_t, \quad \boldsymbol{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I}) \text{}
+    q(
+        \mathbf{x}_t
+        \mid
+        \mathbf{x}_{t - 1}
+    )
+    =
+    \mathcal{N}(
+        \mathbf{x}_t
+        \,;\,
+        \sqrt{\alpha_t} \,
+        \mathbf{x}_{t - 1}
+        ,\,
+        (1 - \alpha_t) \,
+        \mathbf{I}
+    )
 \end{equation*}
 
-Conditional forward distribution:
+Stationary distribution of the Markov chain, \(
+    q(
+        \mathbf{x}_T
+    )
+    \approx
+    \mathcal{N}(
+        \mathbf{0},
+        \mathbf{I}
+    )
+\).
+
+By recursive substitution with \(
+    \bar{\alpha}_t
+    \triangleq
+    \prod_{i=1}^t \alpha_i
+\), \( \mathbf{x}_t \) can be sampled directly from \( \mathbf{x}_0 \),
 \begin{equation*}
-    q(\mathbf{x}_t \mid \mathbf{x}_{t-1}) = \mathcal{N}\left(\mathbf{x}_t \,;\, \sqrt{\alpha_t} \, \mathbf{x}_{t-1}, (1 - \alpha_t)\mathbf{I}\right) \text{}
+    q(
+        \mathbf{x}_t
+        \mid
+        \mathbf{x}_0
+    )
+    =
+    \mathcal{N} \left(
+        \mathbf{x}_t
+        \,;\,
+        \sqrt{\bar{\alpha}_t} \,
+        \mathbf{x}_0
+        ,\,
+        (1 - \bar{\alpha}_t)
+        \mathbf{I}
+    \right)
+    \implies
+    \mathbf{x}_t
+    =
+    \sqrt{\bar{\alpha}_t} \,
+    \mathbf{x}_0
+    +
+    \sqrt{1 - \bar{\alpha}_t} \,
+    \boldsymbol{\epsilon}
+    , \quad
+    \boldsymbol{\epsilon}
+    \sim
+    \mathcal{N}(
+        \mathbf{0},
+        \mathbf{I}
+    )
 \end{equation*}
 
-By recursive substitution with $\bar{\alpha}_t = \prod_{i=1}^t \alpha_i$, $\mathbf{x}_t$ can be sampled directly from $\mathbf{x}_0$:
-\begin{equation*}
-    q(\mathbf{x}_t \mid \mathbf{x}_0) = \mathcal{N}\left(\mathbf{x}_t \,;\, \sqrt{\bar{\alpha}_t} \, \mathbf{x}_0, (1 - \bar{\alpha}_t)\mathbf{I}\right) \implies \mathbf{x}_t = \sqrt{\bar{\alpha}_t}\,\mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t}\,\boldsymbol{\epsilon} \text{}
-\end{equation*}
-Stationary distribution: $q(\mathbf{x}_T) \approx \mathcal{N}(\mathbf{0}, \mathbf{I})$.
+\subsection{Reverse process}
 
-\subsection{Reverse Process / Generative Model}
-Parameterized reverse Markov chain with learnable parameters $\theta$:
+Parameterised reverse Markov chain with learnable parameters \( \theta \),
 \begin{equation*}
-    p_{\theta}(\mathbf{x}_{0:T}) = p(\mathbf{x}_T) \prod_{t=1}^T p_{\theta}(\mathbf{x}_{t-1} \mid \mathbf{x}_t), \quad p(\mathbf{x}_T) = \mathcal{N}(\mathbf{0}, \mathbf{I})
+    p_{\theta}(
+        \mathbf{x}_{0 : T}
+    )
+    =
+    p(
+        \mathbf{x}_T
+    )
+    \prod_{t = 1}^{T}
+    p_{\theta}(
+        \mathbf{x}_{t - 1}
+        \mid
+        \mathbf{x}_t
+    )
+    , \quad
+    p(
+        \mathbf{x}_T
+    )
+    =
+    \mathcal{N}(
+        \mathbf{0},
+        \mathbf{I}
+    )
 \end{equation*}
 \begin{equation*}
-    p_{\theta}(\mathbf{x}_{t-1} \mid \mathbf{x}_t) = \mathcal{N}\left(\mathbf{x}_{t-1} \,;\, \boldsymbol{\mu}_{\theta}(\mathbf{x}_t, t), \boldsymbol{\Sigma}_{\theta}(\mathbf{x}_t, t)\right) \text{}
+    p_{\theta}(
+        \mathbf{x}_{t - 1}
+        \mid
+        \mathbf{x}_t
+    )
+    \triangleq
+    \mathcal{N} \left(
+        \mathbf{x}_{t - 1}
+        \,;\,
+        \boldsymbol{\mu}_{\theta}(\mathbf{x}_t, t)
+        ,\,
+        \boldsymbol{\Sigma}_{\theta}(\mathbf{x}_t, t)
+    \right)
 \end{equation*}
 
-\subsection{Objective (ELBO Decomposition)}
+\subsection{ELBO decomposition}
+
 Expanding the Evidence Lower Bound ($\mathcal{J}_{\theta}$) yields three distinct terms:
 \begin{align*}
     \mathcal{J}_{\theta}(q) &= \mathbb{E}_{q(\mathbf{x}_{1:T} \mid \mathbf{x}_0)} \left[ \log \frac{p_{\theta}(\mathbf{x}_{0:T})}{q(\mathbf{x}_{1:T} \mid \mathbf{x}_0)} \right]
@@ -172,39 +295,43 @@ Matching Gaussian distributions reduces the KL divergence to a quadratic regress
     D_{\mathrm{KL}}(q(\mathbf{x}_{t-1} \mid \mathbf{x}_t, \mathbf{x}_0) \parallel p_{\theta}(\mathbf{x}_{t-1} \mid \mathbf{x}_t)) = \frac{1}{2\sigma_q^2} \left\| \boldsymbol{\mu}_{\theta}(\mathbf{x}_t) - \boldsymbol{\mu}_q(\mathbf{x}_t, \mathbf{x}_0) \right\|_2^2 \text{}
 \end{equation*}
 
-\subsection{Parameterizations}
-The objective $\left\| \boldsymbol{\mu}_{\theta} - \boldsymbol{\mu}_q \right\|_2^2$ can be reparameterized in equivalent forms depending on network output:
+\subsection{Parameterisations}
+
+The objective $\left\| \boldsymbol{\mu}_{\theta} - \boldsymbol{\mu}_q \right\|_2^2$ can be reparameterised in equivalent forms depending on network output:
 \begin{enumerate}
-    \item \textbf{Data Prediction ($\hat{\mathbf{x}}_{\theta}$):} Predicts clean original data $\mathbf{x}_0$:
+    \item \textbf{Data prediction ($\hat{\mathbf{x}}_{\theta}$):} Predicts clean original data $\mathbf{x}_0$:
         \begin{equation*}
             \mathcal{J}_{\theta} \propto \left\| \hat{\mathbf{x}}_{\theta}(\mathbf{x}_t, t) - \mathbf{x}_0 \right\|_2^2
         \end{equation*}
-    \item \textbf{Noise Prediction ($\hat{\boldsymbol{\epsilon}}_{\theta}$):} Predicts added noise $\boldsymbol{\epsilon}_t$ (Standard DDPM formulation):
+    \item \textbf{Noise prediction ($\hat{\boldsymbol{\epsilon}}_{\theta}$):} Predicts added noise $\boldsymbol{\epsilon}_t$ (standard DDPM formulation):
         \begin{equation*}
             \mathcal{J}_{\theta} \propto \left\| \boldsymbol{\epsilon}_t - \hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, t) \right\|_2^2 \text{}
         \end{equation*}
-    \item \textbf{Score Prediction ($\mathbf{s}_{\theta}$):} Via Tweedie's formula $\left( \mathbf{x}_0 = \frac{\mathbf{x}_t + (1 - \bar{\alpha}_t)\nabla_{\mathbf{x}_t} \log p(\mathbf{x}_t)}{\sqrt{\bar{\alpha}_t}} \right)$:
+    \item \textbf{Score prediction ($\mathbf{s}_{\theta}$):} Via Tweedie's formula $\left( \mathbf{x}_0 = \frac{\mathbf{x}_t + (1 - \bar{\alpha}_t)\nabla_{\mathbf{x}_t} \log p(\mathbf{x}_t)}{\sqrt{\bar{\alpha}_t}} \right)$:
         \begin{equation*}
             \mathcal{J}_{\theta} \propto \left\| \nabla_{\mathbf{x}_t} \log p(\mathbf{x}_t) - \mathbf{s}_{\theta}(\mathbf{x}_t, t) \right\|_2^2, \quad \text{where } \nabla_{\mathbf{x}_t}\log p(\mathbf{x}_t) = -\frac{\boldsymbol{\epsilon}_t}{\sqrt{1 - \bar{\alpha}_t}}
         \end{equation*}
 \end{enumerate}
 
-\subsection{Conditioning Strategies}
+\subsection{Conditioning strategies}
+
 \begin{itemize}
-    \item \textbf{Classifier Guidance:} Modifies sampling using gradient of separate classifier $p(y \mid \mathbf{x}_t)$:
+    \item \textbf{Classifier guidance:} Modifies sampling using gradient of separate classifier $p(y \mid \mathbf{x}_t)$:
         \begin{equation*}
             \nabla_{\mathbf{x}_t} \log p(\mathbf{x}_t \mid y) = \nabla_{\mathbf{x}_t} \log p(\mathbf{x}_t) + \nabla_{\mathbf{x}_t} \log p(y \mid \mathbf{x}_t) \text{}
         \end{equation*}
-    \item \textbf{Classifier-Free Guidance (CFG):} Jointly trains conditional $\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, y)$ and unconditional $\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, \emptyset)$ models:
+    \item \textbf{Classifier-free guidance (CFG):} Jointly trains conditional $\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, y)$ and unconditional $\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, \emptyset)$ models:
         \begin{equation*}
             \hat{\boldsymbol{\epsilon}}_{\text{guided}} = (1 + \lambda)\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, y) - \lambda \hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t, \emptyset) \text{}
         \end{equation*}
 \end{itemize}
 
-\subsection{Latent Diffusion Models (LDM)}
-To scale high-dimensional inputs, diffusion is applied on low-dimensional latent space $\mathbf{z}_0 = E_{\phi}(\mathbf{x}_0)$ trained via autoencoders (e.g., VQ-VAE). Final outputs are decoded as $\mathbf{x}_{\text{gen}} = D_{\psi}(\mathbf{z}_{\text{gen}})$.
+\subsection{Latent diffusion models (LDM)}
 
-\section{Denoising Diffusion Implicit Models (DDIM)}
+To scale high-dimensional inputs, diffusion is applied on low-dimensional latent space $\mathbf{z}_0 = E_{\phi}(\mathbf{x}_0)$ trained via autoencoders (e.g., VQ-VAE).
+Final outputs are decoded as $\mathbf{x}_{\text{gen}} = D_{\psi}(\mathbf{z}_{\text{gen}})$.
+
+\section{Denoising diffusion implicit models (DDIM)}
 
 DDPM sampling is slow ($T \approx 1000$ sequential steps) and non-invertible due to stochasticity:
 
@@ -214,10 +341,11 @@ DDPM sampling is slow ($T \approx 1000$ sequential steps) and non-invertible due
 
 Since ELBO optimization depends strictly on $q(\mathbf{x}_t \mid \mathbf{x}_0)$, DDIM uses the exact same objective and trained neural network parameters as DDPM.
 
-\subsection{Sampling Variance Regimes}
+\subsection{Sampling variance regimes}
+
 \begin{itemize}
     \item \textbf{$\sigma_t^2 = \frac{1 - \bar{\alpha}_{t-1}}{1 - \bar{\alpha}_t}(1 - \alpha_t)$:} Reduces directly to standard stochastic DDPM sampling.
-    \item \textbf{$\sigma_t = 0$ (DDIM Deterministic Sampling):} Eliminates all stochasticity during inference:
+    \item \textbf{$\sigma_t = 0$ (DDIM deterministic sampling):} Eliminates all stochasticity during inference:
         \begin{equation*}
             \mathbf{x}_{t-1} = \sqrt{\bar{\alpha}_{t-1}} \left( \frac{\mathbf{x}_t - \sqrt{1 - \bar{\alpha}_t}\,\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t)}{\sqrt{\bar{\alpha}_t}} \right) + \sqrt{1 - \bar{\alpha}_{t-1}}\,\hat{\boldsymbol{\epsilon}}_{\theta}(\mathbf{x}_t)
         \end{equation*}
