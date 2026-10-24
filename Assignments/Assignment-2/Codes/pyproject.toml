@@ -18,6 +18,7 @@ dependencies = [
 ]
 
 [dependency-groups]
+dev = ["pandas-stubs>=3.0.5.260914", "scipy-stubs>=1.18.1.1"]
 lint = ["ruff>=0.16.10"]
 notebook = [
     "jupyter>=1.1.1",
