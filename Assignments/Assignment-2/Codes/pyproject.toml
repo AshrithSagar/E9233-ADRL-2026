@@ -5,6 +5,7 @@ description = "E9233: Advanced Deep Representation Learning; Assignment-2"
 authors = [{ name = "Ashrith Sagar", email = "ashrithy@iisc.ac.in" }]
 requires-python = ">=3.14"
 dependencies = [
+    "accelerate>=1.15.0",
     "datasets>=5.1.0",
     "diffusers>=0.42.0",
     "matplotlib>=3.11.2",
