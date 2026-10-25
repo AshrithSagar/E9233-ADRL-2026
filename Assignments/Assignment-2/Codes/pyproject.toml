@@ -27,6 +27,7 @@ notebook = [
     "nb-clean>=4.0.1",
     "nbdime>=4.0.4",
     "nbstripout>=0.9.1",
+    "papermill>=2.7.0",
     "python-lsp-server[all]>=1.15.0",
 ]
 test = ["pytest>=9.1.1", "pytest-memray>=1.11.0"]
