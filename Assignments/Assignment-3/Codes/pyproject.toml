@@ -1,0 +1,45 @@
+[project]
+name = "adrl-a3"
+version = "0.1.0"
+description = "E9233: Advanced Deep Representation Learning; Assignment-3"
+authors = [{ name = "Ashrith Sagar", email = "ashrithy@iisc.ac.in" }]
+requires-python = ">=3.14"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.4",
+    "pandas>=3.1.0",
+    "rich>=15.0.0",
+    "torch>=2.15.0",
+    "tqdm>=4.70.1",
+]
+
+[dependency-groups]
+dev = ["pandas-stubs>=3.1.0.261029"]
+lint = ["ruff>=0.17.3"]
+notebook = [
+    "jupyter>=1.1.1",
+    "jupyterlab-lsp>=5.3.0",
+    "nb-clean>=5.0.0",
+    "nbdime>=4.0.4",
+    "nbstripout>=0.9.1",
+    "papermill>=2.7.0",
+    "python-lsp-server[all]>=1.15.0",
+]
+test = ["pytest>=9.2.0", "pytest-memray>=1.11.0"]
+typecheck = [
+    "basedpyright>=1.40.2",
+    "mypy[mypyc]>=2.4.1",
+    "pycroscope>=0.5.0",
+    "pyrefly>=1.4.0",
+    "pyright>=1.1.414",
+    "ty>=0.0.95",
+    "zuban>=0.10.2",
+]
+
+[tool.basedpyright]
+reportAny = false
+reportExplicitAny = false
+reportUnusedCallResult = false
+
+[tool.ruff.lint]
+ignore = ["F403", "F405"]
