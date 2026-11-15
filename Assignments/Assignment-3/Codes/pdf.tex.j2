@@ -1,0 +1,9 @@
+((*- extends 'index.tex.j2' -*))
+
+((* block packages *))
+((( super() )))
+% pandoc >= 3 writes caption-less tables with \def\LTcaptype{none}; recent longtable then steps a counter named "none".
+\makeatletter\@ifundefined{c@none}{\newcounter{none}}{}\makeatother
+% Latin Modern Mono has no Greek, maths symbols or box drawing; Menlo (bundled with macOS) has all of them.
+\setmonofont{Menlo}[Scale=MatchLowercase]
+((* endblock packages *))
