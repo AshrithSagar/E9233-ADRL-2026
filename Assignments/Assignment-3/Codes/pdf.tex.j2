@@ -6,4 +6,17 @@
 \makeatletter\@ifundefined{c@none}{\newcounter{none}}{}\makeatother
 % Latin Modern Mono has no Greek, maths symbols or box drawing; Menlo (bundled with macOS) has all of them.
 \setmonofont{Menlo}[Scale=MatchLowercase]
+% XeLaTeX has no automatic font fallback: switch to a Devanagari font for U+0900–U+097F and back afterwards.
+\newfontfamily\devanagarifont{Kohinoor Devanagari}[Script=Devanagari, Scale=MatchLowercase]
+\XeTeXinterchartokenstate=1
+\newXeTeXintercharclass\DevanagariClass
+\count255="0900
+\loop\ifnum\count255<"0980
+  \XeTeXcharclass\count255=\DevanagariClass
+  \advance\count255 by 1
+\repeat
+\XeTeXinterchartoks 0 \DevanagariClass = {\begingroup\devanagarifont}
+\XeTeXinterchartoks 4095 \DevanagariClass = {\begingroup\devanagarifont}
+\XeTeXinterchartoks \DevanagariClass 0 = {\endgroup}
+\XeTeXinterchartoks \DevanagariClass 4095 = {\endgroup}
 ((* endblock packages *))
