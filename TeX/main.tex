@@ -25,10 +25,25 @@
     citecolor=red,
 }
 
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
 \usetikzlibrary{
     arrows.meta,
+    backgrounds,
+    calc,
+    decorations.pathreplacing,
+    fit,
     graphs,
     positioning,
+    shapes.geometric,
+}
+
+\tikzset{
+    block/.style={draw, rounded corners=2pt, minimum height=2em, minimum width=3.2em, align=center, fill=white},
+    rv/.style={draw, circle, minimum size=2.2em, inner sep=1pt},
+    obs/.style={rv, fill=gray!25},
+    flow/.style={-{Stealth[length=2mm]}, thick},
 }
 
 \raggedbottom{}
@@ -86,6 +101,21 @@
     enhanced,
 }{cor}
 
+\NewTcbTheorem[number within=section]{proposition}{Proposition}{
+    colback=green!5!white,
+    boxrule=0.8pt,
+    fonttitle=\bfseries,
+    enhanced,
+}{prop}
+\newtcolorbox{examtip}[1][Exam tip]{
+    colback=orange!5!white,
+    colframe=orange!70!black,
+    boxrule=0.8pt,
+    fonttitle=\bfseries,
+    title={#1},
+    enhanced,
+}
+
 \intervalconfig{soft open fences}
 
 \newcommand{\psecref}[1]{(\hyperref[#1]{\S\ref*{#1}})}
@@ -94,6 +124,7 @@
 \newcommand{\pthmref}[1]{(\hyperref[#1]{Thm.~\ref*{#1}})}
 \newcommand{\plemref}[1]{(\hyperref[#1]{Lem.~\ref*{#1}})}
 \newcommand{\pcorref}[1]{(\hyperref[#1]{Cor.~\ref*{#1}})}
+\newcommand{\ppropref}[1]{(\hyperref[#1]{Prop.~\ref*{#1}})}
 \newcommand{\palgref}[1]{(\hyperref[#1]{Alg.~\ref*{#1}})}
 
 \input{macros.tex}
@@ -107,6 +138,12 @@
 }
 \mainmatter{
     \input{sections/introduction.tex}
+    \input{sections/flow-matching.tex}
+    \input{sections/normalising-flows.tex}
+    \input{sections/autoregressive.tex}
+    \input{sections/alignment.tex}
+    \input{sections/state-space-models.tex}
+    \input{sections/exam-prep.tex}
 }
 \backmatter{
     \renewcommand{\bibname}{References}

@@ -1,0 +1,198 @@
+%% exam-prep.tex
+
+\part{Exam preparation}
+
+\chapter{The big picture}
+
+\begin{center}
+    \begin{tikzpicture}[
+        fam/.style={block, minimum width=2.6cm, font=\small},
+        grp/.style={draw, dashed, rounded corners, inner sep=6pt},
+        lab/.style={font=\scriptsize\itshape, inner sep=1pt},
+    ]
+        \node[fam, fill=blue!8] (gmm) at (0,0) {GMM + EM};
+        \node[fam, fill=blue!8] (vae) at (4.6,0) {VAE / \( \beta \)-VAE};
+        \node[fam, fill=blue!8] (vq) at (9.2,0) {VQ-VAE};
+        \node[fam, fill=blue!8] (ddpm) at (13.8,0) {DDPM / DDIM};
+        \node[fam, fill=red!8] (gan) at (0,-2.2) {GAN / WGAN};
+        \node[fam, fill=green!8] (nf) at (9.2,-2.2) {normalising flows};
+        \node[fam, fill=green!8] (fm) at (13.8,-2.2) {flow matching};
+        \node[fam, fill=yellow!12] (ar) at (4.6,-4.4) {AR / transformers};
+        \node[fam, fill=yellow!12] (ssm) at (9.2,-4.4) {SSMs};
+        \node[fam, fill=orange!10] (rl) at (0,-4.4) {RLHF / DPO / GRPO};
+        \node[grp, fit=(gmm)(ddpm), label={[font=\scriptsize\itshape]above:latent variable models, trained on the ELBO}] {};
+        \node[grp, fit=(nf)(fm), label={[font=\scriptsize\itshape]below:push-forward by deterministic maps}] {};
+        \draw[flow, gray] (gmm) -- node[lab, above=3pt]{amortise E-step} (vae);
+        \draw[flow, gray] (vae) -- node[lab, above=3pt]{discrete latent} (vq);
+        \draw[flow, gray] (vq) -- node[lab, above=3pt]{latent diffusion} (ddpm);
+        \draw[flow, gray] (ddpm) -- node[lab, right=3pt]{score / PF-ODE} (fm);
+        \draw[flow, gray] (gan) -- node[lab, left=3pt]{critic \( \to \) value net} (rl);
+        \draw[flow, gray] (ar) -- node[lab, above=3pt]{align} (rl);
+        \draw[flow, gray] (ar) -- node[lab, above=3pt]{linear recurrence} (ssm);
+    \end{tikzpicture}
+\end{center}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{2.4cm}p{3.1cm}p{2.0cm}p{3.6cm}p{3.6cm}@{}}
+        \toprule
+        Model & Training objective & Likelihood & Sampling & Typical failure \\
+        \midrule
+        GMM & ELBO via EM & exact & 1 step & local optima \\
+        GAN & minimax / JSD & implicit & 1 forward pass & instability, mode collapse, saturation \\
+        WGAN & Wasserstein-1 (KR dual) & implicit & 1 forward pass & Lipschitz enforcement \\
+        VAE & ELBO (recon + KL) & lower bound & 1 decoder pass & blur, posterior collapse \\
+        VQ-VAE & recon + codebook + commit & -- & needs a prior over codes & codebook collapse \\
+        DDPM & \( \norm{\beps - \hat{\beps}_\theta}^2 \) (ELBO) & lower bound & \( \sim 1000 \) steps & slow sampling \\
+        DDIM & same as DDPM & -- & few, deterministic & -- \\
+        Norm.\ flow & exact NLL & exact & 1 inverse pass & restricted architectures \\
+        Flow matching & CFM regression & via ODE & \( \sim 10 \) Euler steps & -- \\
+        AR / LLM & next-token CE & exact & \( T \) sequential steps & \( \bigoh{T^2} \) attention \\
+        SSM & next-token CE & exact & recurrent, \( \bigoh{1} \)/step & weaker recall than attention \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Formulae to have at your fingertips}
+
+\begin{align*}
+    &\text{ELBO:} && \log p_\theta(\bx) = \E_q\bbrac{\log p_\theta(\bx \mid \bz)} - \KL{q(\bz \mid \bx)}{p(\bz)} + \KL{q(\bz \mid \bx)}{p_\theta(\bz \mid \bx)} \\
+    &\text{Gaussian KL:} && \KL{\Normal(\bmu, \diag{\bsigma^2})}{\Normal(\zero, \bI)} = \tfrac12 \textstyle\sum_j \pbrac{\mu_j^2 + \sigma_j^2 - \log\sigma_j^2 - 1} \\
+    &\text{DDPM marginal:} && \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps, \qquad \nabla \log q(\bx_t \mid \bx_0) = -\beps/\sqrt{1 - \bar{\alpha}_t} \\
+    &\text{DDPM posterior:} && \bmu_q = \tfrac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\bx_t + \tfrac{\sqrt{\bar{\alpha}_{t-1}}(1 - \alpha_t)}{1 - \bar{\alpha}_t}\bx_0, \qquad \sigma_q^2 = \tfrac{(1 - \alpha_t)(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t} \\
+    &\text{CFG:} && \hat{\beps} = (1 + \lambda)\hat{\beps}_\theta(\bx_t, y) - \lambda\hat{\beps}_\theta(\bx_t, \emptyset) \\
+    &\text{Gaussian CFM:} && \utar_t(\bx \mid \bz) = \pbrac{\dot{\alpha}_t - \tfrac{\dot{\beta}_t}{\beta_t}\alpha_t}\bz + \tfrac{\dot{\beta}_t}{\beta_t}\bx; \quad \text{linear: target } \bz - \beps \\
+    &\text{Continuity:} && \partial_t p_t = -\divg(p_t u_t) \\
+    &\text{Change of vars:} && \log p(\bx) = \log \pi(f(\bx)) + \log\abs{\det \partial f / \partial \bx} \\
+    &\text{Attention:} && \mathrm{softmax}\pbrac{QK^\top / \sqrt{d_k} + M} V \\
+    &\text{Policy gradient:} && \nabla_\theta J = \E\bbrac{\textstyle\sum_t \nabla_\theta \log\pi_\theta(a_t \mid s_t)\, \hat{A}_t} \\
+    &\text{PPO:} && \E\bbrac{\min(r_t \hat{A}_t, \mathrm{clip}(r_t, 1 \pm \varepsilon)\hat{A}_t)} \\
+    &\text{DPO:} && -\log\sigma\pbrac{\beta\log\tfrac{\pi_\theta(y_w)}{\pi_{\text{ref}}(y_w)} - \beta\log\tfrac{\pi_\theta(y_l)}{\pi_{\text{ref}}(y_l)}} \\
+    &\text{SSM kernel:} && \bar{K} = (\bar{C}\bar{B}, \bar{C}\bar{A}\bar{B}, \dots, \bar{C}\bar{A}^{L-1}\bar{B}), \quad y = \bar{K} * u
+\end{align*}
+
+\chapter{Worked problems}
+
+Every ``prove'' / H.W.\ item from lecture, with a solution. Items already proved in the main text are pointed to.
+
+\section{Already proved in the text}
+\begin{itemize}
+    \item Optimal \( q \) makes ELBO \( = \) log-likelihood: \( q^* = p_\theta(\bz \mid \bx) \) \pthmref{thm:elbo-gap}.
+    \item EM never decreases the likelihood \pthmref{thm:em-monotone}.
+    \item Optimal discriminator and the JSD \ppropref{prop:opt-disc}; inverse-CDF sampling \plemref{lem:inv-cdf}.
+    \item Marginalisation trick via the continuity equation \pthmref{thm:marginalisation}; \( \mathcal{L}_{\mathrm{FM}} = \mathcal{L}_{\mathrm{CFM}} + C \) \pthmref{thm:fm-cfm}; Gaussian conditional VF \ppropref{prop:gauss-vf}.
+    \item Policy gradient theorem \pthmref{thm:pg}; DPO \ppropref{prop:dpo-opt}.
+\end{itemize}
+
+\section{Nested expectations}
+\textbf{Show} \( \E_{q(a, b \mid c)}[f] = \E_{q(b \mid c)}\E_{q(a \mid b, c)}[f] \).
+
+\emph{Solution.} \( q(a, b \mid c) = q(b \mid c)\, q(a \mid b, c) \) (chain rule), so
+\( \iint f\, q(a, b \mid c)\, da\, db = \int q(b \mid c) \pbrac{\int f\, q(a \mid b, c)\, da} db \).
+Used to turn \( \E_{q(\bx_{1:T} \mid \bx_0)} \) into \( \E_{q(\bx_t \mid \bx_0)} \E_{q(\bx_{t-1} \mid \bx_t, \bx_0)} \) in the DDPM ELBO.
+
+\section{Stationary distribution of a Gaussian Markov chain}\label{sec:ep-stationary}
+\textbf{Show} \( \bx_t = \sqrt{\alpha_t}\bx_{t-1} + \sqrt{1 - \alpha_t}\beps_t \) converges to \( \Normal(\zero, \bI) \).
+
+\emph{Solution.} By induction, \( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps \): if \( \bx_{t-1} = \sqrt{\bar{\alpha}_{t-1}}\bx_0 + \sqrt{1 - \bar{\alpha}_{t-1}}\beps' \), then
+\( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{\alpha_t(1 - \bar{\alpha}_{t-1})}\beps' + \sqrt{1 - \alpha_t}\beps_t \), and the sum of independent zero-mean Gaussians has variance \( \alpha_t - \bar{\alpha}_t + 1 - \alpha_t = 1 - \bar{\alpha}_t \).
+If \( \alpha_t \leq \alpha_{\max} < 1 \), then \( \bar{\alpha}_t \to 0 \), so \( q(\bx_t \mid \bx_0) \to \Normal(\zero, \bI) \) for every \( \bx_0 \).
+It is stationary: if \( \bx \sim \Normal(\zero, \bI) \), then \( \sqrt{\alpha}\bx + \sqrt{1 - \alpha}\beps \sim \Normal(\zero, \alpha\bI + (1 - \alpha)\bI) = \Normal(\zero, \bI) \).
+Entropy increases along the chain, yet information about \( \bx_0 \) is compressed by adding noise, not by reducing dimension.
+
+\section{DDPM posterior by completing the square}
+\textbf{Show} \( q(\bx_{t-1} \mid \bx_t, \bx_0) = \Normal(\bmu_q, \sigma_q^2\bI) \) with the values on the formula sheet.
+
+\emph{Solution.} Bayes (Markov: \( q(\bx_t \mid \bx_{t-1}, \bx_0) = q(\bx_t \mid \bx_{t-1}) \)):
+\( q(\bx_{t-1} \mid \bx_t, \bx_0) \propto q(\bx_t \mid \bx_{t-1})\, q(\bx_{t-1} \mid \bx_0) \).
+The exponent, as a function of \( \bx_{t-1} \), is
+\begin{align*}
+    &-\frac12\bbrac{\frac{\norm{\bx_t - \sqrt{\alpha_t}\bx_{t-1}}^2}{1 - \alpha_t} + \frac{\norm{\bx_{t-1} - \sqrt{\bar{\alpha}_{t-1}}\bx_0}^2}{1 - \bar{\alpha}_{t-1}}} \\
+    &\quad = -\frac12\bbrac{\underbrace{\pbrac{\tfrac{\alpha_t}{1 - \alpha_t} + \tfrac{1}{1 - \bar{\alpha}_{t-1}}}}_{1/\sigma_q^2}\norm{\bx_{t-1}}^2 - 2\bx_{t-1}^\top\pbrac{\tfrac{\sqrt{\alpha_t}}{1 - \alpha_t}\bx_t + \tfrac{\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}}\bx_0}} + \text{const}.
+\end{align*}
+\( 1/\sigma_q^2 = \frac{\alpha_t(1 - \bar{\alpha}_{t-1}) + 1 - \alpha_t}{(1 - \alpha_t)(1 - \bar{\alpha}_{t-1})} = \frac{1 - \bar{\alpha}_t}{(1 - \alpha_t)(1 - \bar{\alpha}_{t-1})} \), and \( \bmu_q = \sigma_q^2 \times (\text{linear coefficient}) \) gives the stated mean.
+
+\section{Gaussian KL in closed form}
+\textbf{Show} the VAE KL formula.
+
+\emph{Solution.} Per dimension, \( \KL{\Normal(\mu, \sigma^2)}{\Normal(0, 1)} = \E_q\bbrac{-\log\sigma - \frac{(z - \mu)^2}{2\sigma^2} + \frac{z^2}{2}} = -\log\sigma - \frac12 + \frac{\mu^2 + \sigma^2}{2} \). Sum over independent dimensions.
+
+\section{Reparametrisation by hand}
+\textbf{Compute} \( \nabla_\mu \E_{z \sim \Normal(\mu, \sigma^2)}[z^2] \).
+
+\emph{Solution.} \( z = \mu + \sigma\epsilon \): \( \E[(\mu + \sigma\epsilon)^2] \Rightarrow \nabla_\mu = \E[2(\mu + \sigma\epsilon)] = 2\mu \). Check: \( \E[z^2] = \mu^2 + \sigma^2 \). The score-function (log-derivative) estimator gives the same mean with higher variance.
+
+\section{Tweedie's formula and the DDPM score}
+\textbf{Show} \( \E[\bmu \mid \bx_t] = \bx_t + \bSigma\nabla\log p(\bx_t) \) for \( \bx_t \mid \bx_0 \sim \Normal(\bmu(\bx_0), \bSigma) \).
+
+\emph{Solution.} \( \nabla_{\bx_t} p(\bx_t) = \int \nabla_{\bx_t}\Normal(\bx_t; \bmu, \bSigma)\, p(\bx_0)\, d\bx_0 = \int \bSigma^{-1}(\bmu - \bx_t)\, p(\bx_t, \bx_0)\, d\bx_0 \). Divide by \( p(\bx_t) \): \( \nabla\log p(\bx_t) = \bSigma^{-1}(\E[\bmu \mid \bx_t] - \bx_t) \).
+For DDPM, the conditional score is \( \nabla\log q(\bx_t \mid \bx_0) = -\frac{\bx_t - \sqrt{\bar{\alpha}_t}\bx_0}{1 - \bar{\alpha}_t} = -\frac{\beps}{\sqrt{1 - \bar{\alpha}_t}} \), and the marginal score is its conditional expectation \( -\E[\beps \mid \bx_t]/\sqrt{1 - \bar{\alpha}_t} \), which is what \( \hat{\beps}_\theta \) regresses onto.
+
+\section{Endpoints of the marginal path}
+\textbf{Show} \( p_0 = \pinit \) and \( p_1 = \pdata \).
+
+\emph{Solution.} \( p_0(\bx) = \int \pinit(\bx)\pdata(\bz)\, d\bz = \pinit(\bx) \). \( p_1(\bx) = \int \delta_{\bz}(\bx)\pdata(\bz)\, d\bz = \pdata(\bx) \) (sifting property).
+
+\section{Gaussian path satisfies the continuity equation}
+\textbf{Verify} \( \partial_t p_t(\bx \mid \bz) = -\divg(p_t\, \utar_t)(\bx \mid \bz) \) for \( p_t = \Normal(\alpha_t\bz, \beta_t^2\bI) \).
+
+\emph{Solution.} Let \( \mathbf{r} = \bx - \alpha_t\bz \). Then \( \log p_t = -d\log\beta_t - \norm{\mathbf{r}}^2/(2\beta_t^2) + c \), so
+\begin{equation*}
+    \partial_t\log p_t = -d\frac{\dot{\beta}_t}{\beta_t} + \frac{\dot{\alpha}_t\, \mathbf{r}^\top\bz}{\beta_t^2} + \frac{\dot{\beta}_t\norm{\mathbf{r}}^2}{\beta_t^3} .
+\end{equation*}
+With \( u = \dot{\alpha}_t\bz + \frac{\dot{\beta}_t}{\beta_t}\mathbf{r} \): \( \divg(p u) = p\pbrac{\nabla\log p \cdot u + \divg u} \), \( \nabla\log p = -\mathbf{r}/\beta_t^2 \), \( \divg u = d\dot{\beta}_t/\beta_t \). So
+\( \divg(pu) = p\pbrac{-\frac{\dot{\alpha}_t\mathbf{r}^\top\bz}{\beta_t^2} - \frac{\dot{\beta}_t\norm{\mathbf{r}}^2}{\beta_t^3} + d\frac{\dot{\beta}_t}{\beta_t}} = -p\, \partial_t\log p = -\partial_t p \). \hfill\( \square \)
+
+\section{Flow matching reduces to diffusion}\label{sec:ep-fm-ddpm}
+\textbf{Show} the marginal Gaussian FM field is affine in the score, and relate FM to DDPM.
+
+\emph{Solution.} Conditional score: \( \nabla\log p_t(\bx \mid \bz) = -(\bx - \alpha_t\bz)/\beta_t^2 \Rightarrow \bz = (\bx + \beta_t^2\nabla\log p_t(\bx \mid \bz))/\alpha_t \). Substitute in \ppropref{prop:gauss-vf}:
+\begin{equation*}
+    \utar_t(\bx \mid \bz) = \frac{\dot{\alpha}_t}{\alpha_t}\bx + \pbrac{\beta_t^2\frac{\dot{\alpha}_t}{\alpha_t} - \dot{\beta}_t\beta_t}\nabla\log p_t(\bx \mid \bz) .
+\end{equation*}
+This is affine in the conditional score, and the marginal field and marginal score are both posterior averages over \( \bz \), so the same identity holds with \( \utar_t(\bx) \) and \( \nabla\log p_t(\bx) \).
+Special case: \( \alpha_t = \sqrt{\bar{\alpha}_{s}}, \beta_t = \sqrt{1 - \bar{\alpha}_{s}} \) with \( s = T(1 - t) \) is the DDPM (variance-preserving) path; then a velocity network, a noise network (\( \nabla\log p = -\hat{\beps}/\beta_t \)) and a score network are interchangeable, and integrating the ODE is DDIM's deterministic (\( \sigma_t = 0 \)) sampler. The DDPM SDE and this ODE share the same marginals \( p_t \).
+
+\section{PPO surrogate has the right gradient}\label{sec:ep-ppo}
+\textbf{Show} \( \nabla_\theta L(\theta)|_{\theta_{\text{old}}} = \nabla_\theta J(\theta)|_{\theta_{\text{old}}} \).
+
+\emph{Solution.} \( \nabla_\theta L = \E_{\pi_{\text{old}}}\bbrac{\frac{\nabla_\theta\pi_\theta(a_t \mid s_t)}{\pi_{\text{old}}(a_t \mid s_t)}\hat{A}_t} \). At \( \theta = \theta_{\text{old}} \), \( \frac{\nabla\pi_\theta}{\pi_\theta} = \nabla\log\pi_\theta \), giving the policy-gradient estimator (first-order agreement; the state distribution mismatch only matters away from \( \theta_{\text{old}} \), hence trust regions / clipping).
+
+\section{Disjoint supports: JS vs Wasserstein}
+\textbf{Compute} the divergences for \( p_{\bx} = \delta_0 \times U[0, 1] \), \( p_\theta = \delta_\theta \times U[0, 1] \).
+
+\emph{Solution.} For \( \theta \neq 0 \) the supports are disjoint: \( m = \frac12(p + q) \) has density \( \frac12 p \) on \( p \)'s support, so \( \KL{p}{m} = \log 2 \) and \( \JS{p}{q} = \log 2 \) (constant, zero gradient); \( \KL{p}{q} = \infty \). The optimal plan moves each point horizontally by \( \abs{\theta} \): \( W = \abs{\theta} \), continuous with gradient \( \mathrm{sign}(\theta) \).
+
+\section{Attention and SSM complexity}
+\textbf{Compare} costs for sequence length \( L \), width \( d \), state size \( N \).
+\begin{itemize}
+    \item Attention: \( QK^\top \) is \( \bigoh{L^2 d} \) time, \( \bigoh{L^2} \) memory; generation with KV cache \( \bigoh{Ld} \) per token, cache grows with \( L \).
+    \item SSM: training by FFT convolution \( \bigoh{L\log L} \) per channel or by parallel scan; generation \( \bigoh{N} \) per token with a constant-size state.
+\end{itemize}
+
+\chapter{Short-answer drill}
+
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt]
+    \item \emph{Why is GAN training unstable / saturating?} Saddle-point game; under the manifold hypothesis the real and fake supports are non-aligned, a perfect discriminator exists, the JSD is constant at \( \log 2 \) and generator gradients vanish.
+    \item \emph{Why does WGAN help?} Wasserstein-1 is continuous in \( \theta \) even for disjoint supports; KR duality makes it computable with a 1-Lipschitz critic.
+    \item \emph{What does FID measure and assume?} 2-Wasserstein between Gaussians fitted to Inception features of real vs generated samples; assumes Gaussian features; distribution-level, lower is better.
+    \item \emph{Why is \( \log p_\theta(\bx) \) hard for LVMs and what is the fix?} Log of an integral; lower-bound it with Jensen (ELBO), tight at the true posterior.
+    \item \emph{When can EM be used and when not?} When \( p_\theta(\bz \mid \bx) \) is tractable (GMM). With neural decoders it is not, so amortise with an encoder \( q_\phi \) (VAE).
+    \item \emph{Why the reparametrisation trick?} Gradients w.r.t.\ the parameters of the sampling distribution; moving randomness into an independent \( \beps \) makes sampling a differentiable deterministic function.
+    \item \emph{Posterior collapse?} \( q_\phi(\bz \mid \bx) \approx p(\bz) \): KL term is zero, latent ignored by a powerful decoder. Mitigations: KL annealing / lower \( \beta \), weaker decoder, VQ-VAE (no imposed continuous prior).
+    \item \emph{Why are VAE samples blurry?} Overlapping posteriors + Gaussian (MSE) likelihood \( \Rightarrow \) the decoder outputs conditional means; higher \( \beta \) worsens it.
+    \item \emph{DDPM as an HVAE: what is special?} Fixed, non-learnable stochastic encoder; latents have data dimension; the ELBO becomes a sum of Gaussian KLs, i.e.\ regression.
+    \item \emph{Why condition on \( \bx_0 \) in \( q(\bx_{t-1} \mid \bx_t, \bx_0) \)?} \( q(\bx_{t-1} \mid \bx_t) \) needs \( \pdata \) (intractable); conditioning on \( \bx_0 \) makes it Gaussian and closed form.
+    \item \emph{DDPM vs DDIM?} Same training. DDIM is non-Markovian; with \( \sigma_t = 0 \) it is deterministic, invertible and allows skipping steps.
+    \item \emph{Classifier vs classifier-free guidance?} CG adds \( \nabla\log p(y \mid \bx_t) \) from a separate noisy-data classifier; CFG trains one model with null-conditioning dropout and extrapolates between conditional and unconditional predictions.
+    \item \emph{Why can we train FM with the conditional loss?} \( \mathcal{L}_{\mathrm{FM}} \) and \( \mathcal{L}_{\mathrm{CFM}} \) differ by a constant, so their gradients and minimisers agree; the conditional target is closed form.
+    \item \emph{Why is FM sampling faster than DDPM?} Deterministic, smooth (near-straight for linear paths) ODE trajectories; a few Euler steps suffice versus \( \sim 1000 \) stochastic steps.
+    \item \emph{Why do normalising flows need special layers?} Must be invertible with tractable Jacobian determinants; coupling layers give triangular Jacobians.
+    \item \emph{Role of causal masking and \( \sqrt{d_k} \)?} The mask enforces the AR factorisation; scaling prevents softmax saturation.
+    \item \emph{Top-\( k \) vs top-\( p \)?} Fixed count vs adaptive set reaching cumulative mass \( p \).
+    \item \emph{Why subtract a baseline in PG?} Reduces variance without bias (\( \E[\nabla\log\pi] = 0 \)); with \( V^\pi \) the weight is the advantage.
+    \item \emph{PPO vs TRPO?} Both limit policy change for off-policy reuse via importance ratios; TRPO uses a KL constraint, PPO clips the ratio (first-order, simpler).
+    \item \emph{How many networks in PPO-RLHF, GRPO, DPO?} 4 (policy, reference, critic, reward); 3 (no critic, group-mean baseline); 2 (policy, reference).
+    \item \emph{Why does \( Z(x) \) vanish in DPO?} Bradley--Terry depends only on reward differences for the same prompt; \( \beta\log Z(x) \) cancels.
+    \item \emph{Why are SSMs efficient?} Linear time-invariant recurrence \( \Rightarrow \) convolution with a precomputable kernel (FFT) for training, constant-memory recurrence for generation; structure on \( A \) (diagonal, DPLR, HiPPO init) keeps it cheap and stable.
+\end{enumerate}

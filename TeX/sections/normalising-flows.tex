@@ -1,0 +1,62 @@
+%% normalising-flows.tex
+
+\chapter{Normalising flows}\label{chap:nf}
+
+Push a simple base density forward to the target through \emph{invertible, deterministic} maps (or compositions of them). Unlike VAEs/GANs, the likelihood is exact.
+
+\section{Change of variables}
+
+\begin{theorem}{Change of variables}{cov}
+    Let \( \bz = f(\bx) \) with \( f \) a diffeomorphism, \( \bx, \bz \) of the same dimension, and base density \( \pi(\bz) \). Then
+    \begin{equation*}
+        p(\bx) = \pi(f(\bx)) \abs{\determinant{\frac{\partial f}{\partial \bx}}}
+        = \pi(\bz) \abs{\determinant{\frac{\partial f^{-1}}{\partial \bz}}}^{-1} .
+    \end{equation*}
+\end{theorem}
+The Jacobian determinant is the local volume change (same idea as the continuity equation: mass is conserved).
+
+\paragraph{Composition.} \( \bz_0 \sim p_0 \), \( \bz_i = f_i(\bz_{i-1}) \), \( \bx = \bz_K \):
+\begin{equation*}
+    \log p(\bx) = \log p_0(\bz_0) - \sum_{i=1}^{K} \log \abs{\determinant{\frac{\partial f_i}{\partial \bz_{i-1}}}} .
+\end{equation*}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.9cm]
+        \node (z0) {\( \bz_0 \sim p_0 \)};
+        \node[block, right=of z0] (f1) {\( f_1 \)};
+        \node[right=of f1] (z1) {\( \bz_1 \)};
+        \node[right=0.6cm of z1] (dd) {\( \cdots \)};
+        \node[block, right=0.6cm of dd] (fK) {\( f_K \)};
+        \node[right=of fK] (x) {\( \bx = \bz_K \)};
+        \draw[flow] (z0) -- (f1);
+        \draw[flow] (f1) -- (z1);
+        \draw[flow] (z1) -- (dd);
+        \draw[flow] (dd) -- (fK);
+        \draw[flow] (fK) -- (x);
+        \draw[flow, dashed, bend left=25] (x) to node[below]{\scriptsize \( f_K^{-1} \circ \cdots \circ f_1^{-1} \) (density evaluation / training)} (z0);
+    \end{tikzpicture}
+\end{center}
+
+Design tension: each \( f_i \) must be (i) invertible, (ii) expressive, and (iii) have a cheap Jacobian determinant (a generic NN costs \( \bigoh{d^3} \)). Training and inference each need \( K \) passes.
+
+\section{Coupling layers}
+
+\begin{definition}{Affine coupling layer (RealNVP)}{affine-coupling}
+    Split \( \bx = (\bx_{1:m}, \bx_{m+1:d}) \).
+    \begin{equation*}
+        \by_{1:m} = \bx_{1:m}
+        ,\qquad
+        \by_{m+1:d} = \bx_{m+1:d} \odot \exp\pbrac{s(\bx_{1:m})} + t(\bx_{1:m}) ,
+    \end{equation*}
+    with \( s, t \) arbitrary networks (they never need inverting).
+\end{definition}
+\begin{itemize}
+    \item Inverse: \( \bx_{m+1:d} = (\by_{m+1:d} - t(\by_{1:m})) \odot \exp(-s(\by_{1:m})) \).
+    \item Jacobian is lower triangular, so \( \log\abs{\det} = \sum_j s_j(\bx_{1:m}) \): \( \bigoh{d} \).
+    \item ``Non-volume preserving'' (RealNVP = real-valued NVP) because \( \det \neq 1 \). NICE uses additive coupling (\( s = 0 \)), which is volume preserving.
+    \item Alternate / permute which half is transformed across layers.
+\end{itemize}
+
+\begin{examtip}
+    Link to flow matching: a continuous normalising flow is the ODE \( \dot{\bx} = u_t(\bx) \); the log-density evolves as \( \frac{d}{dt}\log p_t(X_t) = -\divg(u_t)(X_t) \). Flow matching trains \( u_t \) by regression and avoids computing this trace during training.
+\end{examtip}

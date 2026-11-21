@@ -1,0 +1,130 @@
+%% gan.tex
+
+\chapter{Generative adversarial networks (GAN)}\label{chap:gan}
+
+\section{Setup}
+
+A generator (sampler) \( g_\theta: \R^k \to \R^d \), \( k \ll d \), maps easy noise \( \bz \sim p(\bz) \) to samples \( \hat{\bx} = g_\theta(\bz) \sim p_\theta \) (low dim \( \to \) high dim, motivated by the manifold hypothesis).
+No density is ever written down: GANs are \emph{implicit} (deterministic) distribution representations.
+A discriminator \( D_w: \R^d \to [0, 1] \) tries to tell real from fake.
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.9cm and 1.1cm]
+        \node (z) {\( \bz \sim p(\bz) \)};
+        \node[block, right=of z, trapezium, shape border rotate=270, trapezium stretches=true, minimum width=1.4cm] (g) {\( g_\theta \)};
+        \node[right=of g] (xh) {\( \hat{\bx} \)};
+        \node[above=0.6cm of xh] (x) {\( \bx \sim p_{\bx} \)};
+        \node[block, right=of xh, trapezium, shape border rotate=90, trapezium stretches=true, minimum width=1.4cm] (d) {\( D_w \)};
+        \node[right=of d, align=center] (o) {real / fake\\ \scriptsize \( D_w(\cdot) \in [0, 1] \)};
+        \draw[flow] (z) -- (g);
+        \draw[flow] (g) -- (xh);
+        \draw[flow] (xh) -- (d);
+        \draw[flow] (x) -| (d);
+        \draw[flow] (d) -- (o);
+        \draw[flow, dashed, red!70!black] (o.south) -- ++(0,-0.6) -| node[pos=0.25, below]{\scriptsize gradients (adversarial feedback)} (g.south);
+    \end{tikzpicture}
+\end{center}
+
+\section{Minimax objective}
+
+\begin{equation*}
+    \min_\theta \max_w \; V(\theta, w)
+    = \E_{\bx \sim p_{\bx}}\bbrac{\log D_w(\bx)} + \E_{\bz \sim p(\bz)}\bbrac{\log\pbrac{1 - D_w(g_\theta(\bz))}} .
+\end{equation*}
+This is \emph{saddle-point} optimisation, not minimisation: in 1D a critical point is classified by the sign of the second derivative, in higher dimensions by the definiteness of the Hessian; saddles abound in high dimensions and global optimisation is hopeless, so we settle for local equilibria. GAN training is notoriously unstable.
+
+\begin{proposition}{Optimal discriminator}{opt-disc}
+    For fixed \( g_\theta \), \(
+        D^*(\bx) = \dfrac{p_{\bx}(\bx)}{p_{\bx}(\bx) + p_\theta(\bx)}
+    \), and
+    \begin{equation*}
+        V(\theta, w^*) = 2\, \JS{p_{\bx}}{p_\theta} - \log 4 .
+    \end{equation*}
+\end{proposition}
+\begin{proof}
+    \( V = \int \bbrac{p_{\bx} \log D + p_\theta \log(1 - D)} d\bx \). Pointwise, \( a \log y + b \log(1 - y) \) is maximised at \( y = a / (a + b) \).
+    Substituting, with \( m = (p_{\bx} + p_\theta)/2 \):
+    \( V = \KL{p_{\bx}}{m} + \KL{p_\theta}{m} - \log 4 \).
+\end{proof}
+So the ideal GAN minimises the Jensen--Shannon divergence. The \textbf{f-GAN} generalises this to any \( f \)-divergence \( D_f(p \| q) = \int q\, f(p / q) \) via its variational (Fenchel-dual) lower bound \( D_f \geq \sup_T \E_p[T] - \E_q[f^*(T)] \).
+
+\section{Why GAN training saturates}
+
+\begin{itemize}
+    \item \textbf{Manifold hypothesis:} real data lies on a (very) low-dimensional manifold in the ambient space. So does \( p_\theta \) (image of \( \R^k \) under \( g_\theta \)).
+    \item Two low-dimensional manifolds in \( \R^d \) are generically \emph{non-aligned} (they intersect in measure zero; ``aligned'' would mean a bijection between their supports).
+    \item \textbf{Perfect discriminator theorem} (Arjovsky \& Bottou): if the supports are disjoint / non-aligned, there exists a smooth \( D^* \) with 100\% accuracy, and \( \nabla_\theta \) of the generator loss vanishes.
+    \item Equivalently: \( D_f(p_{\bx} \| p_\theta) \) maxes out (e.g.\ \( \JS{\cdot}{\cdot} = \log 2 \)) and becomes \emph{independent of \( \theta \)}: no useful gradient.
+\end{itemize}
+
+\begin{center}
+    \begin{tikzpicture}[scale=0.9]
+        \draw[->] (-0.3,0) -- (4.3,0) node[right]{\scriptsize \( x_1 \)};
+        \draw[->] (0,-0.3) -- (0,2.6) node[left]{\scriptsize \( x_2 \)};
+        \draw[very thick, blue] (0.6,0.1) -- (0.6,2.3) node[above, font=\scriptsize]{\( p_{\bx} \)};
+        \draw[very thick, red] (3.2,0.1) -- (3.2,2.3) node[above, font=\scriptsize]{\( p_\theta \)};
+        \node[below, font=\scriptsize] at (0.6,0) {\( 0 \)};
+        \node[below, font=\scriptsize] at (3.2,0) {\( \theta \)};
+        \draw[<->] (0.6,1.2) -- node[above]{\scriptsize \( \abs{\theta} \)} (3.2,1.2);
+        \node[align=left, anchor=west] at (4.8,1.3) {\small \( \JS{p_{\bx}}{p_\theta} = \log 2 \) for all \( \theta \neq 0 \) (flat)\\[2pt] \small \( \KL{p_{\bx}}{p_\theta} = \infty \) \\[2pt] \small \( W(p_{\bx}, p_\theta) = \abs{\theta} \) (smooth, useful gradient)};
+    \end{tikzpicture}
+\end{center}
+
+\section{Wasserstein GAN (WGAN)}
+
+\subsection{Wasserstein-1 / earth mover's distance}
+
+\begin{definition}{Wasserstein-1 distance}{w1}
+    \begin{equation*}
+        W(p_{\bx}, p_{\hat{\bx}})
+        = \inf_{\lambda \in \Pi(p_{\bx}, p_{\hat{\bx}})} \E_{(\bx, \hat{\bx}) \sim \lambda}\bbrac{\norm{\bx - \hat{\bx}}_2}
+        ,\quad
+        \Pi = \set{\lambda \given \textstyle\int \lambda(\bx, \hat{\bx})\, d\hat{\bx} = p_{\bx}(\bx),\ \int \lambda(\bx, \hat{\bx})\, d\bx = p_{\hat{\bx}}(\hat{\bx})} .
+    \end{equation*}
+\end{definition}
+\begin{itemize}
+    \item Every redistribution scheme (transport plan) is a joint distribution with the two given marginals.
+    \item \( \lambda(\bx, \hat{\bx}) \norm{\bx - \hat{\bx}} \) is the work to move mass from \( \bx \) to \( \hat{\bx} \); the integral is the average work; minimise over all plans (optimal transport).
+    \item Unlike \( f \)-divergences, \( W \) does not collapse under non-alignment: it is continuous in \( \theta \).
+\end{itemize}
+
+\subsection{Kantorovich--Rubinstein duality}
+
+\begin{theorem}{Kantorovich--Rubinstein}{kr}
+    \begin{equation*}
+        W(p_{\bx}, p_{\hat{\bx}}) = \sup_{\norm{T}_L \leq 1} \; \E_{\bx \sim p_{\bx}}\bbrac{T(\bx)} - \E_{\hat{\bx} \sim p_{\hat{\bx}}}\bbrac{T(\hat{\bx})}
+    \end{equation*}
+    where the sup is over 1-Lipschitz \emph{critics} \( T: \R^d \to \R \) (no sigmoid: a score, not a probability).
+\end{theorem}
+
+WGAN parametrises the critic \( T_w \) and solves
+\(
+    \min_\theta \max_{w:\, T_w \text{ 1-Lip}} \E_{\bx}[T_w(\bx)] - \E_{\bz}[T_w(g_\theta(\bz))]
+\).
+\begin{itemize}
+    \item The Lipschitz constraint has to be \emph{enforced}: weight clipping (original), normalising weights so that \( \norm{w}_2 = 1 \) after each step / spectral normalisation, or a gradient penalty \( \E\bbrac{(\norm{\nabla_{\hat{\bx}} T_w(\hat{\bx})}_2 - 1)^2} \) (WGAN-GP).
+    \item WGAN trains more stably than the naive GAN, and the critic value tracks sample quality.
+    \item The ``critic'' idea outlives adversarial min--max (which is no longer SOTA): it is negative feedback, as in control systems, and reappears as the value network in RL \psecref{chap:alignment}.
+\end{itemize}
+
+\section{GAN inversion and bidirectional GANs}
+
+\begin{itemize}
+    \item Generation (decoding): \( \bz \in \R^k \mapsto \bx \in \R^d \). Inversion / encoding / embedding: \( \bx \mapsto \bz \) (dimensionality reduction, as in PCA). \( \mathcal{Z} \) is the latent / embedding / representation space.
+    \item Uses: semantic clustering, image editing by traversing semantic directions in latent space.
+    \item A naive GAN has only a decoder \( g_\theta \) (and a decoder-only transformer has only a decoder).
+    \item \textbf{BiGAN / ALI} (adversarially learned inference): also learn an encoder \( E_\phi: \mathcal{X} \to \mathcal{Z} \); the discriminator sees pairs \( (\bx, E_\phi(\bx)) \) vs \( (g_\theta(\bz), \bz) \). At optimum \( E_\phi = g_\theta^{-1} \). Use \( g_\theta(\bz) \) for generation and \( E_{\phi^*}(\bx) \) for inversion.
+\end{itemize}
+
+\section{Evaluating generative models}
+
+\begin{definition}{Fréchet inception distance (FID)}{fid}
+    Embed real and generated samples with a fixed network (Inception, a chosen layer \( \ell \)); fit Gaussians \( \Normal(\bmu_r, \bSigma_r) \), \( \Normal(\bmu_g, \bSigma_g) \); report the 2-Wasserstein distance between them:
+    \begin{equation*}
+        \mathrm{FID} = \norm{\bmu_r - \bmu_g}_2^2 + \trace{\bSigma_r + \bSigma_g - 2 (\bSigma_r \bSigma_g)^{1/2}} .
+    \end{equation*}
+\end{definition}
+\begin{itemize}
+    \item Compares \emph{distributions} via samples, not individual samples. Lower is better.
+    \item The Gaussian assumption on deep features is fair (batch normalisation, CLT-like averaging).
+\end{itemize}

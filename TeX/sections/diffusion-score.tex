@@ -1,0 +1,95 @@
+%% diffusion-score.tex
+
+\section{Picture, training and sampling}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=1.25cm]
+        \node[obs] (x0) {\( \bx_0 \)};
+        \node[rv, right=of x0] (x1) {\( \bx_1 \)};
+        \node[right=0.7cm of x1] (dots) {\( \cdots \)};
+        \node[rv, right=0.7cm of dots] (xtm) {\( \bx_{t-1} \)};
+        \node[rv, right=of xtm] (xt) {\( \bx_t \)};
+        \node[right=0.7cm of xt] (dots2) {\( \cdots \)};
+        \node[rv, right=0.7cm of dots2] (xT) {\( \bx_T \)};
+        \foreach \a/\b in {x0/x1, x1/dots, dots/xtm, xtm/xt, xt/dots2, dots2/xT}
+            \draw[flow, blue!70!black, bend left=30] (\a) to (\b);
+        \foreach \a/\b in {x1/x0, dots/x1, xtm/dots, xt/xtm, dots2/xt, xT/dots2}
+            \draw[flow, red!70!black, bend left=30] (\a) to (\b);
+        \node[above=0.45cm of $(xtm)!0.5!(xt)$, blue!70!black, font=\scriptsize] {\( q(\bx_t \mid \bx_{t-1}) \) fixed};
+        \node[below=0.45cm of $(xtm)!0.5!(xt)$, red!70!black, font=\scriptsize] {\( p_\theta(\bx_{t-1} \mid \bx_t) \) learnt};
+        \node[below=0.15cm of x0, font=\scriptsize] {data};
+        \node[below=0.15cm of xT, font=\scriptsize] {\( \approx \Normal(\zero, \bI) \)};
+    \end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item A DDPM is a hierarchical VAE whose latents all have the data's dimension and whose encoder is fixed and non-learnable (still stochastic). \( T \) is a hyperparameter, typically \( \sim 1000 \).
+    \item Noise schedule: \( 1 - \alpha_t \) (the per-step noise) starts small and increases. A first-order Markov chain with Gaussian shifts converges in distribution to \( \Normal(\zero, \bI) \) (proof in \psecref{sec:ep-stationary}).
+    \item Forward fixed in form \( \Rightarrow \) reverse fixed in form: every forward SDE has a reverse SDE, and a Markov chain with small Gaussian transitions has (approximately) Gaussian Markov reverse transitions. This justifies the design choice \( p_\theta(\bx_{t-1} \mid \bx_t) = \Normal(\cdot) \). DDPMs do \emph{not} assume the data is Gaussian.
+    \item \( q(\bx_{t-1} \mid \bx_t) \) is intractable (the decoder would guess blindly); anchoring on \( \bx_0 \) gives the tractable Gaussian \( q(\bx_{t-1} \mid \bx_t, \bx_0) \) (by completing the square).
+    \item In practice \( \bSigma_\theta \) is not learnt: it is set to \( \sigma_q^2 \bI \), and only \( \bmu_\theta \) is learnt (learning it was found not beneficial). The prior-matching term has no \( \theta \) and is dropped. The whole thing is a \emph{regression} problem: simple and very powerful.
+\end{itemize}
+
+With the noise parametrisation, \(
+    \bmu_\theta(\bx_t, t) = \frac{1}{\sqrt{\alpha_t}}\pbrac{\bx_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}}\, \hat{\beps}_\theta(\bx_t, t)}
+\).
+
+\begin{algorithm}[H]
+    \caption{DDPM training}\label{alg:ddpm-train}
+    \Repeat{converged}{
+        \( \bx_0 \sim \pdata \), \( t \sim U\set{1, \dots, T} \), \( \beps \sim \Normal(\zero, \bI) \)\;
+        \( \bx_t \gets \sqrt{\bar{\alpha}_t}\, \bx_0 + \sqrt{1 - \bar{\alpha}_t}\, \beps \)\;
+        gradient step on \( \nabla_\theta \norm{\beps - \hat{\beps}_\theta(\bx_t, t)}_2^2 \)\;
+    }
+\end{algorithm}
+
+\begin{algorithm}[H]
+    \caption{DDPM sampling (ancestral)}\label{alg:ddpm-sample}
+    \( \bx_T \sim \Normal(\zero, \bI) \)\;
+    \For{\( t = T, \dots, 1 \)}{
+        \( \mathbf{w} \sim \Normal(\zero, \bI) \) if \( t > 1 \) else \( \mathbf{w} = \zero \)\;
+        \( \bx_{t-1} \gets \bmu_\theta(\bx_t, t) + \sigma_t \mathbf{w} \)\;
+    }
+    \Return \( \bx_0 \)\;
+\end{algorithm}
+
+Training can use a fixed budget of timesteps per datapoint or all \( 0 < t \leq T \). The network (usually a U-Net) is a regressor over any of \( \set{\bmu_q, \bx_0, \beps, \text{score}} \).
+
+\section{Score-based view}
+
+The \emph{score} is \( \nabla_{\bx} \log p(\bx) \) (log is monotone; the score deals with the derivative of the log-density and does not need the normaliser). Score matching trains \( \mathbf{s}_\theta \approx \nabla_{\bx} \log p \).
+
+\begin{lemma}{Tweedie's formula}{tweedie}
+    If \( \bx_t \mid \bx_0 \sim \Normal(\bmu, \bSigma) \) with \( \bmu \) linear in \( \bx_0 \), then
+    \(
+        \E\bbrac{\bmu \mid \bx_t} = \bx_t + \bSigma\, \nabla_{\bx_t} \log p(\bx_t)
+    \).
+    For DDPM, \( \sqrt{\bar{\alpha}_t}\, \E[\bx_0 \mid \bx_t] = \bx_t + (1 - \bar{\alpha}_t) \nabla \log p(\bx_t) \).
+\end{lemma}
+
+Combining with \( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps \):
+\begin{equation*}
+    \boxed{\nabla_{\bx_t} \log p(\bx_t) = -\frac{1}{\sqrt{1 - \bar{\alpha}_t}}\, \E[\beps \mid \bx_t]}
+\end{equation*}
+The true score is negatively scaled noise; more noise means a flatter density and a smaller score. Solving the DDPM noise regression is (implicitly) denoising score matching: \( \mathbf{s}_\theta(\bx_t, t) = -\hat{\beps}_\theta(\bx_t, t) / \sqrt{1 - \bar{\alpha}_t} \).
+
+\paragraph{Langevin dynamics.} With a score, sample by a noisy gradient ascent (a random walk generalised through a random process):
+\(
+    \bx_{k+1} = \bx_k + \eta\, \nabla_{\bx} \log p(\bx_k) + \sqrt{2\eta}\, \beps_k
+\).
+
+\paragraph{SDE view.} Functions solve ODEs; random processes solve SDEs (Itô calculus). Brownian motion is a diffusion process, hence ``diffusion''. The course avoids the Itô route; DDPM is the discretisation of a forward SDE whose reverse SDE needs only the score.
+
+\paragraph{Why score matters: conditioning.} Theory estimates marginals \( p(\bx) \), but we want conditionals \( p(\bx \mid y) \) (text-to-image). Bayes in score form converts a marginal sampler to a conditional one:
+\(
+    \nabla \log p(\bx_t \mid y) = \nabla \log p(\bx_t) + \nabla \log p(y \mid \bx_t)
+\).
+\begin{itemize}
+    \item Classifier guidance needs a classifier trained on \emph{noisy} \( \bx_t \) (an off-the-shelf captioner is trained on clean data, so it is problematic); cross terms are neglected (approximation).
+    \item Classifier-free guidance (SOTA): train one network with random null conditioning \( y = \emptyset \), and mix \( \lambda (\text{cond}) + (1 - \lambda) (\text{null}) \) at sampling time.
+    \item Text conditioning uses textual embeddings from standard models (BERT, CLIP, T5).
+\end{itemize}
+
+\begin{examtip}
+    DDIM: same training objective and network as DDPM (the ELBO only depends on the marginals \( q(\bx_t \mid \bx_0) \)), but drops the Markov assumption. With \( \sigma_t = 0 \) sampling is deterministic, invertible (posterior inference \( \bx_0 \to \bx_T \), useful for image editing) and can skip steps. DDPM's stochastic forward process is not uniquely invertible.
+\end{examtip}

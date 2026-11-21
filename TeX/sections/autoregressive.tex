@@ -1,0 +1,91 @@
+%% autoregressive.tex
+
+\chapter{Autoregressive models}\label{chap:ar}
+
+The backbone of today's LLMs.
+
+\section{Factorisation}
+
+For sequential data \( \bx = (x_1, \dots, x_T) \) (some ordering, not necessarily temporal: e.g.\ image patches in ViTs), the chain rule gives an exact factorisation:
+\begin{equation*}
+    p_\theta(\bx) = \prod_{t=1}^{T} p_\theta(x_t \mid x_{<t}) .
+\end{equation*}
+Lineage: linear predictive coding (LPC, transmit predictor coefficients in communication), \( n \)-gram language models (Markov of order \( n - 1 \)), neural LMs, RNNs / GRUs / LSTMs (hidden state summarises \( x_{<t} \); vanishing gradients), and attention (``Attention is all you need'').
+
+\section{Attention}
+
+Represent the conditional \( p(x_t \mid x_{<t}) \) by letting each token look at others. Rows of \( Q, K, V \in \R^{T \times d} \) are tokens; they are linear projections of the input \( X \): \( Q = X W_Q,\ K = X W_K,\ V = X W_V \).
+
+\begin{definition}{Scaled dot-product attention}{attention}
+    \begin{equation*}
+        \mathrm{Attention}(Q, K, V) = \mathrm{softmax}\pbrac{\frac{Q K^\top}{\sqrt{d_k}} + M} V
+        ,\qquad
+        M_{ij} = \begin{cases} 0 & j \leq i \\ -\infty & j > i \end{cases}
+        \ \text{(causal mask)} .
+    \end{equation*}
+\end{definition}
+\begin{itemize}
+    \item The \( \sqrt{d_k} \) keeps logits at unit variance (softmax does not saturate).
+    \item Cost \( \bigoh{T^2} \) in sequence length (quadratic per input token sequence). Generation uses a \textbf{KV cache}: past keys/values are stored, so each new token costs \( \bigoh{T} \). Linear attention reorders the product as \( Q(K^\top V) \).
+    \item Causal masking: plain attention attends to all positions; the mask (added inside the softmax) restricts to \( \leq t \), which is what makes it autoregressive.
+    \item \textbf{Multi-head}: \( h \) heads use different projections (chunking across the feature dimension), concatenate, then a linear layer. Analogous to CNN channels; empirically better.
+\end{itemize}
+
+\section{Transformer}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.38cm, every node/.style={font=\small}]
+        \node (in) {tokens};
+        \node[block, above=of in, minimum width=4.4cm] (emb) {token embedding + positional encoding};
+        \node[block, above=0.7cm of emb, minimum width=4.4cm, fill=orange!10] (att) {masked multi-head self-attention};
+        \node[block, above=of att, minimum width=4.4cm, fill=gray!10] (ln1) {add \& layer norm};
+        \node[block, above=of ln1, minimum width=4.4cm, fill=cyan!10] (ff) {feed-forward (MLP)};
+        \node[block, above=of ff, minimum width=4.4cm, fill=gray!10] (ln2) {add \& layer norm};
+        \node[block, above=0.7cm of ln2, minimum width=4.4cm] (lin) {linear + softmax over vocabulary};
+        \node[above=of lin] (out) {\( p_\theta(x_{t+1} \mid x_{\leq t}) \)};
+        \draw[flow] (in) -- (emb);
+        \draw[flow] (emb) -- (att);
+        \draw[flow] (att) -- (ln1);
+        \draw[flow] (ln1) -- (ff);
+        \draw[flow] (ff) -- (ln2);
+        \draw[flow] (ln2) -- (lin);
+        \draw[flow] (lin) -- (out);
+        \draw[flow, rounded corners] ($(emb.north)+(0,0.35)$) -- ++(2.6,0) |- (ln1.east);
+        \draw[flow, rounded corners] ($(ln1.north)+(0,0.19)$) -- ++(2.6,0) |- (ln2.east);
+        \node[draw, dashed, rounded corners, fit=(att)(ln2), inner sep=6pt, label={[font=\scriptsize]left:\( \times N \)}] {};
+    \end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item Tokenisation (BPE, byte-pair encoding) defines the vocabulary; tokens are embedded (one-hot \( \to \) learnt embedding, or a pretrained encoder such as BERT).
+    \item Positional embeddings (sinusoidal, learnt, RoPE) inject order, since attention is permutation equivariant.
+    \item Residual / skip connections (ResNet) and normalisation (batch norm: across the batch; layer norm: across feature dims). All act as regularisers and ease optimisation.
+    \item An MLP with one hidden layer is a universal approximator; depth is used for empirical reasons.
+    \item Output: a classifier over the vocabulary, i.e.\ a next-token predictor.
+\end{itemize}
+
+\section{Training and inference}
+
+\begin{itemize}
+    \item \textbf{Teacher forcing}: feed ground-truth prefixes, predict all next tokens in parallel; loss is categorical cross-entropy (ERM / MLE).
+    \item Pipeline: (1) pre-training (months on GPU farms), (2) supervised fine-tuning (SFT) / extended pre-training, (3) RL-based alignment \psecref{chap:alignment}. Scaling relies on systems engineering (DDP, sharding).
+\end{itemize}
+
+\paragraph{Decoding strategies.}
+\begin{itemize}
+    \item Greedy: \( \argmax \) at each step.
+    \item Sampling from the categorical (optionally with temperature \( \tau \): \( \mathrm{softmax}(\text{logits}/\tau) \)).
+    \item Top-\( k \): keep the \( k \) most likely tokens, renormalise, sample.
+    \item Top-\( p \) / nucleus (usually used): keep the smallest set whose cumulative probability exceeds \( p \in [0, 1] \), renormalise, sample.
+    \item Speculative decoding: a cheap draft model proposes tokens; the large model verifies them in parallel.
+\end{itemize}
+
+\section{Autoregressive models over data dimensions}
+
+AR over the dimensions of one datapoint (pixels) gives a likelihood for a single datapoint rather than for a sequence of datapoints.
+\begin{itemize}
+    \item \textbf{FVSBN} (fully visible sigmoid belief network): \( p(x_i \mid x_{<i}) = \mathrm{Bernoulli}(\sigma(\mathbf{w}_i^\top x_{<i} + b_i)) \); replace \( \sigma \) with an NN or a transformer.
+    \item \textbf{NADE} (neural autoregressive density estimator): a shared hidden layer with tied weights across the conditionals.
+    \item PixelRNN / PixelCNN (masked convolutions); ViT works on patches, not pixels.
+    \item Today: text is transformer-based AR; non-text (image, speech) is mostly flow matching / diffusion (vocoders map mel spectrograms to waveforms).
+\end{itemize}

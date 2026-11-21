@@ -42,8 +42,28 @@
 \LoopCommands{{argmin}{argmax}}[#1]{\newmathcommand#2{\mathop{\mathrm{#1}}}}
 \LoopCommands{{minimize}{maximize}}[#1]{\DeclareMathOperator*{#2}{#1}}
 \DeclareMathOperator{\subjectto}{subject~to}
+\providecommand{\calO}{\mathcal{O}}
 \newcommand{\smalloh}[1]{\func{{\scriptstyle\calO}}{#1}}
 \newcommand{\bigoh}[1]{\func{\calO}{#1}}
 
 \newcommand{\half}{{\frac{1}{2}}}
 \newcommand{\zero}{{\mathbf{0}}}
+
+%% Probability and GenAI shorthands
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\KL}[2]{D_{\mathrm{KL}}\!\left(#1 \,\middle\|\, #2\right)}
+\newcommand{\JS}[2]{D_{\mathrm{JS}}\!\left(#1 \,\middle\|\, #2\right)}
+\newcommand{\pdata}{p_{\mathrm{data}}}
+\newcommand{\pinit}{p_{\mathrm{init}}}
+\newcommand{\utar}{u^{\mathrm{tar}}}
+\newcommand{\divg}{\mathrm{div}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\by}{\mathbf{y}}
+\newcommand{\bz}{\mathbf{z}}
+\newcommand{\bI}{\mathbf{I}}
+\newcommand{\bmu}{\boldsymbol{\mu}}
+\newcommand{\bsigma}{\boldsymbol{\sigma}}
+\newcommand{\beps}{\boldsymbol{\epsilon}}
+\newcommand{\bSigma}{\boldsymbol{\Sigma}}

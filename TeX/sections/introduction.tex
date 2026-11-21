@@ -100,19 +100,13 @@ Given \( D = {\{ x_i, y_i \}}_{i = 1}^{n} \), learn \( f_\theta: X \to Y \).
 
 \section{Bayes classifier}
 
-\section{Mixture distributions}
-
-\subsection{Gaussian mixture models (GMM)}
-
-\section{Latent variable models}
-
-\subsection{Expectation-maximisation algorithm (EM)}
+\input{sections/latent-variable-models.tex}
 
 \part{Generative artificial intelligence (GenAI)}
 
-\chapter{Generative adversarial networks (GAN)}
+\input{sections/gan.tex}
 
-\chapter{Variational autoencoders (VAE)}
+\input{sections/vae.tex}
 
 \newpage
 \chapter{Diffusion models}
@@ -352,3 +346,5 @@ Since ELBO optimization depends strictly on $q(\mathbf{x}_t \mid \mathbf{x}_0)$,
 \end{itemize}
 
 \textbf{Benefits of DDIM ($\sigma_t = 0$):} Enables deterministic generation, trajectory invertibility ($\mathbf{x}_0 \to \mathbf{x}_T$), and accelerated sub-sequence sampling ($T_{\text{sample}} \ll T$) without model retraining.
+
+\input{sections/diffusion-score.tex}
