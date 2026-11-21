@@ -82,6 +82,10 @@ Every ``prove'' / H.W.\ item from lecture, with a solution. Items already proved
     \item Optimal discriminator and the JSD \ppropref{prop:opt-disc}; inverse-CDF sampling \plemref{lem:inv-cdf}.
     \item Marginalisation trick via the continuity equation \pthmref{thm:marginalisation}; \( \mathcal{L}_{\mathrm{FM}} = \mathcal{L}_{\mathrm{CFM}} + C \) \pthmref{thm:fm-cfm}; Gaussian conditional VF \ppropref{prop:gauss-vf}.
     \item Policy gradient theorem \pthmref{thm:pg}; DPO \ppropref{prop:dpo-opt}.
+    \item Gibbs' inequality \ppropref{prop:gibbs}; Bayes classifier optimality \pthmref{thm:bayes-classifier}; bias--variance \pthmref{thm:bias-variance}; regularised ERM \( = \) MAP \ppropref{prop:reg-map}.
+    \item VDM lower bound \pthmref{thm:vdm}; GAN from VDM \psecref{chap:gan}; NCE consistency \pthmref{thm:nce}.
+    \item Ensemble variance \ppropref{prop:ensemble-var}; AdaBoost step size \psecref{chap:trees}; RNN vanishing gradients \ppropref{prop:vanishing}.
+    \item DDPM ELBO derivation \psecref{sec:ddpm-elbo-terms}; DDIM sampler \psecref{sec:ddim-full}.
 \end{itemize}
 
 \section{Nested expectations}
@@ -100,7 +104,7 @@ If \( \alpha_t \leq \alpha_{\max} < 1 \), then \( \bar{\alpha}_t \to 0 \), so \(
 It is stationary: if \( \bx \sim \Normal(\zero, \bI) \), then \( \sqrt{\alpha}\bx + \sqrt{1 - \alpha}\beps \sim \Normal(\zero, \alpha\bI + (1 - \alpha)\bI) = \Normal(\zero, \bI) \).
 Entropy increases along the chain, yet information about \( \bx_0 \) is compressed by adding noise, not by reducing dimension.
 
-\section{DDPM posterior by completing the square}
+\section{DDPM posterior by completing the square}\label{sec:ep-ddpm-post}
 \textbf{Show} \( q(\bx_{t-1} \mid \bx_t, \bx_0) = \Normal(\bmu_q, \sigma_q^2\bI) \) with the values on the formula sheet.
 
 \emph{Solution.} Bayes (Markov: \( q(\bx_t \mid \bx_{t-1}, \bx_0) = q(\bx_t \mid \bx_{t-1}) \)):
@@ -170,6 +174,46 @@ Special case: \( \alpha_t = \sqrt{\bar{\alpha}_{s}}, \beta_t = \sqrt{1 - \bar{\a
     \item SSM: training by FFT convolution \( \bigoh{L\log L} \) per channel or by parallel scan; generation \( \bigoh{N} \) per token with a constant-size state.
 \end{itemize}
 
+\chapter{Worked problems: foundations and VDM}
+
+\section{Normal equations}
+\textbf{Derive} least squares. \( \nabla_\theta\norm{X\theta - \by}^2 = 2X^\top(X\theta - \by) = 0 \Rightarrow \theta^* = (X^\top X)^{-1}X^\top\by \) (if \( X^\top X \) is invertible; otherwise use the pseudo-inverse or ridge, \( (X^\top X + \lambda\bI)^{-1}X^\top\by \)).
+
+\section{Logistic and softmax gradients}
+\textbf{Show} that for logistic regression \( \nabla_\theta \mathrm{BCE} = (\sigma(\theta^\top\bx) - y)\bx \), and for softmax regression \( \nabla_{\mathbf{v}}\mathrm{CE} = \mathrm{softmax}(\mathbf{v}) - \by \).
+
+\emph{Solution.} \( \sigma' = \sigma(1 - \sigma) \); \( \partial_\theta\bbrac{-y\log\sigma - (1 - y)\log(1 - \sigma)} = \bbrac{-y(1 - \sigma) + (1 - y)\sigma}\bx = (\sigma - y)\bx \). For softmax, \( \mathrm{CE} = -\sum_k y_k v_k + \log\sum_k e^{v_k} \), whose gradient is \( -\by + \mathrm{softmax}(\mathbf{v}) \).
+
+\section{MAP vs MLE on four heads}
+\( D = \set{1, 1, 1, 1} \), prior \( \mathrm{Beta}(2, 2) \): \( \theta_{\mathrm{ML}} = 1 \), \( \theta_{\mathrm{MAP}} = \frac{4 + 2 - 1}{4 + 2 + 2 - 2} = \frac{5}{6} \): the prior pulls towards \( \half \).
+
+\section{SVM margin}
+\textbf{Show} the margin is \( 2/\norm{\bw} \). The distance from \( \bx \) to \( \set{\bw^\top\bx + b = 0} \) is \( \abs{\bw^\top\bx + b}/\norm{\bw} \). Support vectors have \( \abs{\bw^\top\bx + b} = 1 \), so each margin hyperplane is at distance \( 1/\norm{\bw} \); total \( 2/\norm{\bw} \). Maximising it is minimising \( \half\norm{\bw}^2 \).
+
+\section{A kernel and its features}
+\( k(\bx, \bx') = (1 + \bx^\top\bx')^2 \) in 2D: expanding, \( k = \phi(\bx)^\top\phi(\bx') \) with \( \phi(\bx) = (1, \sqrt{2}x_1, \sqrt{2}x_2, x_1^2, x_2^2, \sqrt{2}x_1x_2) \). Evaluating \( k \) costs \( \bigoh{d} \) instead of \( \bigoh{d^2} \).
+
+\section{CNN output size}
+Input \( 32 \times 32 \), filter \( 5 \times 5 \), stride 1, no padding: \( 32 - 5 + 1 = 28 \). With padding 2: \( 32 \). With stride 2 and padding 2: \( \lfloor(32 - 5 + 4)/2\rfloor + 1 = 16 \). Parameters of a conv layer with \( C_{\text{in}} = 3 \), \( C_{\text{out}} = 16 \): \( 16(5 \cdot 5 \cdot 3 + 1) = 1216 \), independent of image size (parameter sharing).
+
+\section{Gradient boosting with squared loss}
+\( L = \half(y - H)^2 \Rightarrow g_i = H_{m-1}(\bx_i) - y_i \), so \( h_m \) regresses the residuals \( y_i - H_{m-1}(\bx_i) \): each learner fixes what the ensemble still gets wrong.
+
+\section{Conjugates of \texorpdfstring{\( f \)}{f}}
+\textbf{Compute} \( f^* \) for KL and GAN.
+\begin{itemize}
+    \item \( f(u) = u\log u \): \( \sup_u tu - u\log u \Rightarrow t = \log u + 1 \Rightarrow u = e^{t-1} \), \( f^*(t) = te^{t-1} - e^{t-1}(t - 1) = e^{t-1} \).
+    \item \( f(u) = u\log u - (u + 1)\log(u + 1) \): \( f'(u) = \log\frac{u}{u + 1} = t \Rightarrow u = \frac{e^t}{1 - e^t} \) (\( t < 0 \)); substituting, \( f^*(t) = -\log(1 - e^t) \).
+\end{itemize}
+Optimal critic \( T^* = f'(p_X/p_\theta) \): for KL, \( T^* = 1 + \log\frac{p_X}{p_\theta} \); for the GAN, \( T^* = \log\frac{p_X}{p_X + p_\theta} = \log D^* \), consistent with the optimal discriminator.
+
+\section{Classifier-free guidance as a mixture}
+\( \nabla\log p_\lambda(\bx_t \mid y) \coloneqq \nabla\log p(\bx_t) + \lambda\nabla\log p(y \mid \bx_t) \) (guidance scale \( \lambda \)). Since \( \nabla\log p(y \mid \bx_t) = \nabla\log p(\bx_t \mid y) - \nabla\log p(\bx_t) \) (Bayes),
+\( = \lambda\nabla\log p(\bx_t \mid y) + (1 - \lambda)\nabla\log p(\bx_t) \): one network evaluated with and without the condition; \( \lambda > 1 \) extrapolates (sharper, less diverse).
+
+\section{Bagging: how much data is left out?}
+\( \mathbb{P}(\text{point not in a bootstrap sample}) = (1 - 1/N)^N \to e^{-1} \approx 0.368 \): about 63\% of distinct points appear in each bag; the rest are ``out-of-bag'' and can be used for validation.
+
 \chapter{Short-answer drill}
 
 \begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt]
@@ -194,5 +238,23 @@ Special case: \( \alpha_t = \sqrt{\bar{\alpha}_{s}}, \beta_t = \sqrt{1 - \bar{\a
     \item \emph{PPO vs TRPO?} Both limit policy change for off-policy reuse via importance ratios; TRPO uses a KL constraint, PPO clips the ratio (first-order, simpler).
     \item \emph{How many networks in PPO-RLHF, GRPO, DPO?} 4 (policy, reference, critic, reward); 3 (no critic, group-mean baseline); 2 (policy, reference).
     \item \emph{Why does \( Z(x) \) vanish in DPO?} Bradley--Terry depends only on reward differences for the same prompt; \( \beta\log Z(x) \) cancels.
+    \item \emph{MLE vs MAP?} MLE maximises \( p(D \mid \theta) \); MAP maximises \( p(D \mid \theta)p(\theta) \). MAP with a Gaussian prior is \( \ell_2 \)-regularised ERM; both coincide as \( n \to \infty \).
+    \item \emph{Why can ERM fail to generalise?} \( \hat{R} \to R \) pointwise, but the minimiser of \( \hat{R} \) over a rich class can overfit (high variance); control capacity or regularise.
+    \item \emph{What do bias and variance measure?} Bias: error of the average hypothesis (class too restrictive). Variance: sensitivity to the particular training set.
+    \item \emph{Which points determine an SVM?} Support vectors (\( \mu_i > 0 \)), on or inside the margin; other points can move freely without changing the solution.
+    \item \emph{Why the kernel trick?} The dual uses only inner products, so replace them with \( k(\bx, \bx') \) (valid iff Gram matrices are PSD) and work in high or infinite-dimensional feature spaces implicitly.
+    \item \emph{How do CNNs regularise an MLP?} Local receptive fields and weight sharing (translation equivariance, far fewer parameters).
+    \item \emph{Bagging vs boosting?} Bagging trains independent learners on bootstrap samples and averages (reduces variance); boosting trains learners sequentially on what the ensemble gets wrong (reduces bias).
+    \item \emph{What loss does AdaBoost minimise?} The exponential loss \( e^{-yH(\bx)} \), by stagewise additive modelling.
+    \item \emph{How does NCE avoid the partition function?} Treats \( \log Z \) as a parameter and fits data-vs-noise logistic regression; the optimum is the normalised true density.
+    \item \emph{What is the VDM idea?} Use the Fenchel conjugate to turn \( D_f \) into \( \sup_T \E_{p_X}[T] - \E_{p_\theta}[f^*(T)] \), estimable from samples; parametrise \( T \) by a network and play min--max.
+    \item \emph{Why does the critic need an output activation \( \sigma_f \)?} \( f^* \) is only defined on \( \mathrm{dom} f^* \) (e.g.\ \( t < 0 \) for the GAN), so the network's real output is mapped into it.
+    \item \emph{Why must the discriminator be trained alongside the generator?} A fixed classifier can be fooled by a \( p_\theta \neq p_X \); only a continually re-optimised classifier certifies \( p_\theta = p_X \) at equilibrium.
+    \item \emph{What does BiGAN add, and what is its optimum?} An encoder; the discriminator compares \( (\bx, E(\bx)) \) with \( (g(\bz), \bz) \); at optimum the joints match and \( E = g^{-1} \).
+    \item \emph{What does DANN do?} Learns domain-invariant features by fooling a source-vs-target discriminator while classifying source labels.
+    \item \emph{How do you sample from a VQ-VAE?} Fit a generative model (GMM, AR transformer, diffusion) on the discrete codes, sample codes, decode.
+    \item \emph{Why does a DDPM need a time embedding?} One network denoises at all noise levels, so it must be told \( t \) (sinusoidal embedding).
+    \item \emph{What does \( \sigma_t \) control in DDIM?} Stochasticity: the DDPM value recovers ancestral sampling; \( \sigma_t = 0 \) is deterministic and invertible.
+    \item \emph{Why can't S4 do selective copying, and how does Mamba fix it?} S4's kernel is input-independent (time-invariant); Mamba makes \( B, C, \Delta \) functions of the input and computes with a parallel scan.
     \item \emph{Why are SSMs efficient?} Linear time-invariant recurrence \( \Rightarrow \) convolution with a precomputable kernel (FFT) for training, constant-memory recurrence for generation; structure on \( A \) (diagonal, DPLR, HiPPO init) keeps it cheap and stable.
 \end{enumerate}

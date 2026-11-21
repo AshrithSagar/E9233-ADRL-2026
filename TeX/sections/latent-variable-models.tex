@@ -1,6 +1,6 @@
 %% latent-variable-models.tex
 
-\section{Latent variable models}\label{sec:lvm}
+\section{Latent variable models}\label{sec:lvm}\profref{Math-ML}{34--37; GenAI p.~44--48}
 
 A latent variable model (LVM) explains each observation \( \bx_i \in D \) through an unobserved (hidden) random variable \( \bz_i \).
 The model is specified by a joint \( p_\theta(\bx, \bz) = p_\theta(\bx \mid \bz)\, p(\bz) \), and the latent is learnt \emph{jointly} with \( \theta \).
@@ -84,7 +84,7 @@ Two equivalent forms of the ELBO, both used later:
 
 \section{Mixture distributions}
 
-\subsection{Gaussian mixture models (GMM)}
+\subsection{Gaussian mixture models (GMM)}\profref{Math-ML}{31--33, 43--45}
 
 Discrete latent \( z \in \set{1, \dots, K} \) with PMF \( p(z = j) = \pi_j \) and Gaussian components:
 \begin{equation*}
@@ -94,7 +94,7 @@ Discrete latent \( z \in \set{1, \dots, K} \) with PMF \( p(z = j) = \pi_j \) an
     ,\qquad
     \theta = \set{\pi_j, \bmu_j, \bSigma_j}_{j = 1}^{K} .
 \end{equation*}
-A convex combination of densities is a density; GMMs are samplers (pick \( j \sim \pi \), then sample the Gaussian) and do \emph{soft clustering} via the responsibilities \( p_\theta(z = j \mid \bx) \).
+Multi-modal densities are poorly fit by uni-modal models; GMMs are universal density approximators for continuous RVs (given enough components). A convex combination of densities is a density; GMMs are samplers (pick \( j \sim \pi \), then sample the Gaussian) and do \emph{soft clustering} via the responsibilities \( p_\theta(z = j \mid \bx) \).
 
 \begin{center}
     \begin{tikzpicture}
@@ -112,7 +112,7 @@ A convex combination of densities is a density; GMMs are samplers (pick \( j \si
     \end{tikzpicture}
 \end{center}
 
-\subsection{Expectation-maximisation algorithm (EM)}\label{sec:em}
+\subsection{Expectation-maximisation algorithm (EM)}\label{sec:em}\profref{Math-ML}{37--42; GenAI p.~49--51}
 
 EM is coordinate ascent on the ELBO \( \mathcal{J}_\theta(q) \), alternating between \( q \) and \( \theta \):
 \begin{align*}

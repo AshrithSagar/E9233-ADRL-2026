@@ -1,0 +1,89 @@
+%% trees-ensembles.tex
+
+\chapter{Decision trees and ensembles}\label{chap:trees}
+
+\section{Decision trees}\profref{Math-ML}{122--126}
+
+Non-parametric: recursively split the input space into regions with binary questions on single dimensions. At node \( m \) with region \( R_m \) and \( N_m \) samples, a split \( (j, t) \) sends \( x^{(j)} \leq t \) left (\( R_L \), \( N_L \) samples) and the rest right. Choose
+\begin{equation*}
+    (j^*, t^*) = \argmin_{j, t}\ \frac{N_L}{N_m} I(R_L) + \frac{N_R}{N_m} I(R_R)
+\end{equation*}
+for an impurity \( I \). With \( p_{mk} \) the fraction of class \( k \) in \( R_m \):
+\begin{itemize}
+    \item \textbf{Entropy}: \( H(R_m) = -\sum_k p_{mk}\log p_{mk} \); equivalently maximise the information gain \( H(R_{\text{parent}}) - \sum_{c \in \set{L, R}} \frac{N_c}{N_m}H(R_c) \).
+    \item \textbf{Gini}: \( G(R_m) = \sum_k p_{mk}(1 - p_{mk}) \), the probability of mislabelling a random element if labels were assigned at random according to the node's class proportions.
+    \item \textbf{Regression trees}: predict the mean \( \bar{y}_m = \frac{1}{N_m}\sum_{i \in R_m} y_i \); impurity \( I(R_m) = \frac{1}{N_m}\sum_{i \in R_m}(y_i - \bar{y}_m)^2 \).
+\end{itemize}
+\textbf{Candidate thresholds}: sort the unique values \( u_1 < \dots < u_q \) of feature \( j \) in the node and use midpoints \( t_i = \frac{u_i + u_{i+1}}{2} \).
+\textbf{Stopping / pruning}: maximum depth \( D_{\max} \); minimum samples to split \( N_{\min} \); minimum impurity decrease.
+
+\section{Bagging}\profref{Math-ML}{127--130}
+
+Bootstrap: create \( B \) datasets of size \( N \) by sampling \( D \) \emph{with replacement} (each point is left out with probability \( (1 - \frac{1}{N})^N \to e^{-1} \approx 0.37 \)); train \( h_1, \dots, h_B \); average \( \hat{y} = \frac{1}{B}\sum_b h_b(\bx) \) (or vote).
+
+\begin{proposition}{Variance of an ensemble}{ensemble-var}
+    If the predictions \( Z_b \) are identically distributed with variance \( \sigma^2 \) and pairwise correlation \( \rho \), then
+    \(
+        \Var\pbrac{\frac{1}{B}\sum_b Z_b} = \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2
+    \).
+\end{proposition}
+\begin{proof}
+    \( \Var(\sum_b Z_b) = \sum_b \Var(Z_b) + \sum_{b \neq b'}\mathrm{Cov}(Z_b, Z_{b'}) = B\sigma^2 + B(B - 1)\rho\sigma^2 \); divide by \( B^2 \).
+\end{proof}
+To reduce variance: increase \( B \) (kills the second term) and decrease \( \rho \) (decorrelate the members).
+\textbf{Random forests}: bagged trees where each node considers only a random subset of features, reducing \( \rho \).
+
+\section{Boosting}\profref{Math-ML}{130--138}
+
+Build the ensemble incrementally: \( H_m(\bx) = H_{m-1}(\bx) + \alpha_m h_m(\bx) \). Given \( H_{m-1} \), how to choose \( h_m \) to reduce the loss?
+
+\subsection{Gradient boosting}
+
+First-order Taylor expansion in function space:
+\begin{equation*}
+    \sum_i L(y_i, H_{m-1}(\bx_i) + \alpha h(\bx_i)) \approx \sum_i L(y_i, H_{m-1}(\bx_i)) + \alpha\sum_i g_i\, h(\bx_i)
+    ,\qquad
+    g_i = \frac{\partial L(y_i, H)}{\partial H}\bigg|_{H = H_{m-1}(\bx_i)} .
+\end{equation*}
+Minimise \( \sum_i g_i h(\bx_i) = \langle \mathbf{g}, \mathbf{h} \rangle \): choose \( h \) proportional to \( -\mathbf{g} \), i.e.\ fit \( h_m \) by \emph{regression on the pseudo-residuals} \( -g_i \):
+\(
+    h_m = \argmin_h \sum_i (-g_i - h(\bx_i))^2
+\).
+For squared loss \( L = \half(y - H)^2 \), \( -g_i = y_i - H_{m-1}(\bx_i) \) is literally the residual.
+
+\begin{algorithm}[H]
+    \caption{Gradient boosting}
+    \( H_0 \gets \) constant\;
+    \For{\( m = 1, \dots, M \)}{
+        compute pseudo-residuals \( r_i = -\partial L(y_i, H) / \partial H |_{H_{m-1}(\bx_i)} \)\;
+        fit \( h_m \) by regressing \( r_i \) on \( \bx_i \)\;
+        \( H_m \gets H_{m-1} + \alpha h_m \)\;
+    }
+\end{algorithm}
+
+\subsection{AdaBoost}
+
+\( y \in \set{-1, +1} \); AdaBoost is gradient boosting with the exponential loss \( L(y, H) = e^{-yH} \).
+
+\begin{algorithm}[H]
+    \caption{AdaBoost}
+    \( w_i \gets \frac{1}{N} \)\;
+    \For{\( m = 1, \dots, M \)}{
+        train weak learner \( h_m \) on the weighted data\;
+        \( \epsilon_m \gets \sum_{i: y_i \neq h_m(\bx_i)} w_i \,/\, \sum_i w_i \)\;
+        \( \alpha_m \gets \half\log\frac{1 - \epsilon_m}{\epsilon_m} \)\;
+        \( w_i \gets w_i\exp(-\alpha_m y_i h_m(\bx_i)) \)\;
+        \( H_m \gets H_{m-1} + \alpha_m h_m \)\;
+    }
+\end{algorithm}
+\begin{proof}[Derivation]
+    \( \sum_i e^{-y_i(H_{m-1}(\bx_i) + \alpha h(\bx_i))} = \sum_i w_i^{(m)} e^{-\alpha y_i h(\bx_i)} \) with \( w_i^{(m)} = e^{-y_i H_{m-1}(\bx_i)} \) (recursive: \( w_i^{(m+1)} = w_i^{(m)}e^{-\alpha_m y_i h_m(\bx_i)} \)). Splitting correct and incorrect points, with \( W = \sum_i w_i \),
+    \begin{equation*}
+        L(\alpha) = e^{-\alpha}\sum_{y_i = h(\bx_i)} w_i + e^{\alpha}\sum_{y_i \neq h(\bx_i)} w_i = W\bbrac{e^{-\alpha}(1 - \epsilon) + e^{\alpha}\epsilon} .
+    \end{equation*}
+    For fixed \( \alpha > 0 \), the best \( h \) minimises the weighted error \( \epsilon \). Then \( \partial_\alpha L = 0 \Rightarrow e^{2\alpha} = \frac{1 - \epsilon}{\epsilon} \Rightarrow \alpha = \half\log\frac{1 - \epsilon}{\epsilon} \).
+\end{proof}
+
+\section{Model selection: cross-validation}\profref{Math-ML}{139}
+
+Split train / validation / test: fit parameters on train, choose hyperparameters on validation, report metrics on test (once). \( K \)-fold CV: partition into \( K \) folds, train on \( K - 1 \), validate on the held-out fold, average over the \( K \) rotations.

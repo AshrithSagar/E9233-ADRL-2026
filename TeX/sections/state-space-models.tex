@@ -4,7 +4,7 @@
 
 Motivation: attention is quadratic in sequence length. SSMs come from control (Kalman filters drive autopilots): a hidden state \( \bx(t) \) models the system dynamics. An SSM layer can be seen as a \emph{linear} RNN (Kalman filter: linear; particle filters: non-linear; RNNs: neural).
 
-\section{Continuous-time SSM}
+\section{Continuous-time SSM}\profref{GenAI}{147}
 
 For a scalar input \( u(t) \) (one SSM block per feature dimension),
 \begin{equation*}
@@ -16,7 +16,7 @@ For a scalar input \( u(t) \) (one SSM block per feature dimension),
 \end{equation*}
 \( D u \) is omitted (it is a learnable skip connection); \( A, B, C \) are learnable. Tools: Laplace / \( s \)-transforms, \( z \)-transforms, convolutions.
 
-\section{Discretisation}
+\section{Discretisation}\profref{GenAI}{148}
 
 Real signals are discrete samples of an underlying continuous signal. With step size \( \Delta \):
 \begin{align*}
@@ -50,7 +50,7 @@ Structural assumptions on \( A \) help with the inverse in \( \bar{A} \).
     \end{tikzpicture}
 \end{center}
 
-\section{Convolutional view}
+\section{Convolutional view}\profref{GenAI}{149--151}
 
 Unrolling the recurrence with \( \bx_{-1} = \zero \): \( y_k = \sum_{j=0}^{k} \bar{C}\bar{A}^{j}\bar{B}\, u_{k-j} \), so
 \begin{equation*}
@@ -67,7 +67,7 @@ Convolution in the sequence domain is a product in the transformed domain: compu
     \ \xrightarrow{L \to \infty}\ \bar{C}\pbrac{\bI - \bar{A}z}^{-1}\bar{B} .
 \end{equation*}
 
-\section{S4: structured state spaces}
+\section{S4: structured state spaces}\profref{GenAI}{151--153}
 
 \begin{itemize}
     \item Computing \( \bar{A}^k \) naively is expensive; impose structure on \( A \).
@@ -78,10 +78,15 @@ Convolution in the sequence domain is a product in the transformed domain: compu
     \item Like transformers stack MLPs after attention, S4 stacks SSMs over feature dimensions followed by MLP / linear mixing layers.
 \end{itemize}
 
-\section{S5 and selective SSMs}
+\section{S5 and selective SSMs (Mamba)}\profref{GenAI}{153--154}
 
 \begin{itemize}
     \item \textbf{S5}: one multi-input multi-output SSM with diagonal \( A \), computed with a \textbf{parallel scan} (associative operator \( (\bar{A}_i, \bar{B}_i u_i) \bullet (\bar{A}_j, \bar{B}_j u_j) = (\bar{A}_j\bar{A}_i, \bar{A}_j\bar{B}_i u_i + \bar{B}_j u_j) \)): \( \bigoh{L \log L} \) work in \( \bigoh{\log L} \) depth versus \( \bigoh{L^2} \) brute force.
+    \item \textbf{Why selectivity}: in S4 the kernel is fixed (\( A, B, C \) do not vary with time), so content-dependent tasks such as \emph{selective copying} (copy only certain tokens, ignoring fillers) cannot be solved. Mamba makes the parameters functions of the input:
+        \(
+            \bx_{k+1} = \bar{A}(u_k)\bx_k + \bar{B}(u_k)u_k,\ y_k = C(u_k)\bx_k
+        \).
+        This no longer yields a convolution kernel, so training and inference run in the sequence domain with a fast parallel scan rather than in the frequency domain.
     \item The scan also handles \emph{time-varying} \( \bar{A}_k, \bar{B}_k, \bar{C}_k \) (not shared across time), which the convolution cannot. Making \( B, C, \Delta \) input-dependent gives the selective SSM of \textbf{Mamba}.
     \item Hardware: custom GPU (CUDA) kernels; GPUs differ in being bandwidth- or compute-bound (FlashAttention exploits the same memory hierarchy for attention).
     \item \textbf{Hybrid models}: SSM layers first, then transformer layers. Graph Mamba: SSMs over evolving graphs.

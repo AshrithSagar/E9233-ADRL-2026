@@ -1,5 +1,65 @@
 %% diffusion-score.tex
 
+\section{The DDPM ELBO, derived in full}\profref{GenAI}{78--90}
+
+Joint model and encoder (both first-order Markov):
+\begin{equation*}
+    p_\theta(\bx_{0:T}) = p(\bx_T)\prod_{t=1}^{T}p_\theta(\bx_{t-1} \mid \bx_t)
+    ,\qquad
+    q(\bx_{1:T} \mid \bx_0) = \prod_{t=1}^{T}q(\bx_t \mid \bx_{t-1}) .
+\end{equation*}
+\textbf{Step 1} (ELBO, as in a VAE with \( \bz = \bx_{1:T} \)):
+\(
+    \log p_\theta(\bx_0) \geq \E_{q(\bx_{1:T} \mid \bx_0)}\bbrac{\log\frac{p_\theta(\bx_{0:T})}{q(\bx_{1:T} \mid \bx_0)}}
+\).
+
+\textbf{Step 2} (split off the ends):
+\begin{equation*}
+    \log\frac{p_\theta(\bx_{0:T})}{q(\bx_{1:T} \mid \bx_0)}
+    = \log p(\bx_T) + \log\frac{p_\theta(\bx_0 \mid \bx_1)}{q(\bx_1 \mid \bx_0)} + \sum_{t=2}^{T}\log\frac{p_\theta(\bx_{t-1} \mid \bx_t)}{q(\bx_t \mid \bx_{t-1})} .
+\end{equation*}
+
+\textbf{Step 3} (anchor on \( \bx_0 \)): by the Markov property and Bayes' rule,
+\begin{equation*}
+    q(\bx_t \mid \bx_{t-1}) = q(\bx_t \mid \bx_{t-1}, \bx_0) = \frac{q(\bx_{t-1} \mid \bx_t, \bx_0)\, q(\bx_t \mid \bx_0)}{q(\bx_{t-1} \mid \bx_0)} .
+\end{equation*}
+\textbf{Step 4} (telescope): \( \sum_{t=2}^{T}\log\frac{q(\bx_{t-1} \mid \bx_0)}{q(\bx_t \mid \bx_0)} = \log\frac{q(\bx_1 \mid \bx_0)}{q(\bx_T \mid \bx_0)} \), which cancels the \( q(\bx_1 \mid \bx_0) \) of Step 2:
+\begin{equation*}
+    \log\frac{p_\theta(\bx_{0:T})}{q(\bx_{1:T} \mid \bx_0)}
+    = \log p_\theta(\bx_0 \mid \bx_1) + \log\frac{p(\bx_T)}{q(\bx_T \mid \bx_0)} + \sum_{t=2}^{T}\log\frac{p_\theta(\bx_{t-1} \mid \bx_t)}{q(\bx_{t-1} \mid \bx_t, \bx_0)} .
+\end{equation*}
+\textbf{Step 5} (expectations over the relevant subsets, using \( \E_{q(a, b \mid c)} = \E_{q(b \mid c)}\E_{q(a \mid b, c)} \)): each term only involves some of \( \bx_{1:T} \), giving the reconstruction, prior-matching and denoising-matching terms of \S\ref{sec:ddpm-elbo-terms}.
+
+\textbf{Step 6} (closed forms): \( q(\bx_t \mid \bx_0) = \Normal(\sqrt{\bar{\alpha}_t}\bx_0, (1 - \bar{\alpha}_t)\bI) \) by recursion (a linear combination of independent Gaussians is Gaussian):
+\begin{equation*}
+    \bx_t = \sqrt{\alpha_t}\pbrac{\sqrt{\alpha_{t-1}}\bx_{t-2} + \sqrt{1 - \alpha_{t-1}}\beps_{t-1}} + \sqrt{1 - \alpha_t}\beps_t
+    = \sqrt{\alpha_t\alpha_{t-1}}\bx_{t-2} + \sqrt{1 - \alpha_t\alpha_{t-1}}\,\bar{\beps} ,
+\end{equation*}
+so latents can be sampled directly from \( \bx_0 \) without hopping through \( t \) steps. Then \( q(\bx_{t-1} \mid \bx_t, \bx_0) \) follows by completing the square (\S\ref{sec:ep-ddpm-post}), and the Gaussian KL reduces to \( \frac{1}{2\sigma_q^2}\norm{\bmu_\theta - \bmu_q}^2 \): regression.
+
+\textbf{Step 7} (reconstruction term): \( p_\theta(\bx_0 \mid \bx_1) = \Normal(\bmu_\theta(\bx_1), \sigma_1^2\bI) \Rightarrow \log p_\theta(\bx_0 \mid \bx_1) = -\frac{1}{2\sigma_1^2}\norm{\bx_0 - \bmu_\theta(\bx_1)}^2 + c \). Final objective:
+\begin{equation*}
+    \mathcal{J}_\theta = \E_{q(\bx_1 \mid \bx_0)}\bbrac{-\norm{\bx_0 - \bmu_\theta(\bx_1)}^2} - \sum_{t=2}^{T}\E_{q(\bx_t \mid \bx_0)}\frac{1}{2\sigma_q^2}\norm{\bmu_\theta(\bx_t) - \bmu_q(\bx_t, \bx_0)}^2 + \text{const} .
+\end{equation*}
+
+\section{Time conditioning and the three regressions}\profref{GenAI}{91--101}
+
+One network serves all \( t \); it must know the time. Convert \( t \) to a vector with a sinusoidal positional embedding \( \mathbf{e}(t) \in \R^{d_e} \), \( e_i(t) = \sin(\omega_k t) \) for \( i = 2k \), \( \cos(\omega_k t) \) for \( i = 2k + 1 \), and feed it into the U-Net (input \( \bx_t \), output of the same dimension).
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Network predicts & \( \bmu_\theta(\bx_t) \) expressed as & Loss \( \propto \) & Interpretation \\
+        \midrule
+        \( \hat{\bx}_\theta(\bx_t) \approx \bx_0 \) & \( \frac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\bx_t + \frac{\sqrt{\bar{\alpha}_{t-1}}(1 - \alpha_t)}{1 - \bar{\alpha}_t}\hat{\bx}_\theta \) & \( \frac{\bar{\alpha}_{t-1}(1 - \alpha_t)^2}{(1 - \bar{\alpha}_t)^2}\norm{\hat{\bx}_\theta - \bx_0}^2 \) & denoiser \\
+        \( \hat{\beps}_\theta(\bx_t) \approx \beps_t \) & \( \frac{1}{\sqrt{\alpha_t}}\pbrac{\bx_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}}\hat{\beps}_\theta} \) & \( \frac{(1 - \alpha_t)^2}{\alpha_t(1 - \bar{\alpha}_t)}\norm{\beps_t - \hat{\beps}_\theta}^2 \) & noise regression \\
+        \( \mathbf{s}_\theta(\bx_t) \approx \nabla\log p(\bx_t) \) & \( \frac{1}{\sqrt{\alpha_t}}\pbrac{\bx_t + (1 - \alpha_t)\mathbf{s}_\theta} \) & \( \frac{(1 - \alpha_t)^2}{\alpha_t}\norm{\mathbf{s}_\theta - \nabla\log p(\bx_t)}^2 \) & score regression \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+Derivations: substitute \( \bx_0 = (\bx_t - \sqrt{1 - \bar{\alpha}_t}\beps_t)/\sqrt{\bar{\alpha}_t} \) (noise) or Tweedie's \( \bx_0 = (\bx_t + (1 - \bar{\alpha}_t)\nabla\log p(\bx_t))/\sqrt{\bar{\alpha}_t} \) (score) into \( \bmu_q \). Unlike in a GAN / VAE, the trained network never outputs a novel datapoint: it is a denoiser for all noisy versions \( \bx_t \) of \( \bx_0 \); generation comes from iterating it.
+
 \section{Picture, training and sampling}
 
 \begin{center}
@@ -93,3 +153,41 @@ The true score is negatively scaled noise; more noise means a flatter density an
 \begin{examtip}
     DDIM: same training objective and network as DDPM (the ELBO only depends on the marginals \( q(\bx_t \mid \bx_0) \)), but drops the Markov assumption. With \( \sigma_t = 0 \) sampling is deterministic, invertible (posterior inference \( \bx_0 \to \bx_T \), useful for image editing) and can skip steps. DDPM's stochastic forward process is not uniquely invertible.
 \end{examtip}
+
+\section{DDIM in full}\label{sec:ddim-full}\profref{GenAI}{106--111}
+
+\begin{examtip}[Notation]
+    Following the DDIM paper and the Prof's notes, in this section \( \alpha_t \) denotes the \emph{cumulative} product (\( \bar{\alpha}_t \) elsewhere): \( q(\bx_t \mid \bx_0) = \Normal(\sqrt{\alpha_t}\bx_0, (1 - \alpha_t)\bI) \).
+\end{examtip}
+
+\paragraph{Two problems with DDPM.} (i) Slow sampling (\( T \approx 1000 \) network evaluations). (ii) No deterministic posterior inference: \( \bx_t = \sqrt{\alpha_t}\bx_0 + \sqrt{1 - \alpha_t}\beps \) is stochastic, so running the forward process repeatedly from one \( \bx_0 \) gives different \( \bx_T \); no unique \( \bx_T \) generates a given \( \bx_0 \) (non-unique invertibility).
+
+\paragraph{Non-Markovian family.} For \( \sigma \in \R_{\geq 0}^{T} \) define
+\begin{align*}
+    q_\sigma(\bx_{1:T} \mid \bx_0) &= q_\sigma(\bx_T \mid \bx_0)\prod_{t=2}^{T}q_\sigma(\bx_{t-1} \mid \bx_t, \bx_0), \qquad q_\sigma(\bx_T \mid \bx_0) = \Normal(\sqrt{\alpha_T}\bx_0, (1 - \alpha_T)\bI), \\
+    q_\sigma(\bx_{t-1} \mid \bx_t, \bx_0) &= \Normal\pbrac{\sqrt{\alpha_{t-1}}\bx_0 + \sqrt{1 - \alpha_{t-1} - \sigma_t^2}\cdot\frac{\bx_t - \sqrt{\alpha_t}\bx_0}{\sqrt{1 - \alpha_t}},\ \sigma_t^2\bI} .
+\end{align*}
+The implied forward process \( q_\sigma(\bx_t \mid \bx_{t-1}, \bx_0) \) (by Bayes) is \emph{not} Markovian (\( \bx_t \) depends on \( \bx_{t-1} \) and \( \bx_0 \)), but the mean is chosen so that the marginals match DDPM: \( q_\sigma(\bx_t \mid \bx_0) = \Normal(\sqrt{\alpha_t}\bx_0, (1 - \alpha_t)\bI) \) for all \( t \).
+
+\begin{theorem}{Same objective as DDPM}{ddim}
+    The ELBO depends on the encoder only through \( q(\bx_t \mid \bx_0) \). Hence for every \( \sigma \) the (noise-regression) ELBO equals the DDPM one up to constants: training a DDPM implicitly trains all these non-Markovian models. Training is identical; only inference differs.
+\end{theorem}
+
+\paragraph{Reverse process.} With the network's estimate of \( \bx_0 \),
+\(
+    \hat{\bx}_0(\bx_t) = \frac{\bx_t - \sqrt{1 - \alpha_t}\,\hat{\beps}_\theta(\bx_t)}{\sqrt{\alpha_t}}
+\),
+define \( p_\theta(\bx_{t-1} \mid \bx_t) = q_\sigma(\bx_{t-1} \mid \bx_t, \hat{\bx}_0(\bx_t)) \) for \( t > 1 \) and \( \Normal(\hat{\bx}_0(\bx_1), \sigma_1^2\bI) \) for \( t = 1 \). Using \( \frac{\bx_t - \sqrt{\alpha_t}\hat{\bx}_0}{\sqrt{1 - \alpha_t}} = \hat{\beps}_\theta \), sampling is
+\begin{equation*}
+    \boxed{
+        \bx_{t-1} = \sqrt{\alpha_{t-1}}\underbrace{\pbrac{\frac{\bx_t - \sqrt{1 - \alpha_t}\,\hat{\beps}_\theta(\bx_t)}{\sqrt{\alpha_t}}}}_{\text{predicted } \bx_0}
+        + \underbrace{\sqrt{1 - \alpha_{t-1} - \sigma_t^2}\;\hat{\beps}_\theta(\bx_t)}_{\text{direction to } \bx_t}
+        + \underbrace{\sigma_t\,\mathbf{w}}_{\text{noise}},
+        \qquad \mathbf{w} \sim \Normal(\zero, \bI)
+    }
+\end{equation*}
+(the Prof's notes write \( \sigma_t^2 \mathbf{w} \) in the last term; the standard deviation \( \sigma_t \) is correct).
+\begin{itemize}
+    \item \( \sigma_t = \sqrt{\frac{1 - \alpha_{t-1}}{1 - \alpha_t}}\sqrt{1 - \frac{\alpha_t}{\alpha_{t-1}}} \): recovers DDPM.
+    \item \( \sigma_t = 0 \): deterministic sampler (the only randomness is \( \bx_T \sim \Normal(\zero, \bI) \)) \( \Rightarrow \) the \textbf{DDIM}. The corresponding forward process is also deterministic, so \( \bx_0 \leftrightarrow \bx_T \) is uniquely invertible (DDIM inversion), and sub-sequences of timesteps can be used to sample in far fewer steps.
+\end{itemize}

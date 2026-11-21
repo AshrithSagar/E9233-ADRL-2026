@@ -3,15 +3,22 @@
 
 \chapter{Introduction}
 
-\section{Function approximation}
+\section{Function approximation}\profref{Math-ML}{2--3}
 
-\(
-    f: X \to Y
-\)
+Given observations \( D = \set{(x_i, y_i)}_{i=1}^{n} \) from a domain (input) set \( X \) and a range (output) set \( Y \), assume an underlying but unknown \( f: X \to Y \) with \( f(x_i) = y_i \).
+Learning: start with an initial guess for \( f \) and \emph{refine} it using \( D \).
 
 \section{Deterministic framework}
 
+Write down \( f \) from first principles (the physics of the problem). Example: \( x_i \) a \( p \times q \) X-ray image (a point in \( \R^{pq} \)), \( y_i \in \set{0, 1} \) (diseased / benign): no tractable physics gives \( f \).
+
 \section{Probabilistic framework}
+
+Resort to statistics: make repeated observations and estimate. Model inputs and labels as random variables \( X, Y \) on a common sample space, with \( D \overset{\text{iid}}{\sim} p_{XY} \) (independent across datapoints, not across data dimensions). Every ML problem then reads:
+\begin{examtip}[Fundamental problem of ML]
+    Given \( D \sim p_{X} \) (or \( p_{XY} \)) with \( p \) unknown, estimate the distribution (or a conditional of it), or learn to sample from it.
+    Classification and regression estimate \( p_{Y \mid X} \); generative modelling estimates \( p_X \) (or \( p_{X \mid Y} \)) and samples from it.
+\end{examtip}
 
 \chapter{Probability theory}
 
@@ -80,29 +87,41 @@
 
 \subsection{Joint distributions}
 
+For \( X, Y: \Omega \to \R \),
+\(
+    F_{XY}(a, b) = \mathbb{P}\pbrac{X^{-1}((-\infty, a]) \cap Y^{-1}((-\infty, b])}
+\), extending to \( d \) scalar RVs (vector-valued RVs \( X: \Omega \to \R^d \)). An image of size \( p \times q \) is one draw of a \( pq \)-dimensional RV.
+
 \subsection{Conditional distributions}
+
+\(
+    \mathbb{P}(A \mid B) = \frac{\mathbb{P}(A \cap B)}{\mathbb{P}(B)}
+\), and for densities \( p_{X \mid Y}(x \mid y) = \frac{p_{XY}(x, y)}{p_Y(y)} \).
+Chain rule: \( p(x_1, \dots, x_d) = \prod_i p(x_i \mid x_{<i}) \). Bayes: \( p(y \mid x) = \frac{p(x \mid y) p(y)}{p(x)} \).
 
 \subsection{Marginal distributions}
 
+\(
+    p_X(x) = \int_{\mathrm{range}(Y)} p_{XY}(x, y)\, dy
+\) (sum for discrete \( Y \)).
+
 \chapter{Machine learning}
 
-\section{Problem}
-
-Given \( D = {\{ x_i, y_i \}}_{i = 1}^{n} \), learn \( f_\theta: X \to Y \).
-
-\section{Distribution estimation}
-
-\subsection{Maximum likelihood estimation (MLE)}
-
-\section{Risk minimisation framework}
-
-\subsection{Empirical risk minimisation (ERM)}
-
-\section{Bayes classifier}
+\input{sections/ml-foundations.tex}
 
 \input{sections/latent-variable-models.tex}
 
+\input{sections/supervised-learning.tex}
+
+\input{sections/neural-networks.tex}
+
+\input{sections/trees-ensembles.tex}
+
+\input{sections/unsupervised-learning.tex}
+
 \part{Generative artificial intelligence (GenAI)}
+
+\input{sections/genai-recipe.tex}
 
 \input{sections/gan.tex}
 
@@ -111,7 +130,7 @@ Given \( D = {\{ x_i, y_i \}}_{i = 1}^{n} \), learn \( f_\theta: X \to Y \).
 \newpage
 \chapter{Diffusion models}
 
-\section{Denoising diffusion probabilistic models (DDPM)}
+\section{Denoising diffusion probabilistic models (DDPM)}\profref{GenAI}{73--96}
 
 DDPMs are latent variable generative models structured as hierarchical VAEs with fixed (non-learnable) encodings and learnable decodings.
 \begin{equation*}
@@ -266,7 +285,7 @@ Parameterised reverse Markov chain with learnable parameters \( \theta \),
     \right)
 \end{equation*}
 
-\subsection{ELBO decomposition}
+\subsection{ELBO decomposition}\label{sec:ddpm-elbo-terms}
 
 Expanding the Evidence Lower Bound ($\mathcal{J}_{\theta}$) yields three distinct terms:
 \begin{align*}
@@ -307,7 +326,7 @@ The objective $\left\| \boldsymbol{\mu}_{\theta} - \boldsymbol{\mu}_q \right\|_2
         \end{equation*}
 \end{enumerate}
 
-\subsection{Conditioning strategies}
+\subsection{Conditioning strategies}\profref{GenAI}{101--104}
 
 \begin{itemize}
     \item \textbf{Classifier guidance:} Modifies sampling using gradient of separate classifier $p(y \mid \mathbf{x}_t)$:
@@ -320,12 +339,12 @@ The objective $\left\| \boldsymbol{\mu}_{\theta} - \boldsymbol{\mu}_q \right\|_2
         \end{equation*}
 \end{itemize}
 
-\subsection{Latent diffusion models (LDM)}
+\subsection{Latent diffusion models (LDM)}\profref{GenAI}{105--106}
 
 To scale high-dimensional inputs, diffusion is applied on low-dimensional latent space $\mathbf{z}_0 = E_{\phi}(\mathbf{x}_0)$ trained via autoencoders (e.g., VQ-VAE).
 Final outputs are decoded as $\mathbf{x}_{\text{gen}} = D_{\psi}(\mathbf{z}_{\text{gen}})$.
 
-\section{Denoising diffusion implicit models (DDIM)}
+\section{Denoising diffusion implicit models (DDIM)}\profref{GenAI}{106--111}
 
 DDPM sampling is slow ($T \approx 1000$ sequential steps) and non-invertible due to stochasticity:
 

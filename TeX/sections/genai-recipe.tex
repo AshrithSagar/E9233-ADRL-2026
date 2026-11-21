@@ -1,0 +1,107 @@
+%% genai-recipe.tex
+
+\chapter{Deep generative models}\label{chap:dgm}
+
+\section{Course map and the general principle}\profref{GenAI}{2--7}
+
+Goal: a mathematical foundation for deep generative models (DGMs): GANs, VAEs, DDPMs / score models, autoregressive models and LLMs, state-space models (S4, Mamba), and RL-based alignment (RLHF, PPO, DPO). Examples: ChatGPT / Gemini / Claude (conditional text generators), DALL-E / Stable Diffusion (conditional image generators), text-to-speech.
+
+\paragraph{Data.} \( D = \set{\bx_1, \dots, \bx_n} \overset{\text{iid}}{\sim} p_X \) (unknown), \( \bx_i \in \R^d \) instances of a vector-valued RV (an image with \( d \approx 480{,}000 \) pixel values).
+
+\begin{examtip}[General principle of generative modelling]
+    \begin{enumerate}
+        \item Assume a parametric family \( p_\theta \), represented by a deep network (the model).
+        \item Define and estimate a divergence \( D(p_X \| p_\theta) \geq 0 \) (\( = 0 \) iff \( p_X = p_\theta \)).
+        \item Solve \( \theta^* = \argmin_\theta D(p_X \| p_\theta) \), then sample from \( p_{\theta^*} \).
+    \end{enumerate}
+\end{examtip}
+
+\paragraph{Implicit sampler.} Take \( \bz \sim \Normal(\zero, \bI) \in \R^k \) and a network \( g_\theta: \R^k \to \R^d \). The push-forward \( \bx = g_\theta(\bz) \) has some distribution \( p_\theta \) that depends on \( g_\theta \). If \( \theta^* = \argmin_\theta D(p_X \| p_\theta) \) is solved, then \( g_{\theta^*}(\bz) \) with fresh \( \bz \) produces (approximate) samples from \( p_X \). Four questions drive the course:
+\begin{enumerate}[label=(\roman*)]
+    \item How to compute the divergence without knowing \( p_X \) or \( p_\theta \)?
+    \item Which divergence?
+    \item How to choose \( g_\theta \) (hence \( p_\theta \))?
+    \item How to solve the optimisation?
+\end{enumerate}
+
+\section{\texorpdfstring{\( f \)}{f}-divergences}\profref{GenAI}{8--9}
+
+\begin{definition}{\( f \)-divergence}{fdiv}
+    For densities \( p_X, p_\theta \) on \( \mathcal{X} \) and \( f: \R_+ \to \R \) convex, lower semi-continuous, with \( f(1) = 0 \):
+    \begin{equation*}
+        D_f(p_X \| p_\theta) = \int_{\mathcal{X}} p_\theta(\bx)\, f\pbrac{\frac{p_X(\bx)}{p_\theta(\bx)}} d\bx .
+    \end{equation*}
+    Properties: \( D_f \geq 0 \) for any such \( f \) (Jensen: \( \E_{p_\theta}[f(p_X/p_\theta)] \geq f(\E_{p_\theta}[p_X/p_\theta]) = f(1) = 0 \)), and \( D_f = 0 \) iff \( p_X = p_\theta \).
+    Convexity: \( f(c_1u_1 + c_2u_2) \leq c_1 f(u_1) + c_2 f(u_2) \) for \( c_1 + c_2 = 1 \), \( c_i \geq 0 \).
+\end{definition}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Divergence & \( f(u) \) & conjugate \( f^*(t) \) & output activation \( \sigma_f(v) \) \\
+        \midrule
+        KL \( \KL{p_X}{p_\theta} \) (forward) & \( u\log u \) & \( e^{t - 1} \) & \( v \) \\
+        reverse KL \( \KL{p_\theta}{p_X} \) & \( -\log u \) & \( -1 - \log(-t) \) & \( -e^{-v} \) \\
+        Pearson \( \chi^2 \) & \( (u - 1)^2 \) & \( \frac{t^2}{4} + t \) & \( v \) \\
+        Jensen--Shannon & \( u\log u - (u + 1)\log\frac{u + 1}{2} \) & \( -\log(2 - e^t) \) & \( \log 2 - \log(1 + e^{-v}) \) \\
+        GAN & \( u\log u - (u + 1)\log(u + 1) \) & \( -\log(1 - e^t) \) & \( -\log(1 + e^{-v}) \) \\
+        Total variation & \( \half\abs{u - 1} \) & \( t \) on \( \abs{t} \leq \half \) & \( \half\tanh v \) \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Variational divergence minimisation (VDM)}\profref{GenAI}{10--17}
+
+\paragraph{Key idea.} Integrals against densities can be approximated with samples (LLN): \( I = \int h(\bx)p_X(\bx)\, d\bx = \E_{p_X}[h(\bx)] \approx \frac{1}{n}\sum_i h(\bx_i) \). We have samples of \( p_X \) (the dataset) and of \( p_\theta \) (outputs \( g_\theta(\bz) \)). So: rewrite \( D_f \) as expectations w.r.t.\ \( p_X \) and \( p_\theta \).
+
+\begin{definition}{Convex (Fenchel) conjugate}{conjugate}
+    \(
+        f^*(t) = \sup_{u \in \mathrm{dom} f}\set{tu - f(u)}
+    \).
+    \( f^* \) is convex, and \( (f^*)^* = f \), i.e.\ \( f(u) = \sup_{t \in \mathrm{dom} f^*}\set{tu - f^*(t)} \).
+\end{definition}
+
+\begin{theorem}{Variational lower bound on \( f \)-divergences}{vdm}
+    For any class \( \mathcal{T} \) of functions \( T: \mathcal{X} \to \mathrm{dom} f^* \),
+    \begin{equation*}
+        D_f(p_X \| p_\theta) \geq \sup_{T \in \mathcal{T}} \; \E_{\bx \sim p_X}\bbrac{T(\bx)} - \E_{\bx \sim p_\theta}\bbrac{f^*(T(\bx))} ,
+    \end{equation*}
+    with equality if \( \mathcal{T} \) contains \( T^*(\bx) = f'\pbrac{p_X(\bx) / p_\theta(\bx)} \).
+\end{theorem}
+\begin{proof}
+    \begin{align*}
+        D_f(p_X \| p_\theta)
+        &= \int p_\theta(\bx)\sup_t\set{t\frac{p_X(\bx)}{p_\theta(\bx)} - f^*(t)} d\bx
+        = \int \sup_t\set{t\, p_X(\bx) - p_\theta(\bx) f^*(t)} d\bx \\
+        &\geq \sup_{T \in \mathcal{T}}\int \pbrac{T(\bx) p_X(\bx) - p_\theta(\bx) f^*(T(\bx))} d\bx .
+    \end{align*}
+    The inner optimum depends on \( \bx \), i.e.\ it is a function \( T(\bx) \); restricting to a class \( \mathcal{T} \) (which may not contain the optimum) gives the inequality (Jensen + swapping sup and integral). The pointwise sup is attained where \( p_X/p_\theta = (f^*)'(t) \), i.e.\ \( t = f'(p_X/p_\theta) \).
+\end{proof}
+
+\paragraph{Realisation.} Represent \( T \) by a network \( T_w \) (critic / discriminator) and minimise the lower bound over the generator:
+\begin{equation*}
+    \boxed{
+        \theta^*, w^* = \argmin_\theta\max_w \; J(\theta, w) = \E_{\bx \sim p_X}\bbrac{T_w(\bx)} - \E_{\bz \sim \Normal(\zero, \bI)}\bbrac{f^*\pbrac{T_w(g_\theta(\bz))}}
+    }
+\end{equation*}
+a saddle-point (adversarial) problem. To respect \( T_w: \mathcal{X} \to \mathrm{dom} f^* \), write \( T_w(\bx) = \sigma_f(V_w(\bx)) \), with \( V_w: \mathcal{X} \to \R \) an unconstrained network (linear last layer) and \( \sigma_f: \R \to \mathrm{dom} f^* \) a divergence-specific output activation (table above).
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.6cm and 0.9cm]
+        \node (z) {\( \bz \sim \Normal(\zero, \bI) \)};
+        \node[block, right=of z, trapezium, shape border rotate=270, trapezium stretches=true, minimum width=1.4cm] (g) {\( g_\theta \)};
+        \node[right=of g] (xh) {\( \hat{\bx} \sim p_\theta \)};
+        \node[above=0.5cm of xh] (x) {\( \bx \sim p_X \)};
+        \node[block, right=of xh, trapezium, shape border rotate=90, trapezium stretches=true, minimum width=1.4cm] (v) {\( V_w \)};
+        \node[block, right=of v] (s) {\( \sigma_f \)};
+        \node[right=of s] (t) {\( T_w(\cdot) \in \mathrm{dom} f^* \)};
+        \draw[flow] (z) -- (g);
+        \draw[flow] (g) -- (xh);
+        \draw[flow] (xh) -- (v);
+        \draw[flow] (x) -| (v);
+        \draw[flow] (v) -- node[above]{\scriptsize \( \R \)} (s);
+        \draw[flow] (s) -- (t);
+    \end{tikzpicture}
+\end{center}
+This answers questions (i)--(iv) for the adversarial family: divergence estimated by a critic from samples, \( f \) chosen from the table, \( g_\theta \) any network, optimisation by alternating gradient steps. The GAN is the special case \( f(u) = u\log u - (u + 1)\log(u + 1) \) \psecref{chap:gan}.

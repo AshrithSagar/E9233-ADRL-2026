@@ -4,7 +4,9 @@
 
 \emph{Autoencoder}: the data encodes itself. \emph{Variational}: we optimise over an unknown distribution \( q \) (calculus of variations). Reference: Kingma \& Welling, \emph{Auto-Encoding Variational Bayes}.
 
-\section{Neural latent variable model}
+\section{Neural latent variable model}\profref{GenAI}{52--55}
+
+Goals of a neural LVM: (a) learn an LVM when \( p_\theta(\bz \mid \bx) \) is unknown; (b) enable sampling / generation via \( p_\theta(\bx \mid \bz) \); (c) enable posterior inference, i.e.\ estimate \( q(\bz \mid \bx) \).
 
 When the posterior \( p_\theta(\bz \mid \bx) \) is intractable, EM's E-step is impossible \psecref{sec:em}. A VAE uses two \emph{probabilistic} networks, trained jointly on the ELBO:
 \begin{equation*}
@@ -30,6 +32,8 @@ When the posterior \( p_\theta(\bz \mid \bx) \) is intractable, EM's E-step is i
 \end{itemize}
 
 \section{Reparametrisation trick}
+
+\profref{GenAI}{56--58}
 
 \paragraph{Problem.} \( \nabla_\phi \E_{q_\phi(\bz \mid \bx)}\bbrac{f(\bz)} \): the expectation is w.r.t.\ a distribution whose parameters we differentiate; we cannot backpropagate through sampling.
 
@@ -58,7 +62,7 @@ For the Gaussian encoder (affine transformation of a standard normal):
 Discrete example: a loaded die with face probabilities \( \set{p_i}_{i=1}^{m} \): build the cumulative sums and binary search a uniform draw, \( \bigoh{\log m} \) per sample.
 Limitation of the trick: only families we know how to reparametrise (location--scale, inverse-CDF-able).
 
-\section{Training}
+\section{Training}\profref{GenAI}{59--65}
 
 \begin{center}
     \begin{tikzpicture}[node distance=0.55cm and 0.75cm]
@@ -98,9 +102,27 @@ Limitation of the trick: only families we know how to reparametrise (location--s
     \item \( \theta \) and \( \phi \) are updated by (joint/alternating) gradient descent, the analogue of EM's alternation.
 \end{itemize}
 
-\paragraph{Inference / generation.} Decoder as sampler: \( \bz_{\text{new}} \sim \Normal(\zero, \bI) \), \( \bx = \hat{\bx}_\theta(\bz_{\text{new}}) \). Note the mismatch: the decoder was trained on \( \bz \sim q_\phi(\bz \mid \bx) \), not on the prior (the aggregate posterior need not equal the prior).
+\subsection{Gradients, step by step}
 
-\section{Blurriness, posterior collapse, regularisation}
+With \( q_\phi(\bz \mid \bx) = \Normal(\bmu_\phi(\bx), \bSigma_\phi(\bx)) \), \( \bSigma_\phi = \diag{\sigma_1^2, \dots, \sigma_k^2} \), decoder \( p_\theta(\bx \mid \bz) = \Normal(\hat{\bx}_\theta(\bz), c\bI) \), and \( M \) reparametrised samples \( \bz_j = \bmu_\phi(\bx_i) + \bSigma_\phi^{1/2}(\bx_i)\beps_j \), \( \beps_j \sim \Normal(\zero, \bI) \):
+\begin{align*}
+    \E_{q_\phi}\log p_\theta(\bx_i \mid \bz) &\approx -\frac{1}{2cM}\sum_{j=1}^{M}\norm{\bx_i - \hat{\bx}_\theta(\bz_j)}^2 + \text{const} \\
+    \KL{q_\phi(\bz \mid \bx_i)}{\Normal(\zero, \bI)} &= \half\pbrac{-\log\det\bSigma_\phi(\bx_i) - k + \trace{\bSigma_\phi(\bx_i)} + \norm{\bmu_\phi(\bx_i)}^2} .
+\end{align*}
+\begin{itemize}
+    \item \textbf{Encoder step}: \( \phi \gets \phi + \eta\nabla_\phi\mathcal{J} \); the reconstruction gradient backpropagates through the decoder (with \( \theta \) fixed), then through the reparametrisation, then through the encoder; the KL gradient is analytic.
+    \item \textbf{Decoder step}: \( \theta \gets \theta + \eta\nabla_\theta\mathcal{J} \); the KL term does not depend on \( \theta \), so only reconstruction matters.
+    \item Per datapoint: forward \( \bx_i \) through the encoder to get \( \bmu_\phi, \bSigma_\phi \); sample \( \beps_{1:M} \) outside the network; form \( \bz_{1:M} \); decode; compute the loss; backpropagate.
+\end{itemize}
+
+\subsection{Inference with a trained VAE}\profref{GenAI}{66--67}
+
+\begin{itemize}
+    \item \textbf{Generation}: \( \bz_{\text{new}} \sim p(\bz) = \Normal(\zero, \bI) \), then either output the decoder mean \( \hat{\bx}_\theta(\bz_{\text{new}}) \) or sample \( \bx_{\text{new}} \sim \Normal(\hat{\bx}_\theta(\bz_{\text{new}}), \bI) \). Justification: the KL term pushes \( q_\phi(\bz \mid \bx) \approx p(\bz) \), so sampling the prior approximates sampling the encoder outputs the decoder was trained on (the aggregate posterior need not equal the prior exactly).
+    \item \textbf{Posterior inference / embedding}: \( \bz_{\text{test}} = \bmu_\phi(\bx_{\text{test}}) \), or a sample \( \bz_{\text{test}} \sim \Normal(\bmu_\phi(\bx_{\text{test}}), \bSigma_\phi(\bx_{\text{test}})) \).
+\end{itemize}
+
+\section{Blurriness, posterior collapse, regularisation}\profref{GenAI}{68--69}
 
 \begin{itemize}
     \item Each \( \bx_i \) gets a \emph{distribution} of embeddings \( q_\phi(\bz \mid \bx_i) \), a soft cluster around \( \bmu_\phi(\bx_i) \); overlapping clusters force the decoder to output an average \( \Rightarrow \) blurry samples.
@@ -120,7 +142,7 @@ High \( \beta \): smoother latent space, better generation/sampling and disentan
 
 VampPrior and similar: make \( p(\bz) \) multimodal (e.g.\ a mixture, \( p(\bz) = \frac{1}{K}\sum_k q_\phi(\bz \mid \mathbf{u}_k) \) with learnt pseudo-inputs \( \mathbf{u}_k \)) instead of unimodal \( \Normal(\zero, \bI) \).
 
-\section{Vector-quantised VAE (VQ-VAE)}
+\section{Vector-quantised VAE (VQ-VAE)}\profref{GenAI}{70--72}
 
 Impose a \emph{discrete} latent through vector quantisation (from signal processing: map each vector to the nearest element of a dictionary).
 
@@ -132,6 +154,12 @@ Impose a \emph{discrete} latent through vector quantisation (from signal process
             \mathcal{L} = \norm{\bx - D_\theta(\bz_q)}^2 + \norm{\mathrm{sg}[\bz_e] - \mathbf{e}_{m^*}}^2 + \beta \norm{\bz_e - \mathrm{sg}[\mathbf{e}_{m^*}]}^2 .
         \end{equation*}
     \item Weakly regularised and expressive: no explicit distributional form is imposed, so it avoids posterior collapse. Some version of VQ-VAE is in most current SOTA stacks (tokenisers for images, audio, phonemes).
+\end{itemize}
+
+\begin{itemize}
+    \item In practice the latent is a \emph{tensor}: \( \bz_e(\bx) \in \R^{k \times P} \) (e.g.\ a spatial grid), and each of its \( P \) columns is quantised separately, so an image becomes a grid of codebook indices.
+    \item \textbf{Embedding}: \( \bz_q(\bx_{\text{test}}) \), column-wise nearest codebook vectors of \( \bz_e(\bx_{\text{test}}) \).
+    \item \textbf{Sampling}: the prior over codes is not fixed, so fit a generative model to the samples of \( \bz_q \) (e.g.\ a GMM in lecture; in practice an autoregressive transformer or a diffusion model), sample from it, and decode.
 \end{itemize}
 
 \paragraph{Two-stage / latent generative modelling.}

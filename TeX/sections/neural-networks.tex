@@ -1,0 +1,102 @@
+%% neural-networks.tex
+
+\chapter{Neural networks}\label{chap:nn}
+
+\section{Multi-layer perceptrons}\profref{Math-ML}{91--92}
+
+A neural network is a composite function of alternating linear maps and element-wise non-linearities. A one-hidden-layer MLP:
+\begin{equation*}
+    h_\theta(\bx) = W_2\, \sigma(W_1\bx + \mathbf{b}_1) + \mathbf{b}_2
+    ,\qquad
+    \theta = \set{W_1, W_2, \mathbf{b}_1, \mathbf{b}_2},\ \sigma \in \set{\mathrm{ReLU}, \tanh, \text{sigmoid}} .
+\end{equation*}
+
+\begin{center}
+    \begin{tikzpicture}[x=1.8cm, y=0.75cm, neuron/.style={circle, draw, minimum size=0.55cm, inner sep=0pt}]
+        \foreach \i in {1,...,3} \node[neuron, fill=gray!15] (I\i) at (0,-\i) {\scriptsize \( x_\i \)};
+        \foreach \i in {1,...,4} \node[neuron, fill=cyan!10] (H\i) at (1,-\i+0.5) {\scriptsize \( \sigma \)};
+        \foreach \i in {1,...,4} \node[neuron, fill=cyan!10] (G\i) at (2,-\i+0.5) {\scriptsize \( \sigma \)};
+        \node[neuron, fill=orange!15] (O) at (3,-2) {\scriptsize \( \hat{y} \)};
+        \foreach \i in {1,...,3} \foreach \j in {1,...,4} \draw[gray, ->] (I\i) -- (H\j);
+        \foreach \i in {1,...,4} \foreach \j in {1,...,4} \draw[gray, ->] (H\i) -- (G\j);
+        \foreach \i in {1,...,4} \draw[gray, ->] (G\i) -- (O);
+        \node[above, font=\scriptsize] at (0,-0.4) {input};
+        \node[above, font=\scriptsize] at (1.5,0.2) {hidden layers \( a^{(l)} = \sigma(W^{(l)} a^{(l-1)} + b^{(l)}) \)};
+        \node[above, font=\scriptsize] at (3,-1.4) {output};
+    \end{tikzpicture}
+\end{center}
+
+\begin{theorem}{Universal approximation}{uat}
+    Let \( X \subset \R^d \) be compact and \( \sigma \) bounded, continuous and non-constant (e.g.\ sigmoid). For every continuous \( f: X \to \R \) and \( \varepsilon > 0 \) there is a one-hidden-layer MLP \( h(\bx) = \mathbf{w}_2^\top\sigma(W_1\bx + \mathbf{b}) \) with \( \sup_{\bx \in X}\abs{h(\bx) - f(\bx)} < \varepsilon \).
+\end{theorem}
+Width may need to be huge; depth is used for empirical reasons (efficiency, inductive bias).
+
+\section{Backpropagation}\profref{Math-ML}{93--98}
+
+Notation: \( w^{l}_{jk} \) connects neuron \( k \) in layer \( l - 1 \) to neuron \( j \) in layer \( l \); pre-activation \( z^l_j = \sum_k w^l_{jk} a^{l-1}_k + b^l_j \), activation \( a^l_j = \sigma(z^l_j) \). Define the \emph{error} \( \delta^l_j = \partial\hat{R} / \partial z^l_j \).
+\begin{align*}
+    \text{output layer } L:\quad & \delta^L_j = \frac{\partial\hat{R}}{\partial a^L_j}\, \sigma'(z^L_j) \\
+    \text{backward recursion:}\quad & \delta^l_j = \Big(\sum_i w^{l+1}_{ij}\delta^{l+1}_i\Big)\sigma'(z^l_j) \qquad \text{(since } z^{l+1}_i = \textstyle\sum_j w^{l+1}_{ij}\sigma(z^l_j) + b^{l+1}_i \text{)} \\
+    \text{gradients:}\quad & \frac{\partial\hat{R}}{\partial w^l_{jk}} = \delta^l_j\, a^{l-1}_k, \qquad \frac{\partial\hat{R}}{\partial b^l_j} = \delta^l_j .
+\end{align*}
+The error in layer \( l + 1 \) propagates backwards through the weights (hence the name). One gradient step = forward pass (compute all \( a^l \)) + backward pass (compute all \( \delta^l \)).
+
+\section{Convolutional neural networks}\profref{Math-ML}{99--102}
+
+CNNs are \emph{regularised MLPs} for grid-like data (images as 3D volumes), with two hard regularisers on parameter space:
+\begin{enumerate}
+    \item \textbf{Local receptive field}: each neuron connects to a small patch of the previous layer.
+    \item \textbf{Parameter sharing}: the same filter weights are used at every location (convolution, translation equivariance).
+\end{enumerate}
+For input width \( n \), filter size \( k \), padding \( p \), stride \( s \): output width \( \left\lfloor \frac{n - k + 2p}{s} \right\rfloor + 1 \). Hyperparameters: number and size of filters, stride, padding, depth, pooling (max / average).
+Examples: LeNet, AlexNet, ResNet, Inception (classification: conv \( \to \) pool \( \to \) flatten \( \to \) MLP); fully convolutional encoder--decoders (U-Net) for segmentation, also the denoiser in DDPMs.
+
+\section{Recurrent neural networks}\profref{Math-ML}{103--108}
+
+Sequential data \( \bx = (\bx_1, \dots, \bx_T) \) of variable length (text, clinical time series, video); tasks: sequence classification, sequence-to-sequence. Parameters are shared across time:
+\begin{equation*}
+    \mathbf{h}_t = \sigma(W_h\mathbf{h}_{t-1} + W_x\bx_t + \mathbf{b})
+    ,\qquad
+    \hat{\by}_t = W_y\mathbf{h}_t + \mathbf{b}_y .
+\end{equation*}
+
+\begin{proposition}{Vanishing gradients in RNNs}{vanishing}
+    \(
+        \frac{\partial\mathbf{h}_t}{\partial\mathbf{h}_k} = \prod_{i=k+1}^{t}\diag{\sigma'(\mathbf{z}_i)} W_h
+    \), hence
+    \(
+        \norm{\frac{\partial\mathbf{h}_t}{\partial\mathbf{h}_k}} \leq \pbrac{\gamma\, \lambda_{\max}(W_h)}^{t-k}
+    \)
+    with \( \gamma = \sup\abs{\sigma'} \) and \( \lambda_{\max} \) the largest singular value. If \( \gamma\lambda_{\max} < 1 \) the gradient decays exponentially with the gap \( t - k \) (explodes if \( > 1 \)).
+\end{proposition}
+\textbf{Fix}: make the state update \emph{additive}, \( \mathbf{h}_t = \mathbf{f}_t \odot \mathbf{h}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{h}}_t \) with learnt gates (modulators) \( \mathbf{f}_t, \mathbf{i}_t = \sigma(W\bx_t + U\mathbf{h}_{t-1}) \): then \( \partial\mathbf{h}_t / \partial\mathbf{h}_{t-1} \approx \diag{\mathbf{f}_t} + \dots \), which can stay near identity (LSTM / GRU). The same idea in depth is the residual connection \( \bx + F(\bx) \), whose Jacobian is \( \bI + \partial F \).
+
+\section{Attention, normalisation, positional encodings}\profref{Math-ML}{109--117}
+
+Attention learns representations encoding interactions between tokens; the full treatment (queries/keys/values, masking, multi-head, transformer) is in \psecref{chap:ar}.
+\begin{itemize}
+    \item \textbf{Batch norm}: normalise each feature over the batch, \( \hat{z} = \frac{z - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}} \), then \( \gamma\hat{z} + \beta \).
+    \item \textbf{Layer norm}: normalise over the feature dimensions of one sample (used in transformers; batch-size independent).
+    \item \textbf{Positional embeddings}: adding a scalar position would be ignored; add a fixed vector \( \mathbf{e}_t \in \R^d \), e.g.\ sinusoidal \( e_{t, 2i} = \sin(t / 10000^{2i/d}) \), \( e_{t, 2i+1} = \cos(t / 10000^{2i/d}) \).
+\end{itemize}
+
+\section{Transfer learning and knowledge distillation}\profref{Math-ML}{117--119}
+
+\begin{itemize}
+    \item \textbf{Transfer learning}: a pretrained network \( g_\phi \) is a composite function, so tap any layer as an embedding \( \bz = g_\phi^{(\leq l)}(\bx) \) and use it downstream (fine-tune or train a head). \textbf{Multi-task}: one shared trunk, several heads.
+    \item \textbf{Knowledge distillation}: teacher \( g_\phi \) (large, trained) and student \( f_\theta \) (fewer parameters). Train the student on the task while matching the teacher's output distribution:
+        \(
+            \theta^* = \argmin_\theta \hat{R}(f_\theta) + \lambda\, D\pbrac{p_{\text{teacher}}(\cdot \mid \bx) \,\|\, p_{\text{student}}(\cdot \mid \bx)}
+        \)
+        (often softened with a temperature); feature-level matching needs equal (or projected) dimensions.
+\end{itemize}
+
+\section{Optimisers with adaptive learning rates}\label{sec:optimisers}\profref{Math-ML}{119--121}
+
+With \( \mathbf{g}_t = \nabla_\theta\hat{R}_B(\theta_t) \) on a mini-batch:
+\begin{align*}
+    \text{SGD + momentum:}\quad & \mathbf{m}_t = \beta\mathbf{m}_{t-1} + (1 - \beta)\mathbf{g}_t, \quad \theta_{t+1} = \theta_t - \eta\,\mathbf{m}_t \\
+    \text{RMSprop:}\quad & \mathbf{v}_t = \beta_2\mathbf{v}_{t-1} + (1 - \beta_2)\mathbf{g}_t^2, \quad \theta_{t+1} = \theta_t - \eta\,\frac{\mathbf{g}_t}{\sqrt{\mathbf{v}_t} + \epsilon} \\
+    \text{Adam:}\quad & \mathbf{m}_t, \mathbf{v}_t \text{ as above}, \quad \hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1 - \beta_1^t},\ \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1 - \beta_2^t}, \quad \theta_{t+1} = \theta_t - \eta\,\frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon}
+\end{align*}
+Momentum smooths the direction; RMSprop rescales per coordinate by recent gradient magnitude; Adam does both (with bias correction for the zero initialisation).

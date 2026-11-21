@@ -19,7 +19,7 @@ Alignment: make a (stochastic) policy agree with human preferences. ``Giving a r
     \end{tikzpicture}
 \end{center}
 
-\section{RL basics}
+\section{RL basics}\profref{GenAI}{128--130}
 
 \begin{center}
     \begin{tikzpicture}[node distance=2.6cm]
@@ -38,7 +38,9 @@ Alignment: make a (stochastic) policy agree with human preferences. ``Giving a r
     \item For LMs: prompt \( \leftrightarrow s_0 \), next token \( \leftrightarrow \) action, LM \( \leftrightarrow \) policy, and training the policy means changing transformer weights.
 \end{itemize}
 
-\section{Policy gradient}
+\paragraph{An LM as a policy.} \profref{GenAI}{134--135} \( \pi_\theta(a_t \mid s_t) = p_\theta(x_{t+1} \mid x_{\leq t}) \). Trajectory: \( s_0 = \) prompt, \( a_0 = \) first output token, \( s_1 = [s_0; a_0] \), \( a_1 = \) second output token, and so on; the transition is deterministic (append the token). The reward typically arrives only at the end of the response.
+
+\section{Policy gradient}\profref{GenAI}{131--134}
 
 \begin{theorem}{Policy gradient theorem}{pg}
     \begin{equation*}
@@ -65,7 +67,7 @@ Alignment: make a (stochastic) policy agree with human preferences. ``Giving a r
 \end{equation*}
 Two ingredients are needed: rollouts (a collection of trajectories from \( p_\theta \)) and advantage estimates. REINFORCE is this estimator with Monte Carlo returns.
 
-\section{From on-policy to off-policy: TRPO and PPO}
+\section{From on-policy to off-policy: TRPO and PPO}\profref{GenAI}{136--141}
 
 Vanilla PG is on-policy: every update needs fresh rollouts.
 \begin{lemma}{Importance sampling}{is}
@@ -86,11 +88,42 @@ which satisfies \( \nabla_\theta L = \nabla_\theta J \) at \( \theta = \theta_{\
     \item \textbf{TRPO}: maximise \( L(\theta) \) subject to \( \KL{\pi_{\text{old}}}{\pi_\theta} \leq \delta \) (second-order, costly).
     \item \textbf{PPO} (proximal policy optimisation): clip instead,
         \begin{equation*}
-            L^{\mathrm{CLIP}}(\theta) = \E\bbrac{\min\pbrac{r_t(\theta) \hat{A}_t,\ \mathrm{clip}(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon)\, \hat{A}_t}} .
+            L^{\mathrm{CLIP}}(\theta) = \E\bbrac{\min\pbrac{r_t(\theta) \hat{A}_t,\ \mathrm{clip}(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon)\, \hat{A}_t}}, \quad \varepsilon \in [0.1, 0.2] .
         \end{equation*}
 \end{itemize}
+Full PPO objective (maximised), with a value head \( V_\phi \) and an entropy bonus:
+\begin{equation*}
+    L^{\mathrm{PPO}}(\theta, \phi) = L^{\mathrm{CLIP}}(\theta) - c_1\,\E\bbrac{(V_\phi(s_t) - R_t)^2} + c_2\,\E\bbrac{\mathcal{H}(\pi_\theta(\cdot \mid s_t))} .
+\end{equation*}
 
-\section{Reward modelling}
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=0.42\linewidth, height=3.6cm, axis lines=middle,
+            xlabel={\( r \)}, ylabel={\( L^{\mathrm{CLIP}} \)}, xmin=0, xmax=2, ymin=-0.2, ymax=1.5,
+            xtick={0.8,1,1.2}, xticklabels={\( 1{-}\varepsilon \), 1, \( 1{+}\varepsilon \)}, ytick=\empty,
+            title={\scriptsize \( \hat{A} > 0 \)}, every axis x label/.style={at={(current axis.right of origin)}, anchor=west},
+        ]
+            \addplot[thick, blue, domain=0:1.2] {x};
+            \addplot[thick, blue, domain=1.2:2] {1.2};
+        \end{axis}
+    \end{tikzpicture}
+    \hspace{1em}
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=0.42\linewidth, height=3.6cm, axis lines=middle,
+            xlabel={\( r \)}, ylabel={\( L^{\mathrm{CLIP}} \)}, xmin=0, xmax=2, ymin=-1.5, ymax=0.2,
+            xtick={0.8,1,1.2}, xticklabels={\( 1{-}\varepsilon \), 1, \( 1{+}\varepsilon \)}, ytick=\empty,
+            title={\scriptsize \( \hat{A} < 0 \)}, every axis x label/.style={at={(current axis.right of origin)}, anchor=west},
+        ]
+            \addplot[thick, red, domain=0:0.8] {-0.8};
+            \addplot[thick, red, domain=0.8:2] {-x};
+        \end{axis}
+    \end{tikzpicture}
+\end{center}
+The clip removes the incentive to push the ratio beyond \( 1 \pm \varepsilon \) in the direction that would increase the objective, keeping \( \pi_\theta \) close to \( \pi_{\text{old}} \) without an explicit KL.
+
+\section{Reward modelling}\profref{GenAI}{141--143}
 
 Supervised learning is hard here (what is the label?), so collect preference data \( (x, y_w, y_l) \): prompt, preferred (winner), rejected (loser).
 
@@ -109,7 +142,7 @@ RLHF then solves, with a reference (SFT) policy,
 \end{equation*}
 PPO-based RLHF keeps \textbf{four} networks: the policy, the reference policy (off-policy/KL anchor), the value function (critic) and the reward model. RLHF is expensive (human labels cost money). RLVR (RL with verifiable rewards, e.g.\ maths, code) needs no learnt reward model. RLHF works best with verifiable rewards; learnt rewards invite \emph{reward hacking}.
 
-\section{Direct preference optimisation (DPO)}
+\section{Direct preference optimisation (DPO)}\profref{GenAI}{144--146}
 
 \begin{proposition}{Optimal KL-regularised policy}{dpo-opt}
     The RLHF objective is maximised by the Gibbs distribution
