@@ -1,0 +1,25 @@
+%% preface.tex
+
+\chapter*{How to use these notes}
+\addcontentsline{toc}{chapter}{How to use these notes}
+
+These notes cover E9233 \emph{Advanced Deep Representation Learning}: the mathematics of machine learning and of deep generative models (GANs, VAEs, diffusion, flow matching, autoregressive models and transformers, RL-based alignment, state-space models). They are built from my lecture notes, the instructor's two reference notes \citep{prof2026mathml, prof2026genai}, and the standard papers, books and tutorials listed in the references.
+
+\paragraph{Structure.}
+\begin{itemize}
+    \item \textbf{Part I, Preliminaries}: linear algebra and calculus, probability (from measure-theoretic foundations to Gaussians, Markov chains and Monte Carlo), information theory and divergences, optimisation, and statistical learning theory. Everything later is proved from these.
+    \item \textbf{Part II, Classical ML}: linear models, SVMs and kernels, neural networks, trees and ensembles, latent variable models and EM, and self-supervised learning.
+    \item \textbf{Part III, Generative AI}: the general recipe, then each model family in detail.
+    \item \textbf{Part IV, Exam preparation}: the big picture, worked problems and a short-answer drill.
+    \item \textbf{Part V, Concise notes}: one compact page per chapter, every item linking back to its full statement and proof.
+\end{itemize}
+
+\paragraph{Conventions.}
+\begin{itemize}
+    \item Boxes: \textcolor{cyan!45!black}{\textbf{definitions}}, \textcolor{green!40!black}{\textbf{theorems / lemmas / propositions}} (with proofs below them), \textcolor{violet!60!black}{\textbf{intuition}}, \textcolor{blue!50!black}{\textbf{summaries}} (end of each chapter), \textcolor{orange!70!black}{\textbf{exam tips}}.
+    \item Key terms are \emph{knowledges}: the defining occurrence is marked, and later occurrences such as \kl{ELBO} or \kl{KL divergence} are hyperlinks back to the definition.
+    \item Grey tags such as \profref{GenAI}{73--96} point to pages of the instructor's notes.
+    \item Bold lower-case letters are vectors (\( \bx, \bz \)), upper-case letters are matrices; \( p_X \) or \( \pdata \) is the (unknown) data distribution, \( p_\theta \) a model; \( \iid \) means independent and identically distributed.
+\end{itemize}
+
+\paragraph{Recommended companions.} Bishop \citep{bishop2006prml, bishop2024deep}, Murphy \citep{murphy2022pml1, murphy2023pml2}, Prince \citep{prince2023udl}; for generative models Luo's unified diffusion tutorial \citep{luo2022understanding}, the MIT flow-matching notes \citep{holderrieth2025flow}, Meta's flow-matching guide \citep{lipman2024flowguide}, and Lilian Weng's blog posts \citep{weng2017gan, weng2018vae, weng2021diffusion, weng2018pg}.

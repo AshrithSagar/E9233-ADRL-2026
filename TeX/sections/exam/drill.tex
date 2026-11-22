@@ -1,0 +1,66 @@
+%% drill.tex
+
+\chapter{Short-answer drill}\label{chap:drill}
+
+\subsection*{Foundations}
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt]
+    \item \emph{Why do we need \( \sigma \)-algebras?} Not every subset of an uncountable \( \Omega \) can consistently be assigned a probability; \( \sigma \)-algebras (e.g.\ Borel) are the collections where countable additivity works.
+    \item \emph{What is a random variable, and what is its law?} A measurable map \( X: \Omega \to \R^d \); its law is the push-forward \( \mathbb{P}(X^{-1}(\cdot)) \). Generative models are learnt push-forwards of noise.
+    \item \emph{State the density transformation formula.} \( p_Y(\by) = p_X(T^{-1}\by)\abs{\det J_{T^{-1}}(\by)} \) for a diffeomorphism \( T \).
+    \item \emph{Why is MLE the same as minimising KL?} \( \KL{p_X}{p_\theta} = -H(p_X) - \E_{p_X}\log p_\theta \); the entropy does not depend on \( \theta \).
+    \item \emph{Forward vs reverse KL?} Forward (MLE) is mass-covering (blurry, covers all modes); reverse is mode-seeking.
+    \item \emph{What does the conditional mean minimise?} \( \E(Y - h(X))^2 \): regression on noisy targets learns conditional expectations.
+    \item \emph{MLE vs MAP?} MAP adds \( \log p(\theta) \); Gaussian / Laplace priors give \( \ell_2 \) / \( \ell_1 \) penalties; they coincide as \( n \to \infty \).
+    \item \emph{Bias and variance?} Bias: error of the average hypothesis (class too restrictive); variance: sensitivity to the training set; plus irreducible noise.
+    \item \emph{Why is the Bayes classifier optimal?} Under 0-1 loss each \( \bx \) contributes the smaller of \( p(0)p(\bx \mid 0) \), \( p(1)p(\bx \mid 1) \) when assigned to the larger posterior class.
+    \item \emph{Weak vs strong duality; complementary slackness?} \( d^* \leq p^* \) always; equality under convexity + Slater; inactive constraints have zero multipliers.
+\end{enumerate}
+
+\subsection*{Classical ML}
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt, resume]
+    \item \emph{Which points determine an SVM?} Support vectors (\( \mu_i > 0 \)), on or inside the margin.
+    \item \emph{Why the kernel trick?} The dual uses only inner products; replace them with a PSD kernel (Mercer) to work in huge feature spaces implicitly.
+    \item \emph{How is an SVM a regularised ERM?} Hinge loss \( \max(0, 1 - yh(\bx)) \) plus \( \half\norm{\bw}^2 \).
+    \item \emph{What does the UAT (not) say?} One hidden layer can approximate any continuous function on a compact set; nothing about width, depth or learnability.
+    \item \emph{Why do RNN gradients vanish, and what fixes it?} Products of Jacobians \( \diag{\sigma'}W_h \) scale like \( (\gamma\sigma_{\max})^{t-k} \); gates (LSTM / GRU), residuals and linear recurrences.
+    \item \emph{How do CNNs regularise an MLP?} Local receptive fields and weight sharing (translation equivariance, few parameters).
+    \item \emph{Bagging vs boosting?} Bagging averages independent bootstrap learners (reduces variance); boosting adds learners on the current residuals (reduces bias).
+    \item \emph{What loss does AdaBoost minimise; what is \( \alpha_m \)?} Exponential loss; \( \alpha_m = \half\log\frac{1 - \epsilon_m}{\epsilon_m} \).
+    \item \emph{How does EM work and why is it monotone?} E-step closes the KL gap at \( \theta_t \), M-step raises the ELBO; \( \ell(\theta_{t+1}) \geq \calJ_{\theta_{t+1}} \geq \calJ_{\theta_t} = \ell(\theta_t) \).
+    \item \emph{How does NCE avoid the partition function?} Learns \( \log Z \) as a parameter in data-vs-noise logistic regression; the optimal classifier is \( p_X/(p_X + \nu p_n) \).
+\end{enumerate}
+
+\subsection*{Generative models}
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt, resume]
+    \item \emph{What is VDM?} Use the Fenchel conjugate to write \( D_f \geq \sup_T\E_{p_X}T - \E_{p_\theta}f^*(T) \), estimable from samples; critic network, min--max.
+    \item \emph{Why does the critic need \( \sigma_f \)?} \( f^* \) is only defined on \( \dom f^* \) (e.g.\ \( t < 0 \) for the GAN).
+    \item \emph{Optimal discriminator and what the GAN minimises?} \( D^* = p_X/(p_X + p_\theta) \); \( 2\,\mathrm{JSD} - \log 4 \).
+    \item \emph{Why must the discriminator be retrained with the generator?} A fixed classifier can be fooled by \( p_\theta \neq p_X \).
+    \item \emph{Why does GAN training saturate, and how does WGAN help?} Non-aligned low-dimensional supports \( \Rightarrow \) perfect discriminator, constant JSD, zero gradient; \( W_1 \) is continuous in \( \theta \) (1-Lipschitz critic via KR duality).
+    \item \emph{BiGAN optimum?} Joint distributions of \( (\bx, E(\bx)) \) and \( (g(\bz), \bz) \) match, so \( E = g^{-1} \).
+    \item \emph{FID?} \( W_2 \) between Gaussians fitted to Inception features of real and generated images; lower is better.
+    \item \emph{Why the reparametrisation trick?} Gradients w.r.t.\ the sampling distribution's parameters; \( \bz = \bmu + \bsigma \odot \beps \) makes sampling a differentiable deterministic map (lower variance than the score-function estimator).
+    \item \emph{Posterior collapse; blur?} \( q_\phi(\bz \mid \bx) = p(\bz) \), latent ignored by a strong decoder; blur from conditional-mean decoding of overlapping posteriors.
+    \item \emph{How do you sample from a VQ-VAE?} Fit a prior (GMM / AR / diffusion) over discrete codes, sample codes, decode.
+    \item \emph{What is special about DDPM as an HVAE?} Fixed stochastic encoder, latents of data dimension, ELBO = sum of Gaussian regressions.
+    \item \emph{Why condition on \( \bx_0 \) in the ELBO?} \( q(\bx_{t-1} \mid \bx_t) \) needs \( \pdata \); \( q(\bx_{t-1} \mid \bx_t, \bx_0) \) is Gaussian in closed form.
+    \item \emph{Noise vs score prediction?} \( \nabla\log p(\bx_t) = -\E[\beps \mid \bx_t]/\sqrt{1 - \bar{\alpha}_t} \) (Tweedie); equivalent up to weights.
+    \item \emph{Classifier-free guidance?} \( \lambda\hat{\beps}(\bx, \by) + (1 - \lambda)\hat{\beps}(\bx, \emptyset) \), one network trained with condition dropout.
+    \item \emph{DDPM vs DDIM?} Same training (same marginals \( q(\bx_t \mid \bx_0) \)); DDIM is non-Markovian; \( \sigma_t = 0 \) gives deterministic, invertible, few-step sampling.
+    \item \emph{Why can we train FM with the conditional loss?} \( \calL_{\mathrm{FM}} = \calL_{\mathrm{CFM}} + C \); the marginal field is the conditional mean of the conditional field.
+    \item \emph{Linear-path CFM target?} \( \bz - \beps \) at \( \bx = t\bz + (1 - t)\beps \).
+    \item \emph{Why is FM sampling fast?} Deterministic, smooth, near-straight trajectories; \( \sim 10 \) Euler steps vs \( \sim 1000 \) stochastic DDPM steps.
+    \item \emph{How are FM and diffusion related?} For Gaussian paths the velocity is affine in the score; the VP path gives DDPM's probability flow ODE (DDIM).
+    \item \emph{What do normalising flows need?} Invertibility and cheap Jacobian determinants (coupling layers: triangular Jacobians).
+\end{enumerate}
+
+\subsection*{Sequence models and alignment}
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt, resume]
+    \item \emph{Role of the causal mask and \( \sqrt{d_k} \)?} The mask enforces the AR factorisation; scaling keeps logit variance 1.
+    \item \emph{Top-\( k \) vs top-\( p \)?} Fixed count vs smallest set with cumulative mass \( \geq p \).
+    \item \emph{Why subtract a baseline?} \( \E\nabla\log\pi = 0 \), so no bias, lower variance; with \( V^\pi \) the weight is the advantage.
+    \item \emph{PPO vs TRPO?} Both keep \( \pi \) near \( \pi_{\text{old}} \) for off-policy reuse; TRPO constrains KL (second order), PPO clips the ratio (first order).
+    \item \emph{Networks in PPO-RLHF, GRPO, DPO?} 4 (policy, reference, critic, reward); 3 (no critic: group-normalised advantages); 2 (policy, reference).
+    \item \emph{Why does \( Z(x) \) vanish in DPO?} Bradley--Terry depends only on reward differences for the same prompt.
+    \item \emph{Why are SSMs efficient, and why can't S4 select?} LTI recurrence = convolution (FFT) for training, constant-state recurrence for generation; S4's kernel is input-independent, Mamba makes \( \Delta, B, C \) input-dependent and uses a parallel scan.
+\end{enumerate}

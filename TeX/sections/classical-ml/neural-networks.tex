@@ -1,0 +1,170 @@
+%% neural-networks.tex
+
+\chapter{Neural networks}\label{chap:nn}
+
+\begin{intuition}
+    Neural networks are the function class \( \calH \) of modern ML: compositions of linear maps and element-wise non-linearities, expressive enough to approximate anything (UAT), trained by gradient descent with gradients from the chain rule (backprop). Architectures (CNNs, RNNs, transformers) are inductive biases, i.e.\ structured regularisers. References: \citep{goodfellow2016deep, prince2023udl}.
+\end{intuition}
+
+\section{Multi-layer perceptrons}
+\profref{Math-ML}{91--92}
+
+
+\begin{definition}{MLP}{mlp}
+    \( a^{(0)} = \bx \), \( z^{(l)} = W^{(l)}a^{(l-1)} + b^{(l)} \), \( a^{(l)} = \sigma(z^{(l)}) \) for \( l = 1, \dots, L - 1 \), output \( h_\theta(\bx) = W^{(L)}a^{(L-1)} + b^{(L)} \) (then softmax / sigmoid / identity). \( \sigma \in \set{\mathrm{ReLU}(t) = \max(0, t), \tanh, \sigm, \mathrm{GELU}} \).
+\end{definition}
+
+\begin{center}
+    \begin{tikzpicture}[x=1.8cm, y=0.75cm, neuron/.style={circle, draw, minimum size=0.55cm, inner sep=0pt}]
+        \foreach \i in {1,...,3} \node[neuron, fill=gray!15] (I\i) at (0,-\i) {\scriptsize \( x_\i \)};
+        \foreach \i in {1,...,4} \node[neuron, fill=cyan!10] (H\i) at (1,-\i+0.5) {\scriptsize \( \sigma \)};
+        \foreach \i in {1,...,4} \node[neuron, fill=cyan!10] (G\i) at (2,-\i+0.5) {\scriptsize \( \sigma \)};
+        \node[neuron, fill=orange!15] (O) at (3,-2) {\scriptsize \( \hat{y} \)};
+        \foreach \i in {1,...,3} \foreach \j in {1,...,4} \draw[gray, ->] (I\i) -- (H\j);
+        \foreach \i in {1,...,4} \foreach \j in {1,...,4} \draw[gray, ->] (H\i) -- (G\j);
+        \foreach \i in {1,...,4} \draw[gray, ->] (G\i) -- (O);
+        \node[above, font=\scriptsize] at (0,-0.4) {input};
+        \node[above, font=\scriptsize] at (1.5,0.2) {hidden \( a^{(l)} = \sigma(W^{(l)}a^{(l-1)} + b^{(l)}) \)};
+        \node[above, font=\scriptsize] at (3,-1.4) {output};
+    \end{tikzpicture}
+\end{center}
+
+\begin{theorem}{Universal approximation \citep{cybenko1989uat}}{uat}
+    Let \( \calX \subset \R^d \) be compact and \( \sigma \) continuous, bounded and non-constant (e.g.\ sigmoid), or ReLU. For every continuous \( f: \calX \to \R \) and \( \varepsilon > 0 \) there is a one-hidden-layer network \( h(\bx) = \sum_{j=1}^{N}c_j\sigma(\bw_j^\top\bx + b_j) \) with \( \sup_{\bx \in \calX}\abs{h(\bx) - f(\bx)} < \varepsilon \). This is the \intro{universal approximation theorem}.
+\end{theorem}
+\begin{proof}[Constructive sketch (1D, ReLU)]
+    \( f \) is uniformly continuous on \( [a, b] \), so the piecewise-linear interpolant \( \tilde{f} \) on a fine enough grid \( a = t_0 < \dots < t_N = b \) is within \( \varepsilon \). Every piecewise-linear function is a sum of ReLUs: \( \tilde{f}(x) = f(t_0) + s_0(x - t_0) + \sum_{k \geq 1}(s_k - s_{k-1})\mathrm{ReLU}(x - t_k) \) with \( s_k \) the slope on \( [t_k, t_{k+1}] \) (each ReLU switches on a slope change). For sigmoids, steep sigmoids approximate steps, and sums of steps approximate any continuous function; in \( d \) dimensions one uses ridge functions and a density argument (Hahn--Banach) \citep{cybenko1989uat}.
+\end{proof}
+The theorem says nothing about how many units are needed (possibly exponentially many) or whether GD finds them; depth gives efficiency and useful inductive biases.
+
+\section{Backpropagation}
+\profref{Math-ML}{93--98}
+
+
+Notation: \( w^l_{jk} \) connects unit \( k \) of layer \( l - 1 \) to unit \( j \) of layer \( l \); \( z^l_j = \sum_k w^l_{jk}a^{l-1}_k + b^l_j \), \( a^l_j = \sigma(z^l_j) \); loss \( \calL \). Define the \emph{error} \( \delta^l_j = \partial\calL/\partial z^l_j \).
+
+\begin{theorem}{Backpropagation equations}{backprop}
+    \begin{align*}
+        \delta^L &= \nabla_{a^L}\calL \odot \sigma'(z^L) && \text{(output layer)} \\
+        \delta^l &= \pbrac{(W^{l+1})^\top\delta^{l+1}} \odot \sigma'(z^l) && \text{(backward recursion)} \\
+        \frac{\partial\calL}{\partial w^l_{jk}} &= \delta^l_j\, a^{l-1}_k, \qquad \frac{\partial\calL}{\partial b^l_j} = \delta^l_j && \text{(parameter gradients)}
+    \end{align*}
+\end{theorem}
+\begin{proof}
+    Chain rule \pthmref{thm:chain}. \( \calL \) depends on \( z^l_j \) only through \( z^{l+1}_i = \sum_j w^{l+1}_{ij}\sigma(z^l_j) + b^{l+1}_i \), so \( \delta^l_j = \sum_i\frac{\partial\calL}{\partial z^{l+1}_i}\frac{\partial z^{l+1}_i}{\partial z^l_j} = \sum_i\delta^{l+1}_i w^{l+1}_{ij}\sigma'(z^l_j) \). And \( \partial z^l_j/\partial w^l_{jk} = a^{l-1}_k \), \( \partial z^l_j/\partial b^l_j = 1 \).
+\end{proof}
+
+\begin{algorithm}[H]
+    \caption{Backpropagation for one example}\label{alg:backprop}
+    \tcp{forward pass: store all activations}
+    \( a^0 \gets \bx \); \For{\( l = 1, \dots, L \)}{\( z^l \gets W^la^{l-1} + b^l \); \( a^l \gets \sigma(z^l) \)}
+    \tcp{backward pass: propagate errors}
+    \( \delta^L \gets \nabla_{a^L}\calL \odot \sigma'(z^L) \)\;
+    \For{\( l = L, \dots, 1 \)}{
+        \( \nabla_{W^l}\calL \gets \delta^l(a^{l-1})^\top \); \( \nabla_{b^l}\calL \gets \delta^l \)\;
+        \lIf{\( l > 1 \)}{\( \delta^{l-1} \gets ((W^l)^\top\delta^l) \odot \sigma'(z^{l-1}) \)}
+    }
+\end{algorithm}
+Cost: one backward pass costs about as much as one forward pass (reverse-mode automatic differentiation), regardless of the number of parameters. The error ``propagates backwards through the weights'', hence the name \intro{backpropagation}.
+
+\section{Convolutional neural networks}
+\profref{Math-ML}{99--102}
+
+
+CNNs are \emph{regularised MLPs} for grid-like data (images as 3D volumes \( H \times W \times C \)) with two hard constraints on the weights:
+\begin{enumerate}
+    \item \textbf{local receptive field}: each unit sees only a small patch of the previous layer;
+    \item \textbf{parameter sharing}: the same filter is applied at every location, so the layer is a convolution and is translation-equivariant.
+\end{enumerate}
+\( (K * X)_{ij} = \sum_{a, b, c}K_{abc}X_{i+a, j+b, c} \). Output width for input \( n \), filter \( k \), padding \( p \), stride \( s \): \( \lfloor(n - k + 2p)/s\rfloor + 1 \). A conv layer has \( C_{\text{out}}(k^2C_{\text{in}} + 1) \) parameters, independent of image size. Pooling (max / average) downsamples.
+
+\begin{center}
+    \begin{tikzpicture}[scale=0.55]
+        \draw[step=1, gray] (0,0) grid (6,6);
+        \fill[orange!30, opacity=0.8] (1,3) rectangle (4,6);
+        \draw[thick, orange!80!black] (1,3) rectangle (4,6);
+        \node[below, font=\scriptsize] at (3,0) {input \( 6 \times 6 \)};
+        \draw[step=1, gray] (8,1.5) grid (11,4.5);
+        \node[below, font=\scriptsize] at (9.5,1.5) {filter \( 3 \times 3 \)};
+        \draw[step=1, gray] (13,1) grid (17,5);
+        \fill[orange!30] (14,4) rectangle (15,5);
+        \node[below, font=\scriptsize] at (15,1) {output \( 4 \times 4 \)};
+        \draw[flow, orange!80!black] (4,5) to[bend left=20] (14.5,4.5);
+        \node[font=\scriptsize] at (12,6) {same weights at every position};
+    \end{tikzpicture}
+\end{center}
+Typical classifier: [conv \( \to \) ReLU \( \to \) pool]\( \times N \to \) flatten \( \to \) MLP (LeNet, AlexNet, ResNet, Inception). Encoder--decoders without dense layers (fully convolutional, U-Net) do segmentation and are the denoisers of diffusion models.
+
+\section{Recurrent neural networks and vanishing gradients}\label{sec:rnn}
+\profref{Math-ML}{103--108}
+
+
+Sequential data \( \bx = (\bx_1, \dots, \bx_T) \) of variable length (text, clinical time series, video). An RNN shares parameters across time:
+\begin{equation*}
+    \bh_t = \sigma(W_h\bh_{t-1} + W_x\bx_t + \bb), \qquad \hat{\by}_t = W_y\bh_t + \bb_y .
+\end{equation*}
+\begin{center}
+    \begin{tikzpicture}[node distance=0.5cm and 1.1cm]
+        \foreach \t/\lab in {1/1, 2/2, 3/3} {
+            \node[block, fill=cyan!10] (h\t) at (2.4*\t, 0) {\( \bh_{\lab} \)};
+            \node (x\t) at (2.4*\t, -1.3) {\( \bx_{\lab} \)};
+            \node (y\t) at (2.4*\t, 1.3) {\( \hat{\by}_{\lab} \)};
+            \draw[flow] (x\t) -- node[right, lab]{\( W_x \)} (h\t);
+            \draw[flow] (h\t) -- node[right, lab]{\( W_y \)} (y\t);
+        }
+        \node (h0) at (0, 0) {\( \bh_0 \)};
+        \node (dots) at (9.6, 0) {\( \cdots \)};
+        \draw[flow] (h0) -- node[above, lab]{\( W_h \)} (h1);
+        \draw[flow] (h1) -- node[above, lab]{\( W_h \)} (h2);
+        \draw[flow] (h2) -- node[above, lab]{\( W_h \)} (h3);
+        \draw[flow] (h3) -- (dots);
+    \end{tikzpicture}
+\end{center}
+Training unrolls the graph and backpropagates through time (BPTT).
+
+\begin{theorem}{Vanishing / exploding gradients}{vanishing}
+    With \( \bz_t = W_h\bh_{t-1} + W_x\bx_t + \bb \),
+    \(
+        \frac{\partial\bh_t}{\partial\bh_k} = \prod_{i=k+1}^{t}\diag{\sigma'(\bz_i)}W_h
+    \), hence
+    \(
+        \norm{\frac{\partial\bh_t}{\partial\bh_k}} \leq \pbrac{\gamma\,\sigma_{\max}(W_h)}^{t-k}
+    \), \( \gamma = \sup\abs{\sigma'} \). If \( \gamma\sigma_{\max}(W_h) < 1 \), gradients from step \( t \) to step \( k \) decay exponentially in \( t - k \) (\intro{vanishing gradients}); if the product of factors is large, they can explode.
+\end{theorem}
+\begin{proof}
+    Chain rule: \( \partial\bh_i/\partial\bh_{i-1} = \diag{\sigma'(\bz_i)}W_h \). Submultiplicativity of the operator norm, \( \norm{\diag{\sigma'}} \leq \gamma \) and \( \norm{W_h} = \sigma_{\max}(W_h) \).
+\end{proof}
+
+\paragraph{Fix: additive state updates.} Make the update additive with learnt gates (modulators): \( \bh_t = \mathbf{f}_t \odot \bh_{t-1} + \mathbf{i}_t \odot \tilde{\bh}_t \), \( \mathbf{f}_t, \mathbf{i}_t = \sigm(W\bx_t + U\bh_{t-1} + \bb) \). Then \( \partial\bh_t/\partial\bh_{t-1} \approx \diag{\mathbf{f}_t} + \dots \), which can stay near the identity (LSTM \citep{hochreiter1997lstm}, GRU). The same idea across depth is the \intro{residual connection} \( \bx \mapsto \bx + F(\bx) \) \citep{he2016resnet}, whose Jacobian \( \bI + J_F \) does not vanish. Linear recurrences (SSMs, \S\ref{chap:ssm}) take this further.
+
+\section{Normalisation}
+\profref{Math-ML}{113}
+
+
+\begin{itemize}
+    \item \textbf{Batch norm} \citep{ioffe2015bn}: per feature, over the mini-batch, \( \hat{z} = (z - \mu_B)/\sqrt{\sigma_B^2 + \epsilon} \), then \( \gamma\hat{z} + \beta \) (learnable).
+    \item \textbf{Layer norm} \citep{ba2016layernorm}: per sample, over its features; batch-size independent and used in transformers. This is \intro{layer normalisation}.
+\end{itemize}
+Both stabilise activation scales and act as regularisers.
+
+\section{Transfer learning and knowledge distillation}
+\profref{Math-ML}{117--119}
+
+
+\begin{itemize}
+    \item \textbf{Transfer learning}: a pretrained network \( g_\phi \) is a composition, so take the output of any layer as an embedding \( \bz = g_\phi^{(\leq l)}(\bx) \) and fine-tune or train a head on it. \textbf{Multi-task}: one shared trunk, several heads.
+    \item \textbf{Knowledge distillation} \citep{hinton2015distill}: teacher \( g_\phi \) (large) and student \( f_\theta \) (fewer parameters). With temperature-softened outputs \( p^\tau = \softmax(\text{logits}/\tau) \):
+        \(
+            \theta^* = \argmin_\theta\ \hat{R}(f_\theta) + \lambda\tau^2\,\E_\bx\KL{p^\tau_{\text{teacher}}(\cdot \mid \bx)}{p^\tau_{\text{student}}(\cdot \mid \bx)}
+        \). Soft labels carry ``dark knowledge'' (relative similarities between classes). Feature-level matching needs equal (or projected) dimensions.
+\end{itemize}
+
+\begin{summary}
+    \begin{itemize}
+        \item MLPs are universal approximators (piecewise-linear construction with ReLUs).
+        \item Backprop: \( \delta^l = (W^{l+1})^\top\delta^{l+1} \odot \sigma'(z^l) \), \( \nabla_{W^l} = \delta^l(a^{l-1})^\top \); cost \( \approx \) one forward pass.
+        \item CNNs: local receptive fields + weight sharing; output size \( \lfloor(n - k + 2p)/s\rfloor + 1 \).
+        \item RNN gradients scale like \( (\gamma\sigma_{\max})^{t-k} \); gates, residuals and linear recurrences fix this.
+        \item Batch / layer norm; transfer learning; distillation with softened KL.
+    \end{itemize}
+\end{summary}

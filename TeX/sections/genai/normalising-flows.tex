@@ -1,0 +1,101 @@
+%% normalising-flows.tex
+
+\chapter{Normalising flows}\label{chap:nf}
+
+\begin{intuition}
+    Push a simple base density through a chain of invertible, differentiable maps. The change-of-variables formula gives the exact likelihood, so training is plain MLE; sampling is one pass through the chain. The price: every layer must be invertible with a cheap Jacobian determinant. Making the chain continuous in time gives an ODE, the bridge to flow matching. References: \citep{dinh2015nice, dinh2017realnvp, papamakarios2021nf, chen2018neuralode}.
+\end{intuition}
+
+\section{Change of variables and composition}
+
+A \intro{normalising flow} models \( \bx = f(\bz_0) \) with \( \bz_0 \sim p_0 = \Normal(\zero, \bI) \) and \( f = f_K \circ \dots \circ f_1 \), each \( f_i \) a diffeomorphism of \( \R^d \) (same dimension in and out).
+
+\begin{theorem}{Log-likelihood of a flow}{flow-ll}
+    With \( \bz_i = f_i(\bz_{i-1}) \) and \( \bx = \bz_K \),
+    \begin{equation*}
+        \log p(\bx) = \log p_0(\bz_0) - \sum_{i=1}^{K}\log\abs{\det\frac{\partial f_i}{\partial\bz_{i-1}}}, \qquad \bz_0 = f_1^{-1} \circ \dots \circ f_K^{-1}(\bx) .
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    One layer: \( p_i(\bz_i) = p_{i-1}(\bz_{i-1})/\abs{\det J_{f_i}(\bz_{i-1})} \) by \pthmref{thm:density-transform}. Take logs and iterate (equivalently, \( \det \) of a product of Jacobians is the product of determinants).
+\end{proof}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.9cm]
+        \node (z0) {\( \bz_0 \sim p_0 \)};
+        \node[block, right=of z0] (f1) {\( f_1 \)};
+        \node[right=of f1] (z1) {\( \bz_1 \)};
+        \node[right=0.6cm of z1] (dd) {\( \cdots \)};
+        \node[block, right=0.6cm of dd] (fK) {\( f_K \)};
+        \node[right=of fK] (x) {\( \bx = \bz_K \)};
+        \draw[flow] (z0) -- (f1); \draw[flow] (f1) -- (z1); \draw[flow] (z1) -- (dd); \draw[flow] (dd) -- (fK); \draw[flow] (fK) -- (x);
+        \draw[flow, dashed, bend left=25] (x) to node[below]{\scriptsize \( f_1^{-1} \circ \cdots \circ f_K^{-1} \): density evaluation / training} (z0);
+        \node[above=0.1cm of $(f1)!0.5!(fK)$, font=\scriptsize] {sampling};
+    \end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Training}: exact MLE, \( \max\sum_i\log p(\bx_i) \) (min forward KL), by SGD; needs \( f^{-1} \) and \( \log\abs{\det J} \).
+    \item \textbf{Sampling}: \( \bz_0 \sim p_0 \), \( \bx = f(\bz_0) \); needs the forward map.
+    \item \textbf{Design tension}: (i) invertible, (ii) expressive, (iii) cheap determinant. A generic \( d \times d \) Jacobian costs \( \bigoh{d^3} \); each of the \( K \) layers adds a pass.
+\end{itemize}
+
+\section{Coupling layers}
+
+\begin{definition}{Affine coupling layer (RealNVP \citep{dinh2017realnvp})}{coupling}
+    Split \( \bx = (\bx_A, \bx_B) \) with \( \bx_A \in \R^m \). A \intro{coupling layer} computes
+    \begin{equation*}
+        \by_A = \bx_A, \qquad \by_B = \bx_B \odot \exp\pbrac{\bs(\bx_A)} + \bt(\bx_A),
+    \end{equation*}
+    with \( \bs, \bt: \R^m \to \R^{d - m} \) arbitrary networks (never inverted).
+\end{definition}
+
+\begin{proposition}{Inverse and Jacobian}{coupling-props}
+    \( \bx_A = \by_A \), \( \bx_B = (\by_B - \bt(\by_A)) \odot \exp(-\bs(\by_A)) \); the Jacobian is block lower-triangular with \( \log\abs{\det J} = \sum_j s_j(\bx_A) \), computable in \( \bigoh{d} \).
+\end{proposition}
+\begin{proof}
+    Inverse: \( \by_A \) reveals \( \bx_A \), hence \( \bs, \bt \). Jacobian:
+    \(
+        J = \begin{bmatrix}\bI_m & 0 \\ \partial\by_B/\partial\bx_A & \diag{e^{\bs(\bx_A)}}\end{bmatrix}
+    \); the determinant of a triangular matrix is the product of its diagonal \pthmref{thm:spectral}.
+\end{proof}
+\begin{itemize}
+    \item RealNVP = ``real-valued non-volume preserving'' (\( \det \neq 1 \)). NICE \citep{dinh2015nice} uses additive coupling (\( \bs = 0 \)): volume preserving.
+    \item Alternate / permute which half is transformed so every coordinate gets updated.
+\end{itemize}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.5cm and 1.0cm]
+        \node (xa) {\( \bx_A \)};
+        \node[below=0.9cm of xa] (xb) {\( \bx_B \)};
+        \node[block, right=1.4cm of xa, fill=cyan!8] (nn) {\( \bs(\cdot), \bt(\cdot) \)};
+        \node[circle, draw, right=3.0cm of xb, inner sep=1pt] (op) {\( \odot, + \)};
+        \node[right=4.6cm of xa] (ya) {\( \by_A = \bx_A \)};
+        \node[right=1.0cm of op] (yb) {\( \by_B = \bx_B \odot e^{\bs} + \bt \)};
+        \draw[flow] (xa) -- (nn); \draw[flow] (xa.east) ++(0.2,0) |- ++(0,0.6) -| (ya.north);
+        \draw[flow] (nn) |- (op); \draw[flow] (xb) -- (op); \draw[flow] (op) -- (yb);
+    \end{tikzpicture}
+\end{center}
+
+\section{Continuous normalising flows}\label{sec:cnf}
+
+Let the number of layers go to infinity with infinitesimal updates: \( \bz_{t + h} = \bz_t + h\bu_t(\bz_t) \) becomes the ODE \( \dot{X}_t = \bu_t(X_t) \) \psecref{sec:ode}, with flow map \( \psi_t \).
+
+\begin{theorem}{Instantaneous change of variables}{inst-cov}
+    If \( X_0 \sim p_0 \) and \( \dot{X}_t = \bu_t(X_t) \), the density \( p_t \) of \( X_t \) satisfies, along trajectories,
+    \(
+        \frac{\dd}{\dd t}\log p_t(X_t) = -\divg\bu_t(X_t)
+    \), so \( \log p_1(X_1) = \log p_0(X_0) - \int_0^1\divg\bu_t(X_t)\dd t \).
+\end{theorem}
+\begin{proof}
+    By the \kl{continuity equation} \pthmref{thm:continuity}, \( \partial_t p_t = -\divg(p_t\bu_t) = -\nabla p_t\cdot\bu_t - p_t\divg\bu_t \). Along a trajectory, \( \frac{\dd}{\dd t}p_t(X_t) = \partial_t p_t + \nabla p_t\cdot\dot{X}_t = -p_t\divg\bu_t \). Divide by \( p_t \). (The discrete analogue: \( \log\abs{\det(\bI + hJ_\bu)} = h\tr J_\bu + \bigoh{h^2} = h\divg\bu + \bigoh{h^2} \).)
+\end{proof}
+Training a CNF by MLE needs ODE solves and divergence (trace) estimates through the solver: expensive. \kl{flow matching} learns the same kind of vector field by simple regression, without ever simulating the ODE during training \psecref{chap:fm}.
+
+\begin{summary}
+    \begin{itemize}
+        \item Flow: invertible chain \( f = f_K \circ \dots \circ f_1 \); \( \log p(\bx) = \log p_0(\bz_0) - \sum_i\log\abs{\det J_{f_i}} \); exact MLE.
+        \item Coupling layers: identity on one half, affine on the other conditioned on the first; triangular Jacobian, \( \log\det = \sum s_j \).
+        \item Continuous limit: ODE, \( \frac{\dd}{\dd t}\log p_t(X_t) = -\divg\bu_t \).
+    \end{itemize}
+\end{summary}

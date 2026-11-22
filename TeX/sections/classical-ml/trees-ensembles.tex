@@ -1,0 +1,129 @@
+%% trees-ensembles.tex
+
+\chapter{Decision trees and ensembles}\label{chap:trees}
+
+\begin{intuition}
+    Trees partition the input space with axis-aligned questions: low bias, high variance. Ensembles fix the variance by averaging decorrelated trees (bagging, random forests) or fix the bias by adding learners sequentially, each correcting the current ensemble (boosting = gradient descent in function space). References: \citep[Ch.~9--10, 15]{hastie2009esl}, \citep{breiman2001rf, friedman2001gbm, freund1997adaboost}.
+\end{intuition}
+
+\section{Decision trees}
+\profref{Math-ML}{122--126}
+
+
+\begin{center}
+    \begin{tikzpicture}[level distance=1.2cm, level 1/.style={sibling distance=4cm}, level 2/.style={sibling distance=2cm}, every node/.style={font=\small}]
+        \node[block] {\( x^{(1)} \leq 2.5 \)?}
+            child {node[block] {\( x^{(2)} \leq 1.0 \)?}
+                child {node[block, fill=blue!10] {class A} edge from parent node[left, lab]{yes}}
+                child {node[block, fill=red!10] {class B} edge from parent node[right, lab]{no}}
+                edge from parent node[left, lab]{yes}}
+            child {node[block, fill=red!10] {class B} edge from parent node[right, lab]{no}};
+    \end{tikzpicture}
+\end{center}
+
+At node \( m \) with region \( R_m \) and \( N_m \) samples, a split \( (j, t) \) sends \( x^{(j)} \leq t \) to \( R_L \) (\( N_L \) samples) and the rest to \( R_R \). Choose
+\begin{equation*}
+    (j^*, t^*) = \argmin_{j, t}\ \frac{N_L}{N_m}I(R_L) + \frac{N_R}{N_m}I(R_R)
+\end{equation*}
+for an impurity \( I \). With \( p_{mk} \) the fraction of class \( k \) in \( R_m \):
+\begin{itemize}
+    \item \textbf{Entropy}: \( H(R_m) = -\sum_k p_{mk}\log p_{mk} \); equivalently maximise the information gain \( H(R_m) - \sum_{c \in \set{L, R}}\frac{N_c}{N_m}H(R_c) \).
+    \item \textbf{Gini}: \( G(R_m) = \sum_k p_{mk}(1 - p_{mk}) \): the probability of mislabelling a random element if labels were drawn at random from the node's class proportions.
+    \item \textbf{Regression}: predict \( \bar{y}_m \), impurity \( \frac{1}{N_m}\sum_{i \in R_m}(y_i - \bar{y}_m)^2 \).
+\end{itemize}
+
+\begin{algorithm}[H]
+    \caption{Greedy tree growing (CART)}
+    \SetKwFunction{Grow}{Grow}
+    \Grow{\( R \), depth}\;
+    \If{depth \( = D_{\max} \) \textbf{or} \( N_R < N_{\min} \) \textbf{or} node pure}{\Return leaf predicting majority class / mean of \( R \)}
+    \For{each feature \( j \)}{sort unique values \( u_1 < \dots < u_q \); candidate thresholds \( t_i = (u_i + u_{i+1})/2 \)}
+    pick \( (j^*, t^*) \) minimising weighted child impurity\;
+    \lIf{impurity decrease \( < \epsilon \)}{\Return leaf}
+    \Return node\( (j^*, t^*) \) with children \Grow{\( R_L \), depth\( {}+1 \)}, \Grow{\( R_R \), depth\( {}+1 \)}\;
+\end{algorithm}
+
+\section{Bagging and random forests}
+\profref{Math-ML}{127--130}
+
+
+\intro{bagging} (bootstrap aggregating): draw \( B \) datasets of size \( N \) from \( D \) with replacement, train \( h_1, \dots, h_B \), average (regression) or vote (classification).
+
+\begin{proposition}{Variance of an average of correlated predictors}{ensemble-var}
+    If \( Z_1, \dots, Z_B \) are identically distributed with variance \( \sigma^2 \) and pairwise correlation \( \rho \), then
+    \(
+        \Var\pbrac{\frac{1}{B}\sum_b Z_b} = \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2
+    \).
+\end{proposition}
+\begin{proof}
+    \( \Var\pbrac{\sum_b Z_b} = \sum_b\Var Z_b + \sum_{b \neq b'}\Cov(Z_b, Z_{b'}) = B\sigma^2 + B(B - 1)\rho\sigma^2 \). Divide by \( B^2 \).
+\end{proof}
+To reduce variance: more members (kills the second term) and less correlation (shrinks the first). A \intro{random forest} decorrelates bagged trees by considering only a random subset of features at each split.
+
+\begin{proposition}{Out-of-bag fraction}{oob}
+    Each point is absent from a bootstrap sample with probability \( (1 - 1/N)^N \to e^{-1} \approx 0.368 \).
+\end{proposition}
+So about 63\% of distinct points are in each bag; the rest give a free validation set (out-of-bag error).
+
+\section{Boosting}
+\profref{Math-ML}{130--138}
+
+
+Additive model built stagewise: \( H_m(\bx) = H_{m-1}(\bx) + \alpha_m h_m(\bx) \).
+
+\subsection{Gradient boosting}
+
+\begin{theorem}{Gradient boosting fits pseudo-residuals}{gboost}
+    To first order, \( \sum_i L(y_i, H_{m-1}(\bx_i) + \alpha h(\bx_i)) \approx \text{const} + \alpha\sum_i g_i h(\bx_i) \) with \( g_i = \partial L(y_i, H)/\partial H|_{H_{m-1}(\bx_i)} \). The decrease is largest when \( (h(\bx_i))_i \propto -(g_i)_i \), so fit \( h_m \) by least-squares regression onto the pseudo-residuals \( r_i = -g_i \).
+\end{theorem}
+\begin{proof}
+    Taylor-expand each term in its second argument. Minimising \( \langle\bg, \mathbf{h}\rangle \) over directions of fixed norm gives \( \mathbf{h} \propto -\bg \) (Cauchy--Schwarz). A weak learner can only approximate this direction; the best approximation in \( \ell_2 \) is the regression fit \( \argmin_h\sum_i(r_i - h(\bx_i))^2 \).
+\end{proof}
+For squared loss \( L = \half(y - H)^2 \), \( r_i = y_i - H_{m-1}(\bx_i) \) is literally the residual: each learner fixes what the ensemble still gets wrong. This is \intro{gradient boosting}: gradient descent in function space.
+
+\begin{algorithm}[H]
+    \caption{Gradient boosting}
+    \( H_0 \gets \argmin_c\sum_i L(y_i, c) \)\;
+    \For{\( m = 1, \dots, M \)}{
+        \( r_i \gets -\partial L(y_i, H)/\partial H\,|_{H = H_{m-1}(\bx_i)} \)\;
+        fit \( h_m \) to \( \set{(\bx_i, r_i)} \) by least squares (e.g.\ a small tree)\;
+        \( H_m \gets H_{m-1} + \alpha h_m \) \tcp*{\( \alpha \): shrinkage / line search}
+    }
+\end{algorithm}
+
+\subsection{AdaBoost}
+
+\( y \in \set{-1, +1} \); \intro{AdaBoost} is stagewise minimisation of the exponential loss \( L(y, H) = e^{-yH} \).
+
+\begin{algorithm}[H]
+    \caption{AdaBoost}
+    \( w_i \gets 1/N \)\;
+    \For{\( m = 1, \dots, M \)}{
+        train weak learner \( h_m \in \set{\pm 1} \) on data weighted by \( w \)\;
+        \( \epsilon_m \gets \sum_{i: h_m(\bx_i) \neq y_i}w_i \,/\, \sum_i w_i \)\;
+        \( \alpha_m \gets \half\log\frac{1 - \epsilon_m}{\epsilon_m} \)\;
+        \( w_i \gets w_i\exp(-\alpha_m y_i h_m(\bx_i)) \) \tcp*{up-weight mistakes}
+        \( H_m \gets H_{m-1} + \alpha_m h_m \)\;
+    }
+    \Return \( \mathrm{sign}(H_M) \)\;
+\end{algorithm}
+
+\begin{theorem}{Derivation of AdaBoost}{adaboost}
+    Stagewise minimisation of \( \sum_i e^{-y_iH_m(\bx_i)} \) over \( (\alpha, h) \) gives exactly the weights, learner and step size above.
+\end{theorem}
+\begin{proof}
+    \( \sum_i e^{-y_i(H_{m-1}(\bx_i) + \alpha h(\bx_i))} = \sum_i w_i^{(m)}e^{-\alpha y_ih(\bx_i)} \) with \( w_i^{(m)} = e^{-y_iH_{m-1}(\bx_i)} \); recursively \( w_i^{(m+1)} = w_i^{(m)}e^{-\alpha_m y_ih_m(\bx_i)} \). Since \( y_ih(\bx_i) = \pm 1 \), with \( W = \sum_i w_i \) and weighted error \( \epsilon \),
+    \begin{equation*}
+        L(\alpha, h) = e^{-\alpha}\sum_{y_i = h(\bx_i)}w_i + e^{\alpha}\sum_{y_i \neq h(\bx_i)}w_i = W\bbrac{e^{-\alpha}(1 - \epsilon) + e^{\alpha}\epsilon} .
+    \end{equation*}
+    For any \( \alpha > 0 \), \( L \) is increasing in \( \epsilon \), so the best \( h \) minimises the weighted error. Then \( \partial_\alpha L = W[-e^{-\alpha}(1 - \epsilon) + e^{\alpha}\epsilon] = 0 \Rightarrow e^{2\alpha} = \frac{1 - \epsilon}{\epsilon} \Rightarrow \alpha = \half\log\frac{1 - \epsilon}{\epsilon} \) (positive iff \( \epsilon < \half \), better than chance).
+\end{proof}
+
+\begin{summary}
+    \begin{itemize}
+        \item Trees: greedy splits minimising weighted entropy / Gini / MSE; stop by depth, size, or impurity decrease.
+        \item Ensemble variance \( \rho\sigma^2 + (1 - \rho)\sigma^2/B \): bagging lowers it, random forests also lower \( \rho \); 63\% of points per bag.
+        \item Gradient boosting fits pseudo-residuals \( -\partial L/\partial H \) (residuals for squared loss).
+        \item AdaBoost = exponential loss; \( \alpha_m = \half\log\frac{1 - \epsilon_m}{\epsilon_m} \); \( w_i \gets w_ie^{-\alpha_my_ih_m(\bx_i)} \).
+    \end{itemize}
+\end{summary}

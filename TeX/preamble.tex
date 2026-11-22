@@ -1,0 +1,121 @@
+%% preamble.tex
+%% Packages, page layout, theorem-like environments and TikZ styles.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsfonts, amsmath, amssymb, amsthm, bm, cancel, interval, latexsym, mathcommand, mathtools}
+\usepackage{array, booktabs, enumitem, geometry, graphicx, makeidx, microtype, multicol, tabularx, titlesec, tocloft, xparse}
+\usepackage[linesnumbered,ruled,vlined]{algorithm2e}
+\usepackage[most]{tcolorbox}
+\usepackage[numbers,sort]{natbib}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\usepackage[notion,quotation]{knowledge}
+
+\pgfplotsset{compat=1.18}
+
+\geometry{
+    a4paper,
+    left=1.6cm,
+    right=1.6cm,
+    top=2cm,
+    bottom=2cm,
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=red!70!black,
+    urlcolor=teal!70!black,
+}
+
+\raggedbottom{}
+\makeindex{}
+
+%% ---------------------------------------------------------------- headings
+\makeatletter
+\renewcommand{\part}[1]{
+    \clearpage
+    \refstepcounter{part}
+    \addcontentsline{toc}{part}{\thepart\hspace{1em}#1}
+    {\normalfont\huge\bfseries \thepart. #1\par}
+    \vspace{0.5em}
+}
+\patchcmd{\chapter}{\cleardoublepage}{}{}{}
+\patchcmd{\chapter}{\clearpage}{}{}{}
+\makeatother
+\renewcommand{\cfttoctitlefont}{\normalfont\LARGE\bfseries}
+\setlength{\cftbeforetoctitleskip}{2em}
+\setlength{\cftaftertoctitleskip}{0pt}
+\setlength{\cftbeforepartskip}{1em}
+\setlength{\cftbeforechapskip}{0.5em}
+\setlength{\cftbeforesecskip}{0pt}
+\titleformat{\chapter}[hang]{\normalfont\LARGE\bfseries}{\thechapter.}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{1em}{0.4em}
+\titlespacing*{\section}{0pt}{0.9em}{0.3em}
+\titlespacing*{\subsection}{0pt}{0.6em}{0.2em}
+\titlespacing*{\subsubsection}{0pt}{0.4em}{0.2em}
+
+\setlength{\parskip}{0.25em}
+\setlength{\parindent}{0pt}
+\setlist{noitemsep, topsep=2pt}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+
+%% ---------------------------------------------------------------- theorem-like boxes
+%% Usage: \begin{theorem}{Title}{label} ... \end{theorem}, referenced as thm:label, etc.
+\tcbset{
+    thmbox/.style={enhanced, breakable, boxrule=0.6pt, arc=1.5pt, fonttitle=\bfseries, separator sign none, description delimiters parenthesis},
+}
+\NewTcbTheorem[number within=chapter]{definition}{Definition}{thmbox, colback=cyan!4!white, colframe=cyan!45!black}{def}
+\NewTcbTheorem[use counter from=definition]{theorem}{Theorem}{thmbox, colback=green!4!white, colframe=green!40!black}{thm}
+\NewTcbTheorem[use counter from=definition]{lemma}{Lemma}{thmbox, colback=green!4!white, colframe=green!30!black}{lem}
+\NewTcbTheorem[use counter from=definition]{proposition}{Proposition}{thmbox, colback=green!4!white, colframe=green!35!black}{prop}
+\NewTcbTheorem[use counter from=definition]{corollary}{Corollary}{thmbox, colback=yellow!5!white, colframe=olive!70!black}{cor}
+\NewTcbTheorem[use counter from=definition]{example}{Example}{thmbox, colback=gray!4!white, colframe=gray!60!black}{ex}
+
+%% Informal boxes
+\newtcolorbox{intuition}[1][Intuition]{enhanced, breakable, boxrule=0pt, leftrule=2.5pt, arc=0pt, colback=violet!4!white, colframe=violet!60!black, fonttitle=\bfseries\color{violet!60!black}, coltitle=violet!60!black, colbacktitle=violet!4!white, title={#1}, attach title to upper={\ \ }}
+\newtcolorbox{summary}[1][Summary]{enhanced, breakable, boxrule=0.6pt, arc=1.5pt, colback=blue!3!white, colframe=blue!50!black, fonttitle=\bfseries, title={#1}}
+\newtcolorbox{examtip}[1][Exam tip]{enhanced, breakable, boxrule=0.6pt, arc=1.5pt, colback=orange!5!white, colframe=orange!70!black, fonttitle=\bfseries, title={#1}}
+\newtcolorbox{remarkbox}[1][Remark]{enhanced, breakable, boxrule=0pt, leftrule=2.5pt, arc=0pt, colback=gray!5!white, colframe=gray!60!black, fonttitle=\bfseries, coltitle=gray!30!black, colbacktitle=gray!5!white, title={#1}, attach title to upper={\ \ }}
+
+%% Proofs end with a box and can break across pages
+\renewcommand{\qedsymbol}{\(\blacksquare\)}
+
+\intervalconfig{soft open fences}
+
+%% ---------------------------------------------------------------- references
+\newcommand{\psecref}[1]{(\hyperref[#1]{\S\ref*{#1}})}
+\newcommand{\peqref}[1]{(\hyperref[#1]{Eq.~\ref*{#1}})}
+\newcommand{\pdefref}[1]{(\hyperref[#1]{Def.~\ref*{#1}})}
+\newcommand{\pthmref}[1]{(\hyperref[#1]{Thm.~\ref*{#1}})}
+\newcommand{\plemref}[1]{(\hyperref[#1]{Lem.~\ref*{#1}})}
+\newcommand{\ppropref}[1]{(\hyperref[#1]{Prop.~\ref*{#1}})}
+\newcommand{\pcorref}[1]{(\hyperref[#1]{Cor.~\ref*{#1}})}
+\newcommand{\pexref}[1]{(\hyperref[#1]{Ex.~\ref*{#1}})}
+\newcommand{\palgref}[1]{(\hyperref[#1]{Alg.~\ref*{#1}})}
+
+%% ---------------------------------------------------------------- TikZ
+\usetikzlibrary{
+    arrows.meta,
+    backgrounds,
+    calc,
+    decorations.pathreplacing,
+    fit,
+    graphs,
+    positioning,
+    shapes.geometric,
+    shapes.misc,
+}
+\tikzset{
+    block/.style={draw, rounded corners=2pt, minimum height=2em, minimum width=3.2em, align=center, fill=white, font=\small},
+    rv/.style={draw, circle, minimum size=2.2em, inner sep=1pt},
+    obs/.style={rv, fill=gray!25},
+    flow/.style={-{Stealth[length=2mm]}, thick},
+    lab/.style={font=\scriptsize\itshape, inner sep=1pt},
+    enc/.style={block, trapezium, shape border rotate=90, trapezium stretches=true, minimum width=1.4cm, minimum height=1cm},
+    dec/.style={block, trapezium, shape border rotate=270, trapezium stretches=true, minimum width=1.4cm, minimum height=1cm},
+}

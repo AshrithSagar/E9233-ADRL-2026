@@ -1,0 +1,108 @@
+%% concise.tex -- one compact page per chapter; every item links back to the elaborate version.
+
+\chapter{Concise notes}\label{chap:concise}
+
+\begin{intuition}[How to use]
+    Read this part the night before the exam. Each line is a result; the link in brackets jumps to its full statement and proof. Highlighted terms link to their definitions.
+\end{intuition}
+
+\section{Preliminaries}
+
+\paragraph{Linear algebra} \psecref{chap:linalg}.
+\begin{itemize}
+    \item Cauchy--Schwarz \plemref{lem:cs}; \( -\nabla f \) is steepest descent. Spectral theorem, PSD, SVD \( \norm{A}_2 = \sigma_{\max} \).
+    \item Woodbury: \( (A + UCV)^{-1} = A^{-1} - A^{-1}U(C^{-1} + VA^{-1}U)^{-1}VA^{-1} \) \plemref{lem:woodbury}. Geometric series \( \sum_{k<L}A^k = (\bI - A^L)(\bI - A)^{-1} \).
+    \item Gradients \ppropref{prop:gradients}: \( \nabla\bx^\top A\bx = (A + A^\top)\bx \), \( \nabla\norm{A\bx - \bb}^2 = 2A^\top(A\bx - \bb) \), \( \nabla\log\det A = A^{-\top} \), \( \nabla\mathrm{LSE} = \softmax \). Chain rule \( \nabla_\bx L = J^\top\nabla_\mathbf{f}L \) \pthmref{thm:chain}.
+    \item Change of variables \pthmref{thm:cov-int}; \( \divg \), divergence theorem, \( \int f\divg\bv = -\int\nabla f\cdot\bv \) \pthmref{thm:gauss}. Picard--Lindelöf, Euler \( \bigoh{h} \) \pthmref{thm:picard}. Convolution theorem, FFT \( \bigoh{L\log L} \) \pthmref{thm:convthm}.
+\end{itemize}
+
+\paragraph{Probability} \psecref{chap:probability}.
+\begin{itemize}
+    \item \( (\Omega, \calF, \mathbb{P}) \) \pdefref{def:prob-measure}; RV = measurable map; law = \kl{push-forward} \pdefref{def:pushforward}.
+    \item Bayes, total probability \pthmref{thm:bayes}; chain rule \( p(\bx) = \prod_i p(x_i \mid x_{<i}) \).
+    \item \kl{LOTUS} \pthmref{thm:lotus}; linearity, \( \Cov(A\bx + \bb) = A\bSigma A^\top \) \ppropref{prop:linearity}; Markov / Chebyshev \pthmref{thm:markov}; \kl{Jensen's inequality} \pthmref{thm:jensen}.
+    \item Tower \( \E[\E[Y \mid X]] = \E Y \), total variance \pthmref{thm:tower}; \( \E[Y \mid X] = \argmin_h\E(Y - h)^2 \) \ppropref{prop:cond-mean-opt}.
+    \item \( p_Y = p_X(T^{-1}\by)\abs{\det J_{T^{-1}}} \) \pthmref{thm:density-transform}; inverse CDF \( F^{-1}(U) \sim F \) \pthmref{thm:inv-cdf}.
+    \item Gaussians: \( \bmu + L\beps \), affine, sums \ppropref{prop:gauss-affine}; completing the square \( \Normal(P^{-1}\bh, P^{-1}) \) \plemref{lem:complete-square}; products, linear-Gaussian posterior, Schur conditioning \pthmref{thm:gauss-cond}.
+    \item LLN via Chebyshev \pthmref{thm:lln}; CLT; Monte Carlo error \( \sqrt{\Var/n} \) \pdefref{def:mc}; importance sampling \( \E_q[\frac{p}{q}h] \) \pthmref{thm:is}.
+    \item Gaussian AR(1): \( \bx_t \mid \bx_0 \sim \Normal(\sqrt{\bar{\alpha}_t}\bx_0, (1 - \bar{\alpha}_t)\bI) \to \Normal(\zero, \bI) \) \pthmref{thm:ar1}. Brownian motion, SDEs, Langevin \( \bx + \eta\nabla\log p + \sqrt{2\eta}\beps \).
+\end{itemize}
+
+\paragraph{Information theory} \psecref{chap:info}.
+\begin{itemize}
+    \item \( \mathrm{KL} = H(p, q) - H(p) \geq 0 \) \pthmref{thm:gibbs}; Gaussian KL \( \half[\tr(\bSigma_2^{-1}\bSigma_1) + \Delta\bmu^\top\bSigma_2^{-1}\Delta\bmu - d + \log\frac{\det\bSigma_2}{\det\bSigma_1}] \) \ppropref{prop:kl-props}.
+    \item \( D_f = \int q f(p/q) \geq 0 \) \pthmref{thm:fdiv-nonneg}; \( f^*(t) = \sup_u tu - f(u) \), \( f^{**} = f \) \pthmref{thm:conj-props}.
+    \item \( D_f \geq \sup_T\E_pT - \E_qf^*(T) \), \( T^* = f'(p/q) \) \pthmref{thm:vdm-bound}.
+    \item \( W_1 = \inf_\gamma\E\norm{\bx - \by} = \sup_{\norm{T}_L \leq 1}\E_pT - \E_qT \) \pthmref{thm:kr}; disjoint supports: JSD \( = \log 2 \), \( W_1 = \abs{\theta} \) \ppropref{prop:disjoint}.
+\end{itemize}
+
+\paragraph{Optimisation} \psecref{chap:optimisation}.
+\begin{itemize}
+    \item Convex: tangent lower bound, local = global \ppropref{prop:convex-char}; GD on \( L \)-smooth convex: \( \bigoh{L\norm{\theta^0 - \theta^*}^2/t} \) \pthmref{thm:gd-conv}.
+    \item SGD unbiased; momentum, RMSprop, Adam with bias correction \palgref{alg:adam}.
+    \item Weak duality \pthmref{thm:weak-duality}; KKT: stationarity, feasibility, \( \mu \geq 0 \), complementary slackness \pthmref{thm:kkt}. Bilinear game spirals \pexref{ex:bilinear}.
+\end{itemize}
+
+\paragraph{Statistical learning} \psecref{chap:slt}.
+\begin{itemize}
+    \item MLE = min KL \pthmref{thm:mle-kl}; Gaussian / categorical MLE \pexref{ex:gauss-mle}, \pexref{ex:cat-mle}; Gaussian lik.\ \( \leftrightarrow \) MSE, categorical \( \leftrightarrow \) CE.
+    \item ERM \pdefref{def:erm}; Bayes classifier \( \argmax_k p(k \mid \bx) \) \pthmref{thm:bayes-classifier}.
+    \item Error = variance + bias\( ^2 \) + noise \pthmref{thm:bias-variance}; ridge = Gaussian-prior MAP \ppropref{prop:reg-map}; Beta--Bernoulli \( \theta_{\mathrm{MAP}} = \frac{s + \alpha - 1}{n + \alpha + \beta - 2} \) \pexref{ex:beta-bern}.
+    \item Non-parametric \( \hat{p} = k/(nV) \); Parzen, \( k \)-NN \( \hat{p}(c \mid \bx) = k_c/k \).
+\end{itemize}
+
+\section{Classical ML}
+
+\begin{itemize}
+    \item Least squares \( (X^\top X)^{-1}X^\top\by \) \pthmref{thm:normal-eq}; logistic / softmax gradient \( (\hat{p} - y)\bx \), convex \ppropref{prop:logistic}.
+    \item SVM: margin \( 2/\norm{\bw} \) \plemref{lem:margin}; dual \( \max\sum\mu_i - \half\sum\mu_i\mu_jy_iy_j\bx_i^\top\bx_j \), \( \bw = \sum\mu_iy_i\bx_i \) \pthmref{thm:svm-dual}; soft margin \( 0 \leq \mu_i \leq C \) \ppropref{prop:soft-dual}; hinge + \( \ell_2 \) \ppropref{prop:svm-hinge}; Mercer \pthmref{thm:mercer}.
+    \item UAT \pthmref{thm:uat}; backprop \( \delta^l = (W^{l+1})^\top\delta^{l+1} \odot \sigma'(z^l) \), \( \nabla_{W^l} = \delta^l(a^{l-1})^\top \) \pthmref{thm:backprop}; CNN size \( \lfloor(n - k + 2p)/s\rfloor + 1 \); RNN gradient \( \leq (\gamma\sigma_{\max})^{t-k} \) \pthmref{thm:vanishing}.
+    \item Trees: entropy / Gini / MSE splits; ensemble variance \( \rho\sigma^2 + (1 - \rho)\sigma^2/B \) \ppropref{prop:ensemble-var}; OOB \( e^{-1} \) \ppropref{prop:oob}; gradient boosting fits \( -\partial L/\partial H \) \pthmref{thm:gboost}; AdaBoost \( \alpha = \half\log\frac{1 - \epsilon}{\epsilon} \) \pthmref{thm:adaboost}.
+    \item \( \log p_\theta(\bx) = \mathrm{ELBO} + \KL{q}{p_\theta(\bz \mid \bx)} \) \pthmref{thm:elbo}; ELBO = recon \( - \) KL \ppropref{prop:elbo-forms}; EM monotone \pthmref{thm:em-monotone}; GMM M-step \pthmref{thm:em-gmm}.
+    \item NCE consistent \pthmref{thm:nce}; InfoNCE \( I \geq \log(K + 1) - \calL \) \ppropref{prop:infonce-mi}; JEPA predicts target embeddings.
+\end{itemize}
+
+\section{Generative models}
+
+\paragraph{Recipe and VDM} \psecref{chap:dgm}. Model, divergence, optimise. VDM: \( \min_\theta\max_w\E_{p_X}T_w - \E_{p_\theta}f^*(T_w) \), \( T_w = \sigma_f(V_w) \) \pdefref{def:vdm}.
+
+\paragraph{GANs} \psecref{chap:gan}.
+\begin{itemize}
+    \item \( \min_\theta\max_w\E\log D_w(\bx) + \E\log(1 - D_w(g_\theta(\bz))) \); \( D^* = \frac{p_X}{p_X + p_\theta} \) \ppropref{prop:opt-disc}; value \( 2\,\mathrm{JSD} - \log 4 \) \pthmref{thm:gan-jsd}; non-saturating loss \ppropref{prop:nonsat}.
+    \item Perfect discriminator under non-aligned supports \pthmref{thm:perfect-disc}; WGAN = \( W_1 \) via 1-Lipschitz critic \psecref{sec:wgan}; BiGAN \( E = g^{-1} \) \pthmref{thm:bigan}; DANN \psecref{sec:dann}; FID \pdefref{def:fid}.
+\end{itemize}
+
+\paragraph{VAEs} \psecref{chap:vae}.
+\begin{itemize}
+    \item ELBO \( \E_{q_\phi}\log p_\theta(\bx \mid \bz) - \KL{q_\phi}{\Normal(\zero, \bI)} \) \pdefref{def:vae}; reparam \( \bz = \bmu + \bsigma \odot \beps \) \pthmref{thm:reparam} vs score function \ppropref{prop:score-fn}; algorithm \palgref{alg:vae}.
+    \item KL \( \half\sum(\mu^2 + \sigma^2 - \log\sigma^2 - 1) \); posterior collapse \pdefref{def:collapse}; \( \beta \)-VAE = KL constraint \ppropref{prop:betavae}; VQ-VAE loss with \( \sg \), straight-through \pdefref{def:vqvae}.
+\end{itemize}
+
+\paragraph{Diffusion} \psecref{chap:diffusion}.
+\begin{itemize}
+    \item \( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps \) \pthmref{thm:ddpm-marginal}; ELBO = recon \( - \) prior \( - \sum \) denoising KL \pthmref{thm:ddpm-elbo}.
+    \item \( \bmu_q = \frac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\bx_t + \frac{\sqrt{\bar{\alpha}_{t-1}}(1 - \alpha_t)}{1 - \bar{\alpha}_t}\bx_0 \), \( \sigma_q^2 = \frac{(1 - \alpha_t)(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t} \) \pthmref{thm:ddpm-posterior}; KL \( = \norm{\bmu_\theta - \bmu_q}^2/2\sigma_q^2 \) \pcorref{cor:ddpm-regression}.
+    \item \( \bmu_\theta = \frac{1}{\sqrt{\alpha_t}}(\bx_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}}\hat{\beps}_\theta) \); three parametrisations \ppropref{prop:three-params}; Tweedie \plemref{lem:tweedie}; score \( = -\beps/\sqrt{1 - \bar{\alpha}_t} \) \pcorref{cor:score-noise}; DSM \pthmref{thm:dsm}.
+    \item Train / sample \palgref{alg:ddpm-train}, \palgref{alg:ddpm-sample}; CFG \( \lambda\hat{\beps}(\bx, \by) + (1 - \lambda)\hat{\beps}(\bx, \emptyset) \) \psecref{sec:guidance}; LDM \psecref{sec:ldm}.
+    \item DDIM: same marginals \plemref{lem:ddim-marginals}, same training \pthmref{thm:ddim}; \( \bx_{t-1} = \sqrt{\bar{\alpha}_{t-1}}\hat{\bx}_0 + \sqrt{1 - \bar{\alpha}_{t-1} - \sigma_t^2}\hat{\beps} + \sigma_t\mathbf{w} \); \( \sigma_t = 0 \) deterministic and invertible.
+\end{itemize}
+
+\paragraph{Normalising flows} \psecref{chap:nf}. \( \log p(\bx) = \log p_0(\bz_0) - \sum_i\log\abs{\det J_{f_i}} \) \pthmref{thm:flow-ll}; coupling \( \log\det = \sum s_j \) \ppropref{prop:coupling-props}; CNF \( \frac{\dd}{\dd t}\log p_t(X_t) = -\divg\bu_t \) \pthmref{thm:inst-cov}.
+
+\paragraph{Flow matching} \psecref{chap:fm}.
+\begin{itemize}
+    \item Paths: \( p_t(\bx) = \int p_t(\bx \mid \bz)\pdata(\bz) \), endpoints \plemref{lem:path-endpoints}; Gaussian path \( \Normal(\alpha_t\bz, \beta_t^2\bI) \) \ppropref{prop:gauss-path}.
+    \item \( \utar_t(\bx \mid \bz) = (\dot{\alpha}_t - \frac{\dot{\beta}_t}{\beta_t}\alpha_t)\bz + \frac{\dot{\beta}_t}{\beta_t}\bx \) \pthmref{thm:gauss-vf}; continuity \( \partial_tp_t = -\divg(p_t\bu_t) \) \pthmref{thm:continuity}; marginalisation \( \utar_t(\bx) = \E_{\bz \mid \bx}\utar_t(\bx \mid \bz) \) \pthmref{thm:marginalisation}.
+    \item \( \calL_{\mathrm{FM}} = \calL_{\mathrm{CFM}} + C \) \pthmref{thm:fm-cfm}; linear path: regress \( \bu^\theta_t(t\bz + (1 - t)\beps) \) on \( \bz - \beps \) \palgref{alg:fm-train}; Euler sampling \palgref{alg:fm-sample}.
+    \item Velocity \( = \frac{\dot{\alpha}_t}{\alpha_t}\bx + (\beta_t^2\frac{\dot{\alpha}_t}{\alpha_t} - \dot{\beta}_t\beta_t)\nabla\log p_t \) \pthmref{thm:vf-score}: FM \( \leftrightarrow \) score \( \leftrightarrow \) DDPM / DDIM.
+\end{itemize}
+
+\paragraph{Autoregressive models} \psecref{chap:ar}. \( p(\bx) = \prod_tp(x_t \mid x_{<t}) \), MLE = CE \pthmref{thm:ar-fact}; \( \softmax(QK^\top/\sqrt{d_k} + M)V \) \pdefref{def:attention}; \( \Var(\bq^\top\bk) = d_k \) \ppropref{prop:attn-scale}; causal mask \( \Rightarrow \) AR \ppropref{prop:causal}; MHA \pdefref{def:mha}; teacher forcing; top-\( k \) / top-\( p \).
+
+\paragraph{Alignment} \psecref{chap:alignment}.
+\begin{itemize}
+    \item \( \nabla J = \E\sum_t\nabla\log\pi_\theta(a_t \mid s_t)\hat{A}_t \) \pthmref{thm:pg}, \ppropref{prop:pg-variance}; surrogate gradient exact at \( \theta_{\text{old}} \) \ppropref{prop:surrogate}; PPO clip \palgref{alg:ppo}.
+    \item Bradley--Terry \( \sigma(r_w - r_l) \) \pdefref{def:bt}; RLHF \( \E r - \beta\mathrm{KL} \) \pdefref{def:rlhf}; \( \pi^* \propto\pi_{\text{ref}}e^{r/\beta} \) \pthmref{thm:dpo-opt}; DPO loss \pthmref{thm:dpo}; GRPO group-normalised advantage \psecref{sec:grpo}.
+\end{itemize}
+
+\paragraph{State-space models} \psecref{chap:ssm}. Bilinear / ZOH \ppropref{prop:discretise}; \( \bar{K}_j = \bar{C}\bar{A}^j\bar{B} \), \( \by = \bar{K} * \bu \) \pthmref{thm:ssm-kernel}; \( \hat{K}(z) = \bar{C}(\bI - \bar{A}z)^{-1}\bar{B} \) \ppropref{prop:ssm-genfn}; S4: HiPPO, DPLR + Woodbury \psecref{sec:s4}; scan \( (A_i, \bb_i) \bullet (A_j, \bb_j) = (A_jA_i, A_j\bb_i + \bb_j) \) \ppropref{prop:scan}; Mamba: input-dependent \( \Delta, B, C \) \psecref{sec:mamba}.

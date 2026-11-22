@@ -1,0 +1,79 @@
+%% big-picture.tex
+
+\chapter{The big picture}\label{chap:big-picture}
+
+\section{How the model families connect}
+
+\begin{center}
+    \begin{tikzpicture}[
+        fam/.style={block, minimum width=2.6cm, font=\small},
+        grp/.style={draw, dashed, rounded corners, inner sep=6pt},
+    ]
+        \node[fam, fill=blue!8] (gmm) at (0,0) {GMM + EM};
+        \node[fam, fill=blue!8] (vae) at (4.4,0) {VAE / \( \beta \)-VAE};
+        \node[fam, fill=blue!8] (vq) at (8.8,0) {VQ-VAE};
+        \node[fam, fill=blue!8] (ddpm) at (13.2,0) {DDPM / DDIM};
+        \node[fam, fill=red!8] (vdm) at (0,-2.2) {\( f \)-div / VDM};
+        \node[fam, fill=red!8] (gan) at (4.4,-2.2) {GAN / WGAN};
+        \node[fam, fill=green!8] (nf) at (8.8,-2.2) {normalising flows};
+        \node[fam, fill=green!8] (fm) at (13.2,-2.2) {flow matching};
+        \node[fam, fill=yellow!12] (ar) at (4.4,-4.4) {AR / transformers};
+        \node[fam, fill=yellow!12] (ssm) at (8.8,-4.4) {SSMs};
+        \node[fam, fill=orange!10] (rl) at (0,-4.4) {RLHF / DPO / GRPO};
+        \node[fam, fill=gray!10] (nce) at (13.2,-4.4) {NCE / InfoNCE};
+        \node[grp, fit=(gmm)(ddpm), label={[font=\scriptsize\itshape]above:latent variable models trained on the ELBO}] {};
+        \node[grp, fit=(nf)(fm), label={[font=\scriptsize\itshape]below:push-forward by deterministic maps}] {};
+        \draw[flow, gray] (gmm) -- node[lab, above=3pt]{amortise E-step} (vae);
+        \draw[flow, gray] (vae) -- node[lab, above=3pt]{discrete latent} (vq);
+        \draw[flow, gray] (vq) -- node[lab, above=3pt]{latent diffusion} (ddpm);
+        \draw[flow, gray] (ddpm) -- node[lab, right=3pt]{score / PF-ODE} (fm);
+        \draw[flow, gray] (vdm) -- node[lab, above=3pt]{GAN \( f \)} (gan);
+        \draw[flow, gray] (nf) -- node[lab, above=3pt]{\( K \to \infty \)} (fm);
+        \draw[flow, gray] (gan) -- node[lab, left=3pt]{critic \( \to \) value} (rl);
+        \draw[flow, gray] (ar) -- node[lab, above=3pt]{align} (rl);
+        \draw[flow, gray] (ar) -- node[lab, above=3pt]{linear recurrence} (ssm);
+        \draw[flow, gray] (vdm) to[bend right=10] node[lab, below, pos=0.7]{optimal classifier = density ratio} (nce);
+    \end{tikzpicture}
+\end{center}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{2.2cm}p{3.4cm}p{1.8cm}p{3.1cm}p{4.4cm}@{}}
+        \toprule
+        Model & Objective & Likelihood & Sampling & Typical failure \\
+        \midrule
+        GMM & ELBO via EM & exact & 1 step & local optima \\
+        GAN & minimax / JSD & implicit & 1 pass & instability, mode collapse, saturation \\
+        WGAN & \( W_1 \) (KR dual) & implicit & 1 pass & enforcing Lipschitz \\
+        VAE & ELBO & lower bound & 1 decoder pass & blur, posterior collapse \\
+        VQ-VAE & recon + codebook + commit & -- & needs a code prior & codebook collapse \\
+        DDPM & noise regression (ELBO) & lower bound & \( \sim 1000 \) steps & slow sampling \\
+        DDIM & same as DDPM & -- & 10--50 steps, deterministic & -- \\
+        Norm.\ flow & exact NLL & exact & 1 pass & restricted layers \\
+        Flow matching & CFM regression & via ODE & \( \sim 10 \) Euler steps & -- \\
+        AR / LLM & next-token CE & exact & \( T \) sequential steps & \( \bigoh{T^2} \) attention \\
+        SSM & next-token CE & exact & recurrent \( \bigoh{N} \)/step & weaker recall \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Six moves behind almost every proof}
+
+\begin{enumerate}
+    \item \textbf{Jensen} \pthmref{thm:jensen}: \( \log\E \geq \E\log \). Gives the ELBO, Gibbs' inequality, \( f \)-divergence non-negativity, the VDM bound.
+    \item \textbf{Conditional mean is the MSE minimiser} \ppropref{prop:cond-mean-opt}: regressing on a noisy / conditional target learns its conditional expectation. Gives denoising, denoising score matching, CFM, bias--variance.
+    \item \textbf{Log-derivative trick} \( \nabla p = p\nabla\log p \): policy gradient, score-function estimator, Tweedie, marginal score as posterior average.
+    \item \textbf{Reparametrise / push forward}: LOTUS, \( \bz = \bmu + \bsigma \odot \beps \), density transform \( p_Y = p_X/\abs{\det J} \), conditional flows \( \psi_t(\bx_0 \mid \bz) = \alpha_t\bz + \beta_t\bx_0 \).
+    \item \textbf{Completing the square / Gaussian algebra} \plemref{lem:complete-square}: DDPM posterior, Gaussian KL, GMM M-step, Bayesian linear models.
+    \item \textbf{Pointwise optimisation inside an integral}: optimal discriminator, NCE, Bayes classifier, Fenchel conjugate bound, optimal KL-regularised policy.
+\end{enumerate}
+
+\section{Recurring structural ideas}
+
+\begin{itemize}
+    \item \textbf{Intractable target, tractable conditional target, same gradient}: DSM \pthmref{thm:dsm}, CFM \pthmref{thm:fm-cfm}, DDPM anchoring on \( \bx_0 \).
+    \item \textbf{Density ratios via classification}: optimal discriminator, NCE, InfoNCE, VDM critic \( T^* = f'(p_X/p_\theta) \).
+    \item \textbf{Normalisers cancel}: scores (\( \nabla\log Z = 0 \)), DPO (\( Z(x) \) cancels in Bradley--Terry), NCE (\( \log Z \) learnt), Langevin.
+    \item \textbf{Constraints = multipliers}: \( \beta \)-VAE, ridge / lasso, TRPO, SVM, categorical MLE.
+    \item \textbf{Linearity buys parallelism}: convolution kernels and scans for SSMs, teacher forcing for transformers, one-shot noising \( q(\bx_t \mid \bx_0) \) for diffusion.
+\end{itemize}

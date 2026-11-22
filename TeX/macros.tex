@@ -1,4 +1,5 @@
 %% macros.tex
+%% Notation used throughout. Bold lower-case = vectors, upper-case = matrices.
 
 \newcommand{\R}{{\mathbb{R}}}
 \newcommand{\N}{{\mathbb{N}}}
@@ -69,6 +70,53 @@
 \newcommand{\bSigma}{\boldsymbol{\Sigma}}
 
 %% Pointer to the Prof's handwritten notes (GenAI-IITM / Math-ML) by page
-\newcommand{\profref}[2]{\hfill{\normalfont\footnotesize\color{gray}[#1 p.~#2]}}
+\newcommand{\profref}[2]{\leavevmode\hfill{\normalfont\footnotesize\color{gray}[#1 p.~#2]}}
 \newcommand{\bv}{\mathbf{v}}
 \newcommand{\bw}{\mathbf{w}}
+
+%% Additional vectors
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\ba}{\mathbf{a}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\be}{\mathbf{e}}
+\newcommand{\bh}{\mathbf{h}}
+\newcommand{\bs}{\mathbf{s}}
+\newcommand{\bt}{\mathbf{t}}
+\newcommand{\bg}{\mathbf{g}}
+\newcommand{\btheta}{\boldsymbol{\theta}}
+\newcommand{\bphi}{\boldsymbol{\phi}}
+\newcommand{\blambda}{\boldsymbol{\lambda}}
+\newcommand{\bxi}{\boldsymbol{\xi}}
+
+%% Distributions and operators
+\newcommand{\Ber}{\mathrm{Ber}}
+\newcommand{\Cat}{\mathrm{Cat}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Beta}{\mathrm{Beta}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\indep}{\perp\!\!\!\perp}
+\newcommand{\iid}{\overset{\text{iid}}{\sim}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\ind}[1]{\mathbb{1}\!\left[#1\right]}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\dom}{dom}
+\DeclareMathOperator{\sg}{sg}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\sigm}{sigmoid}
+\DeclareMathOperator{\clip}{clip}
+\DeclareMathOperator{\tr}{tr}
+\newcommand{\calX}{\mathcal{X}}
+\newcommand{\calY}{\mathcal{Y}}
+\newcommand{\calZ}{\mathcal{Z}}
+\newcommand{\calF}{\mathcal{F}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calL}{\mathcal{L}}
+\newcommand{\calJ}{\mathcal{J}}
+\newcommand{\calD}{\mathcal{D}}
+\newcommand{\calV}{\mathcal{V}}
+\newcommand{\calB}{\mathcal{B}}
+\newcommand{\bpi}{\boldsymbol{\pi}}
+\newcommand{\bq}{\mathbf{q}}
+\newcommand{\bk}{\mathbf{k}}
+\newcommand{\bp}{\mathbf{p}}
+\newcommand{\br}{\mathbf{r}}

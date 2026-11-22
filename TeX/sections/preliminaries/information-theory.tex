@@ -1,0 +1,207 @@
+%% information-theory.tex
+
+\chapter{Information theory and divergences}\label{chap:info}
+
+\begin{intuition}
+    Step 2 of the recipe needs a way to measure how far \( p_\theta \) is from \( p_X \). This chapter builds the menu: KL (MLE, VAEs, diffusion, AR models), \( f \)-divergences and their variational form (GANs), Jensen--Shannon (the original GAN), Wasserstein (WGAN, FID), and mutual information (contrastive learning). References: \citep{cover2006elements}, \citep{nowozin2016fgan}, \citep{villani2009optimal}.
+\end{intuition}
+
+\section{Entropy and KL divergence}
+\profref{Math-ML}{13--14}
+
+
+\begin{definition}{Surprisal, entropy, cross-entropy, KL}{info}
+    For distributions \( p, q \) (PMFs; replace sums by integrals for densities):
+    \begin{itemize}
+        \item surprisal of an event: \( I(A) = -\log\mathbb{P}(A) \) (rare events are surprising; independent events add);
+        \item \intro{entropy}: \( H(p) = -\sum_x p(x)\log p(x) = \E_p[-\log p] \) (average surprisal);
+        \item \intro{cross-entropy}: \( H(p, q) = -\sum_x p(x)\log q(x) \) (average code length when coding \( p \) with a code built for \( q \));
+        \item \intro{KL divergence}: \( \KL{p}{q} = \sum_x p(x)\log\frac{p(x)}{q(x)} = H(p, q) - H(p) \).
+    \end{itemize}
+\end{definition}
+
+\begin{theorem}{Gibbs' inequality}{gibbs}
+    \( \KL{p}{q} \geq 0 \), with equality iff \( p = q \).
+\end{theorem}
+\begin{proof}
+    \( -\KL{p}{q} = \E_p\bbrac{\log\frac{q}{p}} \leq \log\E_p\bbrac{\frac{q}{p}} = \log\sum_{x: p(x) > 0}q(x) \leq \log 1 = 0 \) by \kl{Jensen's inequality} (\( \log \) concave). Equality needs \( q/p \) constant on the support of \( p \) and \( q \) to put no mass elsewhere, i.e.\ \( p = q \).
+\end{proof}
+
+\begin{proposition}{Properties of KL}{kl-props}
+    \begin{enumerate}
+        \item Not symmetric and no triangle inequality (not a metric).
+        \item \( \KL{p}{q} = \infty \) if \( q(x) = 0 \) somewhere \( p(x) > 0 \).
+        \item Chain rule: \( \KL{p(x, y)}{q(x, y)} = \KL{p(x)}{q(x)} + \E_{p(x)}\KL{p(y \mid x)}{q(y \mid x)} \).
+        \item Gaussians: \( \KL{\Normal(\bmu_1, \bSigma_1)}{\Normal(\bmu_2, \bSigma_2)} \) equals
+        \[ \half\bbrac{\tr(\bSigma_2^{-1}\bSigma_1) + (\bmu_2 - \bmu_1)^\top\bSigma_2^{-1}(\bmu_2 - \bmu_1) - d + \log\frac{\det\bSigma_2}{\det\bSigma_1}} . \]
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (3) Write \( \log\frac{p(x, y)}{q(x, y)} = \log\frac{p(x)}{q(x)} + \log\frac{p(y \mid x)}{q(y \mid x)} \) and use the tower property.
+    (4) \( \E_1\bbrac{\log\Normal_1 - \log\Normal_2} = -\half\log\det\bSigma_1 - \half\E_1(\bx - \bmu_1)^\top\bSigma_1^{-1}(\bx - \bmu_1) + \half\log\det\bSigma_2 + \half\E_1(\bx - \bmu_2)^\top\bSigma_2^{-1}(\bx - \bmu_2) \). Use \( \E[\bx^\top A\bx] = \tr(A\bSigma) + \bmu^\top A\bmu \): the first quadratic is \( d \), the second \( \tr(\bSigma_2^{-1}\bSigma_1) + (\bmu_1 - \bmu_2)^\top\bSigma_2^{-1}(\bmu_1 - \bmu_2) \).
+\end{proof}
+Special cases: \( \KL{\Normal(\bmu, \diag{\bsigma^2})}{\Normal(\zero, \bI)} = \half\sum_j(\mu_j^2 + \sigma_j^2 - \log\sigma_j^2 - 1) \) (VAE); for equal covariances \( \sigma^2\bI \), \( \frac{1}{2\sigma^2}\norm{\bmu_1 - \bmu_2}^2 \) (diffusion).
+
+\subsection{Forward vs reverse KL}
+
+Fitting \( q_\theta \) to \( p \):
+\begin{itemize}
+    \item \textbf{Forward} \( \KL{p}{q_\theta} \) (= MLE): penalises \( q_\theta \approx 0 \) where \( p > 0 \) \( \Rightarrow \) \emph{mass-covering}, may put mass between modes (blurry).
+    \item \textbf{Reverse} \( \KL{q_\theta}{p} \) (variational inference): penalises \( q_\theta > 0 \) where \( p \approx 0 \) \( \Rightarrow \) \emph{mode-seeking}, may ignore modes.
+\end{itemize}
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.45\linewidth, height=3.6cm, axis lines=left, xtick=\empty, ytick=\empty, domain=-5:5, samples=100, title={\scriptsize forward KL (mass-covering)}]
+            \addplot[thick, black] {0.5*exp(-(x+2)^2/0.5)+0.5*exp(-(x-2)^2/0.5)};
+            \addplot[thick, red, dashed] {0.45*exp(-x^2/6)};
+        \end{axis}
+    \end{tikzpicture}
+    \hspace{0.5em}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.45\linewidth, height=3.6cm, axis lines=left, xtick=\empty, ytick=\empty, domain=-5:5, samples=100, title={\scriptsize reverse KL (mode-seeking)}]
+            \addplot[thick, black] {0.5*exp(-(x+2)^2/0.5)+0.5*exp(-(x-2)^2/0.5)};
+            \addplot[thick, red, dashed] {0.62*exp(-(x-2)^2/0.5)};
+        \end{axis}
+    \end{tikzpicture}
+\end{center}
+
+\section{\texorpdfstring{\( f \)}{f}-divergences}
+\profref{GenAI}{8--9}
+
+
+\begin{definition}{\( f \)-divergence}{fdiv}
+    Let \( f: \R_{>0} \to \R \) be \kl{convex}, lower semi-continuous, with \( f(1) = 0 \). The \intro{f-divergence} between densities \( p, q \) is
+    \(
+        D_f(p \,\|\, q) = \int q(\bx)\, f\pbrac{\frac{p(\bx)}{q(\bx)}}\dd\bx
+    \).
+\end{definition}
+
+\begin{theorem}{Non-negativity}{fdiv-nonneg}
+    \( D_f(p \| q) \geq 0 \), and \( D_f(p \| p) = 0 \). If \( f \) is strictly convex at 1, \( D_f(p \| q) = 0 \iff p = q \).
+\end{theorem}
+\begin{proof}
+    Jensen with convex \( f \): \( \E_q\bbrac{f(p/q)} \geq f\pbrac{\E_q[p/q]} = f\pbrac{\int p} = f(1) = 0 \).
+\end{proof}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Divergence & \( f(u) \) & conjugate \( f^*(t) \) & \( \dom f^* \) \\
+        \midrule
+        KL \( \KL{p}{q} \) & \( u\log u \) & \( e^{t - 1} \) & \( \R \) \\
+        reverse KL \( \KL{q}{p} \) & \( -\log u \) & \( -1 - \log(-t) \) & \( \R_{<0} \) \\
+        Pearson \( \chi^2 \) & \( (u - 1)^2 \) & \( t^2/4 + t \) & \( \R \) \\
+        squared Hellinger & \( (\sqrt{u} - 1)^2 \) & \( t/(1 - t) \) & \( t < 1 \) \\
+        Jensen--Shannon & \( u\log u - (u + 1)\log\frac{u + 1}{2} \) & \( -\log(2 - e^t) \) & \( t < \log 2 \) \\
+        GAN & \( u\log u - (u + 1)\log(u + 1) \) & \( -\log(1 - e^t) \) & \( \R_{<0} \) \\
+        total variation & \( \half\abs{u - 1} \) & \( t \) & \( \abs{t} \leq \half \) \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{definition}{Jensen--Shannon and total variation}{jsd}
+    \intro{Jensen--Shannon divergence}: \( \JS{p}{q} = \half\KL{p}{m} + \half\KL{q}{m} \), \( m = \half(p + q) \); symmetric, \( 0 \leq \mathrm{JSD} \leq \log 2 \), and \( \sqrt{\mathrm{JSD}} \) is a metric.
+    \intro{total variation distance}: \( \mathrm{TV}(p, q) = \sup_A\abs{p(A) - q(A)} = \half\int\abs{p - q} \).
+\end{definition}
+
+\section{Convex conjugates and the variational representation}\label{sec:conjugate}
+\profref{GenAI}{11--14}
+
+
+\begin{definition}{Convex (Fenchel) conjugate}{conjugate}
+    \( f^*(t) = \sup_{u \in \dom f}\set{tu - f(u)} \): the \intro{convex conjugate}.
+\end{definition}
+
+\begin{theorem}{Properties of the conjugate}{conj-props}
+    (i) \( f^* \) is convex and lower semi-continuous (a supremum of affine functions of \( t \)).
+    (ii) Fenchel--Young: \( f(u) + f^*(t) \geq tu \), with equality iff \( t = f'(u) \).
+    (iii) Fenchel--Moreau: for convex l.s.c.\ \( f \), \( f^{**} = f \), i.e.\ \( f(u) = \sup_t\set{tu - f^*(t)} \).
+\end{theorem}
+\begin{proof}
+    (i) \( t \mapsto tu - f(u) \) is affine for each \( u \); a pointwise supremum of convex functions is convex.
+    (ii) Immediate from the definition; the sup over \( u \) of the concave function \( tu - f(u) \) is attained where its derivative \( t - f'(u) \) vanishes.
+    (iii) By (ii) \( f^{**}(u) = \sup_t\set{tu - f^*(t)} \leq f(u) \); equality at \( t = f'(u) \). (For non-differentiable \( f \), use subgradients; see \citep[\S3.3]{boyd2004convex}.)
+\end{proof}
+
+\begin{example}{Two conjugates}{conj-ex}
+    \( f(u) = u\log u \): maximise \( tu - u\log u \Rightarrow t = 1 + \log u \Rightarrow u = e^{t - 1} \), so \( f^*(t) = te^{t-1} - e^{t-1}(t - 1) = e^{t-1} \).
+    GAN \( f(u) = u\log u - (u + 1)\log(u + 1) \): \( f'(u) = \log\frac{u}{u + 1} = t \Rightarrow u = \frac{e^t}{1 - e^t} \) (needs \( t < 0 \)); substituting, \( f^*(t) = -\log(1 - e^t) \).
+\end{example}
+
+\begin{theorem}{Variational representation of \( f \)-divergences}{vdm-bound}
+    For any class \( \mathcal{T} \) of measurable \( T: \calX \to \dom f^* \),
+    \begin{equation*}
+        D_f(p \,\|\, q) \geq \sup_{T \in \mathcal{T}}\ \E_{\bx \sim p}\bbrac{T(\bx)} - \E_{\bx \sim q}\bbrac{f^*(T(\bx))} ,
+    \end{equation*}
+    with equality if \( \mathcal{T} \) contains \( T^*(\bx) = f'\pbrac{p(\bx)/q(\bx)} \).
+\end{theorem}
+\begin{proof}
+    Using Fenchel--Moreau inside the integral,
+    \begin{align*}
+        D_f(p \| q) &= \int q(\bx)\sup_{t}\set{t\frac{p(\bx)}{q(\bx)} - f^*(t)}\dd\bx = \int\sup_t\set{t\,p(\bx) - q(\bx)f^*(t)}\dd\bx \\
+        &\geq \sup_{T \in \mathcal{T}}\int\pbrac{T(\bx)p(\bx) - q(\bx)f^*(T(\bx))}\dd\bx .
+    \end{align*}
+    The pointwise optimiser depends on \( \bx \), i.e.\ is a function \( T(\bx) \); choosing one function for all \( \bx \) from a restricted class can only do worse (swap of sup and integral). By Fenchel--Young equality, the pointwise sup is attained at \( t = f'(p(\bx)/q(\bx)) \).
+\end{proof}
+\begin{intuition}
+    The right-hand side involves only \emph{expectations} under \( p \) and \( q \): it can be estimated from samples of both. Parametrise \( T \) by a network and you get \kl{variational divergence minimisation} \psecref{chap:dgm} and all GANs.
+\end{intuition}
+
+\section{Optimal transport and the Wasserstein distance}
+\profref{GenAI}{29--33}
+
+
+\begin{definition}{Wasserstein-\( p \) distance}{wasserstein}
+    Let \( \Pi(p, q) \) be the set of couplings (joint distributions \( \gamma(\bx, \by) \) with marginals \( p \) and \( q \)). Then
+    \(
+        W_p(p, q) = \pbrac{\inf_{\gamma \in \Pi(p, q)}\E_{(\bx, \by) \sim \gamma}\norm{\bx - \by}^p}^{1/p}
+    \); \( W_1 \) is the \intro{Wasserstein distance} / earth mover's distance.
+\end{definition}
+
+\begin{intuition}
+    Think of \( p \) as piles of earth and \( q \) as holes. A coupling \( \gamma \) is a transport plan: \( \gamma(\bx, \by) \) is how much mass moves from \( \bx \) to \( \by \), at cost \( \norm{\bx - \by} \) per unit. Every redistribution scheme is a joint distribution whose marginals are \( p \) and \( q \). \( W_1 \) is the cheapest plan's average work. For discrete \( p, q \) this is a linear program over a table \( \gamma_{ij} \geq 0 \) with prescribed row and column sums.
+\end{intuition}
+
+\begin{theorem}{Kantorovich--Rubinstein duality}{kr}
+    \( W_1(p, q) = \sup_{\norm{T}_{L} \leq 1}\ \E_{p}[T(\bx)] - \E_{q}[T(\bx)] \), the supremum over \kl{1-Lipschitz} functions \( T \) (\( \abs{T(\bx) - T(\by)} \leq \norm{\bx - \by} \)). This is \intro{Kantorovich--Rubinstein duality}.
+\end{theorem}
+\begin{proof}[Proof of the easy direction (\( \geq \))]
+    For any coupling \( \gamma \) and 1-Lipschitz \( T \), \( \E_p T - \E_q T = \E_\gamma[T(\bx) - T(\by)] \leq \E_\gamma\norm{\bx - \by} \). Take the inf over \( \gamma \) and the sup over \( T \). Equality is LP duality (strong duality for optimal transport) \citep[Ch.~5]{villani2009optimal}.
+\end{proof}
+
+\begin{proposition}{Disjoint supports: \( f \)-divergences saturate, \( W_1 \) does not}{disjoint}
+    Let \( p = \delta_0 \times \Unif[0, 1] \) and \( q_\theta = \delta_\theta \times \Unif[0, 1] \) on \( \R^2 \). For \( \theta \neq 0 \): \( \KL{p}{q_\theta} = \infty \), \( \JS{p}{q_\theta} = \log 2 \), \( \mathrm{TV} = 1 \), while \( W_1(p, q_\theta) = \abs{\theta} \).
+\end{proposition}
+\begin{proof}
+    Supports are disjoint: \( p > 0 \) where \( q_\theta = 0 \), so KL is infinite. With \( m = \half(p + q) \), \( p/m = 2 \) on \( p \)'s support, so \( \KL{p}{m} = \log 2 \); same for \( q \); JSD \( = \log 2 \). Any coupling moves each point a horizontal distance \( \geq \abs{\theta} \), and the horizontal shift achieves it: \( W_1 = \abs{\theta} \).
+\end{proof}
+\begin{center}
+    \begin{tikzpicture}[scale=0.9]
+        \draw[->] (-0.3,0) -- (4.3,0) node[right]{\scriptsize \( x_1 \)};
+        \draw[->] (0,-0.3) -- (0,2.6) node[left]{\scriptsize \( x_2 \)};
+        \draw[very thick, blue] (0.6,0.1) -- (0.6,2.3) node[above, font=\scriptsize]{\( p \)};
+        \draw[very thick, red] (3.2,0.1) -- (3.2,2.3) node[above, font=\scriptsize]{\( q_\theta \)};
+        \node[below, font=\scriptsize] at (0.6,0) {\( 0 \)};
+        \node[below, font=\scriptsize] at (3.2,0) {\( \theta \)};
+        \draw[<->] (0.6,1.2) -- node[above]{\scriptsize \( \abs{\theta} \)} (3.2,1.2);
+        \node[align=left, anchor=west, font=\small] at (4.8,1.3) {\( \JS{p}{q_\theta} = \log 2 \) for all \( \theta \neq 0 \): flat, no gradient \\[2pt] \( \KL{p}{q_\theta} = \infty \) \\[2pt] \( W_1(p, q_\theta) = \abs{\theta} \): continuous, useful gradient};
+    \end{tikzpicture}
+\end{center}
+
+\paragraph{\( W_2 \) between Gaussians.} \( W_2^2\pbrac{\Normal(\bmu_1, \bSigma_1), \Normal(\bmu_2, \bSigma_2)} = \norm{\bmu_1 - \bmu_2}^2 + \tr\pbrac{\bSigma_1 + \bSigma_2 - 2(\bSigma_2^{1/2}\bSigma_1\bSigma_2^{1/2})^{1/2}} \): the \kl{FID} formula.
+
+\section{Mutual information}
+
+\begin{definition}{Mutual information}{mi}
+    \( I(X; Y) = \KL{p_{XY}}{p_X p_Y} = H(X) - H(X \mid Y) \geq 0 \), zero iff \( X \indep Y \): the \intro{mutual information}. It is the information one variable carries about the other; contrastive losses (InfoNCE) maximise a lower bound on it \psecref{sec:infonce}.
+\end{definition}
+
+\begin{summary}
+    \begin{itemize}
+        \item KL \( = H(p, q) - H(p) \geq 0 \) (Jensen); forward KL = MLE (mass-covering), reverse KL mode-seeking; closed form for Gaussians.
+        \item \( f \)-divergences \( \int q f(p/q) \) generalise KL, JSD, TV, \( \chi^2 \).
+        \item Conjugate \( f^* \) gives \( D_f \geq \sup_T\E_p T - \E_q f^*(T) \): an objective computable from samples (VDM, GANs).
+        \item Wasserstein-1 = optimal transport cost = sup over 1-Lipschitz critics (KR duality); stays informative when supports are disjoint, unlike \( f \)-divergences.
+    \end{itemize}
+\end{summary}

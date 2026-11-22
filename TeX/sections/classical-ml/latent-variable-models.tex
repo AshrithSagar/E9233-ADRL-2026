@@ -1,0 +1,151 @@
+%% latent-variable-models.tex
+
+\chapter{Latent variable models and EM}\label{chap:lvm}
+
+\begin{intuition}
+    Explain each observation through a hidden cause \( \bz \). The likelihood then needs an integral over \( \bz \), which is hard; Jensen's inequality turns it into a tractable lower bound, the ELBO. EM maximises the ELBO by coordinate ascent when the posterior is tractable (GMMs); VAEs and diffusion models maximise it with neural networks when it is not. References: \citep[Ch.~9]{bishop2006prml}, \citep{dempster1977em}.
+\end{intuition}
+
+\section{Latent variable models}\label{sec:lvm}
+\profref{Math-ML}{34--37; GenAI p.~44--48}
+
+
+\begin{definition}{Latent variable model}{lvm}
+    A \intro{latent variable model} specifies a joint \( p_\theta(\bx, \bz) = p_\theta(\bx \mid \bz)\,p(\bz) \) over observed \( \bx \) and unobserved (latent, hidden) \( \bz \), and models the data through the marginal
+    \(
+        p_\theta(\bx) = \sum_\bz p_\theta(\bx, \bz)
+    \) (discrete \( \bz \)) or \( \int p_\theta(\bx, \bz)\dd\bz \) (continuous). Each \( \bx_i \in D \) is assumed to have its own \( \bz_i \).
+\end{definition}
+
+\begin{center}
+    \begin{tikzpicture}
+        \node[rv] (z) at (0,0) {\( \bz_i \)};
+        \node[obs] (x) at (3.2,0) {\( \bx_i \)};
+        \node (prior) at (-2.0,0) {\( p(\bz) \)};
+        \node (theta) at (3.2,1.4) {\( \theta \)};
+        \draw[flow] (z) -- node[above]{\scriptsize \( p_\theta(\bx \mid \bz) \)} (x);
+        \draw[flow] (theta) -- (x);
+        \draw[flow] (prior) -- (z);
+        \draw[flow, dashed] (x) .. controls (2.4,-1.1) and (0.8,-1.1) .. (z);
+        \node[font=\scriptsize] (q) at (1.6,-1.1) {\( q(\bz \mid \bx) \) (inference)};
+        \node[draw, rounded corners, fit=(z)(x)(q), inner sep=6pt] (plate) {};
+        \node[font=\scriptsize, anchor=north east] at (plate.south east) {\( i = 1, \dots, n \)};
+    \end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Discrete \( \bz \)}: \( \bz_i \mid \bx_i \) is a cluster assignment (mixture models, \( k \)-means, GMM).
+    \item \textbf{Continuous \( \bz \)}: \( \bz_i \mid \bx_i \) is a feature vector / embedding (autoencoders, VAEs, diffusion).
+    \item With an easy prior and a decoder, an LVM is \emph{generative}: \( \bz \sim p(\bz) \), \( \bx \sim p_\theta(\bx \mid \bz) \). Interpretable latents remain an open problem.
+\end{itemize}
+
+\section{The evidence lower bound}\label{sec:elbo}
+
+MLE needs the \emph{evidence} \( \ell(\theta) = \log p_\theta(\bx) = \log\int p_\theta(\bx, \bz)\dd\bz \): a log of an integral (``log of sums''), intractable in general. We want sums of logs.
+
+\begin{theorem}{ELBO and its gap}{elbo}
+    For any density \( q(\bz \mid \bx) \) (the \intro{variational posterior}),
+    \begin{equation*}
+        \log p_\theta(\bx) = \underbrace{\E_{q(\bz \mid \bx)}\bbrac{\log\frac{p_\theta(\bx, \bz)}{q(\bz \mid \bx)}}}_{\calJ_\theta(q)\ =\ \text{ELBO}} + \KL{q(\bz \mid \bx)}{p_\theta(\bz \mid \bx)} .
+    \end{equation*}
+    Hence \( \ell(\theta) \geq \calJ_\theta(q) \) (the \intro{evidence lower bound}), with equality iff \( q(\bz \mid \bx) = p_\theta(\bz \mid \bx) \).
+\end{theorem}
+\begin{proof}
+    \emph{Via Jensen:} \( \log p_\theta(\bx) = \log\E_q\bbrac{\frac{p_\theta(\bx, \bz)}{q(\bz \mid \bx)}} \geq \E_q\bbrac{\log\frac{p_\theta(\bx, \bz)}{q(\bz \mid \bx)}} \).
+    \emph{Exact gap:} write \( p_\theta(\bx, \bz) = p_\theta(\bz \mid \bx)p_\theta(\bx) \): \( \calJ_\theta(q) = \E_q\log p_\theta(\bx) + \E_q\log\frac{p_\theta(\bz \mid \bx)}{q(\bz \mid \bx)} = \log p_\theta(\bx) - \KL{q}{p_\theta(\bz \mid \bx)} \). Gibbs' inequality \pthmref{thm:gibbs} gives the equality condition.
+\end{proof}
+
+\begin{proposition}{Equivalent forms of the ELBO}{elbo-forms}
+    \begin{align*}
+        \calJ_\theta(q) &= \underbrace{\E_{q(\bz \mid \bx)}\log p_\theta(\bx \mid \bz)}_{\text{reconstruction}} - \underbrace{\KL{q(\bz \mid \bx)}{p(\bz)}}_{\text{prior matching}}
+        = \E_q\log p_\theta(\bx, \bz) + \mathcal{H}\bbrac{q(\bz \mid \bx)} .
+    \end{align*}
+\end{proposition}
+\begin{proof}
+    Split \( \log\frac{p_\theta(\bx \mid \bz)p(\bz)}{q} = \log p_\theta(\bx \mid \bz) - \log\frac{q}{p(\bz)} \); or \( \log p_\theta(\bx, \bz) - \log q \).
+\end{proof}
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.62\linewidth, height=4.4cm, axis lines=left, xlabel={\( \theta \)}, xtick={1.2,1.6}, xticklabels={\( \theta_t \), \( \theta_{t+1} \)}, ytick=\empty, domain=0:4, samples=80, ymin=-2.5, ymax=1.3, legend style={draw=none, font=\scriptsize, at={(1.02,1)}, anchor=north west}]
+            \addplot[very thick, black] {sin(deg(x))*0.9 - 0.15*(x-2)^2};
+            \addplot[thick, blue, dashed, domain=0:3.4] {sin(deg(1.2))*0.9 - 0.15*(1.2-2)^2 + 0.566*(x-1.2) - 0.7*(x-1.2)^2};
+            \addplot[only marks, mark=*, mark size=1.6pt] coordinates {(1.2,{sin(deg(1.2))*0.9-0.15*0.64})};
+            \legend{\( \ell(\theta) = \log p_\theta(\bx) \), \( \calJ_\theta(q_{t+1}) \), }
+        \end{axis}
+    \end{tikzpicture}
+\end{center}
+The E-step builds a lower bound that touches \( \ell \) at \( \theta_t \); the M-step climbs the bound; \( \ell \) can only go up.
+
+\section{Gaussian mixture models}\label{sec:gmm}
+\profref{Math-ML}{31--33, 43--45; GenAI p.~48--49}
+
+
+\begin{definition}{GMM}{gmm}
+    A \intro{Gaussian mixture model}: \( z \in \set{1, \dots, K} \), \( p(z = k) = \pi_k \), \( p_\theta(\bx \mid z = k) = \Normal(\bx; \bmu_k, \bSigma_k) \), so
+    \(
+        p_\theta(\bx) = \sum_{k=1}^{K}\pi_k\Normal(\bx; \bmu_k, \bSigma_k)
+    \), \( \theta = \set{\pi_k, \bmu_k, \bSigma_k}_{k=1}^{K} \).
+\end{definition}
+Multi-modal densities are poorly fit by unimodal models; GMMs are universal density approximators. They are samplers (pick \( k \sim \pi \), then sample \( \Normal_k \)) and soft clusterers via the responsibilities \( p_\theta(z = k \mid \bx) \).
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.62\linewidth, height=4cm, axis lines=left, xlabel={\( x \)}, ylabel={density}, ytick=\empty, xtick=\empty, domain=-4:6, samples=120, legend style={draw=none, font=\scriptsize, at={(1,1)}, anchor=north east}]
+            \addplot[thick, dashed, blue] {0.4*exp(-(x+1)^2/2)/sqrt(2*pi)};
+            \addplot[thick, dashed, red] {0.6*exp(-(x-2.5)^2/(2*0.8^2))/(0.8*sqrt(2*pi))};
+            \addplot[very thick, black] {0.4*exp(-(x+1)^2/2)/sqrt(2*pi) + 0.6*exp(-(x-2.5)^2/(2*0.8^2))/(0.8*sqrt(2*pi))};
+            \legend{\( \pi_1\Normal_1 \), \( \pi_2\Normal_2 \), \( p_\theta(x) \)}
+        \end{axis}
+    \end{tikzpicture}
+\end{center}
+
+\section{The EM algorithm}\label{sec:em}
+\profref{Math-ML}{37--45; GenAI p.~49--51}
+
+
+The \intro{EM algorithm} is coordinate ascent on \( \sum_i\calJ_\theta(q_i) \):
+
+\begin{algorithm}[H]
+    \caption{Expectation--maximisation}\label{alg:em}
+    initialise \( \theta_0 \)\;
+    \For{\( t = 0, 1, \dots \) until convergence}{
+        \textbf{E-step}: \( q_i^{t+1}(\bz) \gets p_{\theta_t}(\bz \mid \bx_i) \) for all \( i \) \tcp*{closes the KL gap}
+        \textbf{M-step}: \( \theta_{t+1} \gets \argmax_\theta\sum_i\E_{q_i^{t+1}}\bbrac{\log p_\theta(\bx_i, \bz)} \) \tcp*{entropy term indep.\ of \( \theta \)}
+    }
+\end{algorithm}
+
+\begin{theorem}{EM never decreases the likelihood}{em-monotone}
+    \( \ell(\theta_{t+1}) \geq \ell(\theta_t) \).
+\end{theorem}
+\begin{proof}
+    \(
+        \ell(\theta_{t+1}) \overset{\text{ELBO}}{\geq} \calJ_{\theta_{t+1}}(q^{t+1}) \overset{\text{M}}{\geq} \calJ_{\theta_t}(q^{t+1}) \overset{\text{E}}{=} \ell(\theta_t)
+    \): the first by \pthmref{thm:elbo}, the second by definition of the M-step, the last because the E-step makes the KL gap zero at \( \theta_t \).
+\end{proof}
+
+\begin{theorem}{EM for GMMs}{em-gmm}
+    With responsibilities \( \gamma_{ik} = p_{\theta_t}(z_i = k \mid \bx_i) = \frac{\pi_k\Normal(\bx_i; \bmu_k, \bSigma_k)}{\sum_j\pi_j\Normal(\bx_i; \bmu_j, \bSigma_j)} \) and \( N_k = \sum_i\gamma_{ik} \), the M-step is
+    \begin{equation*}
+        \pi_k = \frac{N_k}{n}, \qquad \bmu_k = \frac{1}{N_k}\sum_i\gamma_{ik}\bx_i, \qquad \bSigma_k = \frac{1}{N_k}\sum_i\gamma_{ik}(\bx_i - \bmu_k)(\bx_i - \bmu_k)^\top .
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    The E-step is Bayes' rule. The M-step objective is \( Q(\theta) = \sum_{i,k}\gamma_{ik}\bbrac{\log\pi_k + \log\Normal(\bx_i; \bmu_k, \bSigma_k)} \).
+    \( \nabla_{\bmu_k}Q = \sum_i\gamma_{ik}\bSigma_k^{-1}(\bx_i - \bmu_k) = \zero \) gives \( \bmu_k \). Differentiating w.r.t.\ \( \bSigma_k^{-1} \) with \( \nabla_A\log\det A = A^{-\top} \) and \( \nabla_A\bv^\top A\bv = \bv\bv^\top \): \( \sum_i\gamma_{ik}\bbrac{\half\bSigma_k - \half(\bx_i - \bmu_k)(\bx_i - \bmu_k)^\top} = 0 \). For \( \pi \), maximise \( \sum_k N_k\log\pi_k \) s.t.\ \( \sum_k\pi_k = 1 \): exactly the categorical MLE \pexref{ex:cat-mle}, \( \pi_k = N_k/n \).
+\end{proof}
+
+\begin{itemize}
+    \item EM can get stuck in local optima (a known problem); it only guarantees monotonicity. \( k \)-means is the hard-assignment, shared-isotropic-covariance limit.
+    \item If the M-step has no closed form, take gradient steps (generalised EM).
+    \item If \( p_\theta(\bz \mid \bx) \) is \textbf{intractable} (a neural decoder), the E-step is impossible: amortise it with an encoder network \( q_\phi(\bz \mid \bx) \) and optimise the ELBO by SGD over \( (\theta, \phi) \). That is the VAE \psecref{chap:vae}.
+\end{itemize}
+
+\begin{summary}
+    \begin{itemize}
+        \item LVM: \( p_\theta(\bx) = \int p_\theta(\bx \mid \bz)p(\bz)\dd\bz \); discrete \( \bz \) = clustering, continuous = embeddings.
+        \item \( \log p_\theta(\bx) = \mathrm{ELBO} + \KL{q}{p_\theta(\bz \mid \bx)} \); ELBO = reconstruction \( - \) KL to prior.
+        \item EM: E-step \( q = p_\theta(\bz \mid \bx) \), M-step maximise expected complete log-likelihood; monotone.
+        \item GMM updates: responsibilities, weighted means / covariances, \( \pi_k = N_k/n \).
+    \end{itemize}
+\end{summary}

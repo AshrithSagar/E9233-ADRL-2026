@@ -1,132 +1,7 @@
-\documentclass[12pt,openany]{book}
+%% main.tex -- E9233 Advanced Deep Representation Learning: notes.
+\documentclass[11pt,openany]{book}
 
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{amsfonts, amsmath, amssymb, amsthm, cancel, interval, latexsym, mathcommand, mathtools}
-\usepackage{booktabs, enumitem, geometry, graphicx, hyperref, makeidx, microtype, titlesec, tocloft, xparse}
-\usepackage[linesnumbered,ruled,vlined]{algorithm2e}
-\usepackage[most]{tcolorbox}
-\usepackage[numbers,sort]{natbib}
-\usepackage[dvipsnames]{xcolor}
-\usepackage[notion,quotation]{knowledge}
-
-\geometry{
-    a4paper,
-    left=1.2cm,
-    right=1.2cm,
-    top=2cm,
-    bottom=2cm,
-}
-
-\hypersetup{
-    colorlinks=true,
-    linkcolor=blue,
-    citecolor=red,
-}
-
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
-
-\usetikzlibrary{
-    arrows.meta,
-    backgrounds,
-    calc,
-    decorations.pathreplacing,
-    fit,
-    graphs,
-    positioning,
-    shapes.geometric,
-}
-
-\tikzset{
-    block/.style={draw, rounded corners=2pt, minimum height=2em, minimum width=3.2em, align=center, fill=white},
-    rv/.style={draw, circle, minimum size=2.2em, inner sep=1pt},
-    obs/.style={rv, fill=gray!25},
-    flow/.style={-{Stealth[length=2mm]}, thick},
-}
-
-\raggedbottom{}
-\makeindex{}
-
-\makeatletter
-\renewcommand{\part}[1]{
-    \clearpage
-    \refstepcounter{part}
-    \addcontentsline{toc}{part}{\thepart\hspace{1em}#1}
-    {\normalfont\huge\bfseries \thepart. #1}
-}
-\patchcmd{\chapter}{\cleardoublepage}{}{}{}
-\patchcmd{\chapter}{\clearpage}{}{}{}
-\makeatother
-\renewcommand{\cfttoctitlefont}{\normalfont\LARGE\bfseries}
-\setlength{\cftbeforetoctitleskip}{2em}
-\setlength{\cftaftertoctitleskip}{0pt}
-\setlength{\cftbeforepartskip}{1em}
-\setlength{\cftbeforechapskip}{0.5em}
-\setlength{\cftbeforesecskip}{0pt}
-\titleformat{\chapter}[hang]{\normalfont\LARGE\bfseries}{\thechapter.}{0.5em}{}
-\titlespacing*{\chapter}{0pt}{1em}{0.2em}
-\titlespacing*{\section}{0pt}{0.7em}{0.2em}
-\titlespacing*{\subsection}{0pt}{0.5em}{0.2em}
-\titlespacing*{\subsubsection}{0pt}{0.3em}{0.2em}
-
-\setlength{\parskip}{0pt}
-\setlength{\parindent}{0pt}
-\setlist{noitemsep, topsep=0pt}
-\setcounter{tocdepth}{2}
-
-\NewTcbTheorem[number within=section]{definition}{Definition}{
-    colback=cyan!5!white,
-    boxrule=0.8pt,
-    fonttitle=\bfseries,
-    enhanced,
-}{def}
-\NewTcbTheorem[number within=section]{theorem}{Theorem}{
-    colback=green!5!white,
-    boxrule=0.8pt,
-    fonttitle=\bfseries,
-    enhanced,
-}{thm}
-\NewTcbTheorem[number within=section]{lemma}{Lemma}{
-    colback=green!5!white,
-    boxrule=0.8pt,
-    fonttitle=\bfseries,
-    enhanced,
-}{lem}
-\NewTcbTheorem[number within=section]{corollary}{Corollary}{
-    colback=yellow!5!white,
-    boxrule=0.8pt,
-    fonttitle=\bfseries,
-    enhanced,
-}{cor}
-
-\NewTcbTheorem[number within=section]{proposition}{Proposition}{
-    colback=green!5!white,
-    boxrule=0.8pt,
-    fonttitle=\bfseries,
-    enhanced,
-}{prop}
-\newtcolorbox{examtip}[1][Exam tip]{
-    colback=orange!5!white,
-    colframe=orange!70!black,
-    boxrule=0.8pt,
-    fonttitle=\bfseries,
-    title={#1},
-    enhanced,
-}
-
-\intervalconfig{soft open fences}
-
-\newcommand{\psecref}[1]{(\hyperref[#1]{\S\ref*{#1}})}
-\newcommand{\peqref}[1]{(\hyperref[#1]{Eq.~\ref*{#1}})}
-\newcommand{\pdefref}[1]{(\hyperref[#1]{Def.~\ref*{#1}})}
-\newcommand{\pthmref}[1]{(\hyperref[#1]{Thm.~\ref*{#1}})}
-\newcommand{\plemref}[1]{(\hyperref[#1]{Lem.~\ref*{#1}})}
-\newcommand{\pcorref}[1]{(\hyperref[#1]{Cor.~\ref*{#1}})}
-\newcommand{\ppropref}[1]{(\hyperref[#1]{Prop.~\ref*{#1}})}
-\newcommand{\palgref}[1]{(\hyperref[#1]{Alg.~\ref*{#1}})}
-
+\input{preamble.tex}
 \input{macros.tex}
 \input{knowledge.tex}
 
@@ -134,22 +9,51 @@
 
 \frontmatter{
     \input{sections/titlepage.tex}
+    \input{sections/preface.tex}
     {\let\clearpage\relax \tableofcontents}
 }
+
 \mainmatter{
-    \input{sections/introduction.tex}
-    \input{sections/flow-matching.tex}
-    \input{sections/normalising-flows.tex}
-    \input{sections/autoregressive.tex}
-    \input{sections/alignment.tex}
-    \input{sections/state-space-models.tex}
-    \input{sections/exam-prep.tex}
+    \part{Preliminaries}
+    \input{sections/preliminaries/roadmap.tex}
+    \input{sections/preliminaries/linear-algebra.tex}
+    \input{sections/preliminaries/probability.tex}
+    \input{sections/preliminaries/information-theory.tex}
+    \input{sections/preliminaries/optimisation.tex}
+    \input{sections/preliminaries/statistical-learning.tex}
+
+    \part{Classical machine learning}
+    \input{sections/classical-ml/supervised.tex}
+    \input{sections/classical-ml/neural-networks.tex}
+    \input{sections/classical-ml/trees-ensembles.tex}
+    \input{sections/classical-ml/latent-variable-models.tex}
+    \input{sections/classical-ml/self-supervised.tex}
+
+    \part{Generative artificial intelligence}
+    \input{sections/genai/overview.tex}
+    \input{sections/genai/gan.tex}
+    \input{sections/genai/vae.tex}
+    \input{sections/genai/diffusion.tex}
+    \input{sections/genai/normalising-flows.tex}
+    \input{sections/genai/flow-matching.tex}
+    \input{sections/genai/autoregressive.tex}
+    \input{sections/genai/alignment.tex}
+    \input{sections/genai/ssm.tex}
+
+    \part{Exam preparation}
+    \input{sections/exam/big-picture.tex}
+    \input{sections/exam/worked-problems.tex}
+    \input{sections/exam/drill.tex}
+
+    \part{Concise notes}
+    \input{sections/concise/concise.tex}
 }
+
 \backmatter{
     \renewcommand{\bibname}{References}
-    \bibliographystyle{IEEEtran}
-    \bibliography{sections/references.bib}
-
+    \nocite{*}
+    \bibliographystyle{unsrtnat}
+    \bibliography{sections/references}
     \printindex{}
 }
 

@@ -1,0 +1,110 @@
+%% overview.tex
+
+\chapter{Deep generative models}\label{chap:dgm}
+
+\section{Goal and general principle}
+\profref{GenAI}{2--7}
+
+
+Goal of the course: a mathematical foundation for deep generative models (DGMs). Examples: ChatGPT / Gemini / Claude (conditional text generators), DALL-E / Stable Diffusion (conditional image generators), text-to-speech.
+
+Data: \( D = \set{\bx_1, \dots, \bx_n} \iid p_X \), unknown, \( \bx_i \in \R^d \) (an image has \( d \approx 480{,}000 \)). Goal: estimate \( p_X \) and \emph{learn to sample} from it.
+
+\begin{examtip}[General principle of generative modelling]
+    \begin{enumerate}
+        \item Assume a parametric family \( p_\theta \), represented by a deep network.
+        \item Define and estimate a divergence \( D(p_X \| p_\theta) \geq 0 \) (\( = 0 \) iff \( p_X = p_\theta \)).
+        \item Solve \( \theta^* = \argmin_\theta D(p_X \| p_\theta) \); sample from \( p_{\theta^*} \).
+    \end{enumerate}
+\end{examtip}
+
+\paragraph{Implicit sampler.} Take \( \bz \sim \Normal(\zero, \bI) \) in \( \R^k \) and a network \( g_\theta: \R^k \to \R^d \). The \kl{push-forward} \( p_\theta = (g_\theta)_\#\Normal(\zero, \bI) \) depends on \( g_\theta \); if \( \theta^* = \argmin_\theta D(p_X \| p_\theta) \) is found, \( g_{\theta^*}(\bz) \) with fresh \( \bz \) samples (approximately) from \( p_X \). Four questions drive Part III:
+\begin{enumerate}[label=(\roman*)]
+    \item How to compute a divergence without knowing \( p_X \) or \( p_\theta \)?
+    \item Which divergence?
+    \item How to choose \( g_\theta \) (hence \( p_\theta \))?
+    \item How to solve the optimisation?
+\end{enumerate}
+
+\section{Representing distributions with networks}
+\profref{GenAI}{54}
+
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{3.3cm}p{5.2cm}p{6.2cm}@{}}
+        \toprule
+        Representation & Network outputs & Used by \\
+        \midrule
+        Deterministic (implicit) & samples \( g_\theta(\bz) \) & GAN generator, normalising flows, ODE solution maps \\
+        Probabilistic (explicit) & parameters of a distribution (mean, variance, logits) & VAE encoder / decoder, DDPM reverse steps, AR next-token softmax \\
+        Field-based & a vector field or score \( \bu_\theta(\bx, t) \), \( \mathbf{s}_\theta(\bx, t) \) & flow matching, score-based diffusion \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Variational divergence minimisation}\label{sec:vdm}
+\profref{GenAI}{8--17}
+
+
+\paragraph{Key idea.} Integrals against densities can be estimated by sample averages (\kl{Monte Carlo}): we can sample \( p_X \) (the dataset) and \( p_\theta \) (the generator). So: write the divergence as expectations under \( p_X \) and \( p_\theta \). For \kl{f-divergences} the \kl{convex conjugate} does exactly this \pthmref{thm:vdm-bound}:
+\begin{equation*}
+    D_f(p_X \| p_\theta) \geq \sup_{T \in \mathcal{T}}\ \E_{\bx \sim p_X}\bbrac{T(\bx)} - \E_{\bx \sim p_\theta}\bbrac{f^*(T(\bx))} .
+\end{equation*}
+
+\begin{definition}{Variational divergence minimisation (VDM)}{vdm}
+    Parametrise \( T \) by a network \( T_w \) (the \intro{critic} / discriminator) and minimise the lower bound over the generator, giving \intro{variational divergence minimisation}:
+    \begin{equation*}
+        \theta^*, w^* = \argmin_\theta\max_w\ J(\theta, w), \qquad J(\theta, w) = \E_{\bx \sim p_X}\bbrac{T_w(\bx)} - \E_{\bz \sim \Normal(\zero, \bI)}\bbrac{f^*\pbrac{T_w(g_\theta(\bz))}} .
+    \end{equation*}
+    To respect \( T_w: \calX \to \dom f^* \), write \( T_w(\bx) = \sigma_f(V_w(\bx)) \) with \( V_w: \calX \to \R \) an unconstrained network (linear last layer) and \( \sigma_f: \R \to \dom f^* \) a divergence-specific output activation.
+\end{definition}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Divergence & \( f^*(t) \) & \( \sigma_f(v) \) & \( T^*(\bx) = f'(p_X/p_\theta) \) \\
+        \midrule
+        KL & \( e^{t-1} \) & \( v \) & \( 1 + \log\frac{p_X}{p_\theta} \) \\
+        reverse KL & \( -1 - \log(-t) \) & \( -e^{-v} \) & \( -\frac{p_\theta}{p_X} \) \\
+        Pearson \( \chi^2 \) & \( t^2/4 + t \) & \( v \) & \( 2\pbrac{\frac{p_X}{p_\theta} - 1} \) \\
+        Jensen--Shannon & \( -\log(2 - e^t) \) & \( \log 2 - \log(1 + e^{-v}) \) & \( \log\frac{2p_X}{p_X + p_\theta} \) \\
+        GAN & \( -\log(1 - e^t) \) & \( -\log(1 + e^{-v}) \) & \( \log\frac{p_X}{p_X + p_\theta} \) \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.6cm and 0.85cm]
+        \node (z) {\( \bz \sim \Normal(\zero, \bI) \)};
+        \node[dec, right=of z] (g) {\( g_\theta \)};
+        \node[right=of g] (xh) {\( \hat{\bx} \sim p_\theta \)};
+        \node[above=0.5cm of xh] (x) {\( \bx \sim p_X \)};
+        \node[enc, right=of xh] (v) {\( V_w \)};
+        \node[block, right=of v] (s) {\( \sigma_f \)};
+        \node[right=of s] (t) {\( T_w(\cdot) \in \dom f^* \)};
+        \draw[flow] (z) -- (g); \draw[flow] (g) -- (xh); \draw[flow] (xh) -- (v); \draw[flow] (x) -| (v);
+        \draw[flow] (v) -- node[above]{\scriptsize \( \R \)} (s); \draw[flow] (s) -- (t);
+    \end{tikzpicture}
+\end{center}
+
+\begin{algorithm}[H]
+    \caption{Generic VDM / \( f \)-GAN training \citep{nowozin2016fgan}}\label{alg:vdm}
+    \Repeat{converged}{
+        sample \( \bx_{1:B} \sim D \), \( \bz_{1:B} \sim \Normal(\zero, \bI) \)\;
+        \( \hat{J} \gets \frac{1}{B}\sum_i T_w(\bx_i) - \frac{1}{B}\sum_i f^*(T_w(g_\theta(\bz_i))) \)\;
+        \( w \gets w + \eta_w\nabla_w\hat{J} \) \tcp*{critic: ascend (tighten the bound)}
+        \( \theta \gets \theta - \eta_\theta\nabla_\theta\hat{J} \) \tcp*{generator: descend (shrink the divergence)}
+    }
+\end{algorithm}
+
+This answers (i)--(iv) for the adversarial family: the divergence is estimated by a critic from samples; \( f \) is chosen from the table; \( g_\theta \) is any network; optimisation alternates gradient steps on a \kl{saddle point} problem. The GAN is the special case \( f(u) = u\log u - (u + 1)\log(u + 1) \) \psecref{chap:gan}.
+
+\begin{summary}
+    \begin{itemize}
+        \item Generative modelling = choose \( p_\theta \), a divergence, an optimiser; implicit samplers are push-forwards of noise.
+        \item VDM: \( D_f \geq \sup_T\E_{p_X}T - \E_{p_\theta}f^*(T) \); critic \( T_w = \sigma_f(V_w) \); min over generator, max over critic.
+        \item Optimal critic \( T^* = f'(p_X/p_\theta) \): the critic estimates a density ratio.
+    \end{itemize}
+\end{summary}

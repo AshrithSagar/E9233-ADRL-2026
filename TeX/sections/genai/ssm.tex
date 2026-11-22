@@ -1,0 +1,145 @@
+%% ssm.tex
+
+\chapter{State-space models}\label{chap:ssm}
+
+\begin{intuition}
+    Attention is quadratic in sequence length. A \emph{linear} recurrence \( \bx_k = \bar{A}\bx_{k-1} + \bar{B}u_k \) is cheap to run (constant memory per step) and, because it is linear and time-invariant, its output is a convolution of the input with a fixed kernel, computable in parallel with FFTs for training. Structure on \( A \) (HiPPO initialisation, diagonal plus low rank) makes the kernel cheap and long-memory; input-dependent parameters (Mamba) add the content-based selectivity attention has. SSMs come from control (Kalman filters drive autopilots). References: \citep{gu2020hippo, gu2022s4, smith2023s5, gu2023mamba}, \citep{rush2022annotateds4}.
+\end{intuition}
+
+\section{Continuous-time state-space models}
+\profref{GenAI}{147}
+
+
+\begin{definition}{State-space model}{ssm}
+    For a scalar input signal \( u(t) \) and output \( y(t) \), a \intro{state-space model} with hidden state \( \bx(t) \in \R^N \) is
+    \begin{equation*}
+        \dot{\bx}(t) = A\bx(t) + Bu(t), \qquad y(t) = C\bx(t) + Du(t), \qquad A \in \R^{N \times N},\ B \in \R^{N \times 1},\ C \in \R^{1 \times N} .
+    \end{equation*}
+    \( Du \) is dropped (a learnable skip connection); \( A, B, C \) are learnt. For \( d \)-dimensional sequences, one SSM runs per feature dimension (or one multi-input multi-output SSM).
+\end{definition}
+An SSM is a linear RNN (Kalman filters: linear dynamics; particle filters: non-linear; RNNs: neural). Tools: Laplace / \( s \)-transforms, \( z \)-transforms, convolutions \psecref{sec:signals}.
+
+\section{Discretisation}\label{sec:discretise}
+\profref{GenAI}{148}
+
+
+Real data are discrete samples \( u_k = u(k\Delta) \) of an underlying continuous signal, step size \( \Delta \).
+
+\begin{proposition}{Bilinear and zero-order-hold discretisations}{discretise}
+    The recurrence \( \bx_k = \bar{A}\bx_{k-1} + \bar{B}u_k \), \( y_k = \bar{C}\bx_k \) approximates the ODE with
+    \begin{align*}
+        \text{bilinear (trapezoidal):}\quad & \bar{A} = \pbrac{\bI - \tfrac{\Delta}{2}A}^{-1}\pbrac{\bI + \tfrac{\Delta}{2}A}, \quad \bar{B} = \pbrac{\bI - \tfrac{\Delta}{2}A}^{-1}\Delta B, \quad \bar{C} = C; \\
+        \text{zero-order hold:}\quad & \bar{A} = e^{\Delta A}, \quad \bar{B} = A^{-1}\pbrac{e^{\Delta A} - \bI}B \quad \text{(exact for piecewise-constant } u\text{)} .
+    \end{align*}
+\end{proposition}
+\begin{proof}
+    Bilinear: integrate the ODE over one step with the trapezoidal rule, \( \bx_k - \bx_{k-1} \approx \frac{\Delta}{2}A(\bx_k + \bx_{k-1}) + \Delta Bu_k \), and solve for \( \bx_k \).
+    ZOH: variation of constants gives \( \bx(t_k) = e^{\Delta A}\bx(t_{k-1}) + \int_0^\Delta e^{sA}\dd s\,Bu_k \) when \( u \) is constant on the step, and \( \int_0^\Delta e^{sA}\dd s = A^{-1}(e^{\Delta A} - \bI) \).
+\end{proof}
+Structural assumptions on \( A \) make the inverse and exponential cheap.
+
+\section{Recurrent and convolutional views}\label{sec:ssm-conv}
+\profref{GenAI}{149--151}
+
+
+\begin{center}
+    \begin{tikzpicture}
+        \foreach \k/\lab in {0/{k-1}, 1/{k}, 2/{k+1}} {
+            \node[rv] (x\k) at (2.6*\k, 0) {\( \bx_{\lab} \)};
+            \node (u\k) at (2.6*\k, -1.3) {\( u_{\lab} \)};
+            \node (y\k) at (2.6*\k, 1.3) {\( y_{\lab} \)};
+            \draw[flow] (u\k) -- node[right]{\scriptsize \( \bar{B} \)} (x\k);
+            \draw[flow] (x\k) -- node[right]{\scriptsize \( \bar{C} \)} (y\k);
+        }
+        \draw[flow] (x0) -- node[above]{\scriptsize \( \bar{A} \)} (x1); \draw[flow] (x1) -- node[above]{\scriptsize \( \bar{A} \)} (x2);
+        \node (l) at (-1.6, 0) {\( \cdots \)}; \node (r) at (6.8, 0) {\( \cdots \)};
+        \draw[flow] (l) -- (x0); \draw[flow] (x2) -- (r);
+        \node[align=left, anchor=west, font=\small] at (7.6,0) {recurrent view: \( \bigoh{N} \) per step at inference \\ convolutional view: parallel training};
+    \end{tikzpicture}
+\end{center}
+
+\begin{theorem}{An LTI SSM is a convolution}{ssm-kernel}
+    With \( \bx_{-1} = \zero \), \( y_k = \sum_{j=0}^{k}\bar{C}\bar{A}^j\bar{B}\,u_{k-j} \), i.e.\ \( \by = \bar{K} * \bu \) with the \intro{SSM kernel}
+    \(
+        \bar{K} = \pbrac{\bar{C}\bar{B},\ \bar{C}\bar{A}\bar{B},\ \bar{C}\bar{A}^2\bar{B},\ \dots,\ \bar{C}\bar{A}^{L-1}\bar{B}} \in \R^L
+    \).
+\end{theorem}
+\begin{proof}
+    By induction \( \bx_k = \sum_{j=0}^{k}\bar{A}^j\bar{B}u_{k-j} \): true for \( k = 0 \) (\( \bx_0 = \bar{B}u_0 \)); then \( \bx_{k+1} = \bar{A}\bx_k + \bar{B}u_{k+1} = \sum_{j=0}^{k}\bar{A}^{j+1}\bar{B}u_{k-j} + \bar{B}u_{k+1} \). Apply \( \bar{C} \).
+\end{proof}
+By the convolution theorem \pthmref{thm:convthm}, \( \by \) costs \( \bigoh{L\log L} \) with FFTs (parallelisable) once \( \bar{K} \) is known: learning the parameters amounts to computing the kernel. The parameters are shared across time (time-invariant), which is what makes the kernel fixed.
+
+\begin{proposition}{Generating function of the kernel}{ssm-genfn}
+    \(
+        \hat{K}_L(z) = \sum_{k=0}^{L-1}\bar{C}\bar{A}^k\bar{B}z^k = \bar{C}\pbrac{\bI - \bar{A}^Lz^L}\pbrac{\bI - \bar{A}z}^{-1}\bar{B} \xrightarrow{L \to \infty} \bar{C}(\bI - \bar{A}z)^{-1}\bar{B}
+    \) (for spectral radius of \( \bar{A}z \) below 1). Evaluating at the roots of unity \( z = \omega^k \) gives the DFT of \( \bar{K} \); invert with one FFT.
+\end{proposition}
+\begin{proof}
+    Matrix geometric series \psecref{sec:signals} applied to \( \bar{A}z \).
+\end{proof}
+
+\section{S4: structured state spaces}\label{sec:s4}
+\profref{GenAI}{151--153}
+
+
+Computing \( \bar{A}^k \) or \( (\bI - \bar{A}z)^{-1} \) for dense \( N \times N \) matrices at \( L \) points is expensive. S4 \citep{gu2022s4} imposes structure:
+\begin{itemize}
+    \item \textbf{Diagonal} \( A = \Lambda \): \( (\bI - \Lambda z)^{-1} = \diag{1/(1 - \lambda_iz)} \), so \( \hat{K}(z) = \sum_i\frac{\tilde{c}_i\tilde{b}_i}{1 - \lambda_iz} \): \( \bigoh{N} \) per point (a Cauchy kernel).
+    \item \textbf{\intro{DPLR}} (diagonal plus low rank): \( A = \Lambda - \bp\bq^* \) with rank-1 learnable \( \bp, \bq \). The resolvent of a rank-1 update of a diagonal matrix follows from the Woodbury identity \plemref{lem:woodbury}, keeping the Cauchy-kernel cost.
+    \item \textbf{\intro{HiPPO} initialisation} \citep{gu2020hippo}: \( A \) is initialised to a HiPPO matrix, whose state optimally compresses the history of \( u \) onto Legendre polynomials (long memory); \( B, C \) random. HiPPO matrices are exactly DPLR.
+    \item As in transformers (MLPs after attention), S4 stacks per-dimension SSMs with position-wise MLP / linear mixing layers, trained by ERM.
+\end{itemize}
+
+\section{S5, parallel scans and Mamba}\label{sec:mamba}
+\profref{GenAI}{153--154}
+
+
+\paragraph{S5} \citep{smith2023s5}: one multi-input multi-output SSM with diagonal \( A \), computed in the time domain with a parallel scan.
+
+\begin{proposition}{The recurrence is an associative scan}{scan}
+    Represent step \( k \) by the pair \( e_k = (\bar{A}_k, \bar{B}_ku_k) \) and define \( (A_i, \bb_i) \bullet (A_j, \bb_j) = (A_jA_i,\ A_j\bb_i + \bb_j) \). Then \( \bullet \) is associative and the second component of \( e_1 \bullet \dots \bullet e_k \) is \( \bx_k \) (with \( \bx_0 = \zero \)). Hence all \( \bx_1, \dots, \bx_L \) can be computed by a \intro{parallel scan} in \( \bigoh{\log L} \) depth and \( \bigoh{L} \) work (versus \( \bigoh{L} \) sequential steps; brute force over all pairs costs \( \bigoh{L^2} \)).
+\end{proposition}
+\begin{proof}
+    Associativity: \( ((A_1, \bb_1) \bullet (A_2, \bb_2)) \bullet (A_3, \bb_3) = (A_3A_2A_1,\ A_3A_2\bb_1 + A_3\bb_2 + \bb_3) \), and the other bracketing gives the same pair. The pair \( (A, \bb) \) represents the affine map \( \bx \mapsto A\bx + \bb \), and \( \bullet \) is composition, so the prefix product applied to \( \bx_0 = \zero \) unrolls the recurrence.
+\end{proof}
+Note the proof never uses time-invariance: the scan handles time-varying \( \bar{A}_k, \bar{B}_k \).
+
+\begin{center}
+    \begin{tikzpicture}[level distance=0.9cm, sibling distance=1.4cm, every node/.style={font=\scriptsize}]
+        \node[block] {\( e_1 \bullet e_2 \bullet e_3 \bullet e_4 \)}
+            child[sibling distance=2.8cm] {node[block] {\( e_1 \bullet e_2 \)} child {node {\( e_1 \)}} child {node {\( e_2 \)}}}
+            child[sibling distance=2.8cm] {node[block] {\( e_3 \bullet e_4 \)} child {node {\( e_3 \)}} child {node {\( e_4 \)}}};
+        \node[font=\scriptsize, align=left] at (5.5,-1) {up-sweep of a parallel scan: \\ pairs combined in \( \log_2 L \) levels};
+    \end{tikzpicture}
+\end{center}
+
+\paragraph{Mamba} \citep{gu2023mamba}. In S4 the kernel is fixed (\( A, B, C \) do not depend on the input), so content-dependent tasks such as \emph{selective copying} (copy only certain tokens, skip fillers) cannot be solved. A \intro{selective SSM} makes the parameters functions of the input:
+\begin{equation*}
+    \bx_{k+1} = \bar{A}(u_k)\bx_k + \bar{B}(u_k)u_k, \qquad y_k = C(u_k)\bx_k \quad (\Delta, B, C \text{ input-dependent}) .
+\end{equation*}
+This destroys the convolution kernel, so training and inference run in the sequence domain with the hardware-aware parallel scan (custom CUDA kernels; GPUs differ in compute vs memory bandwidth, the same concern as FlashAttention).
+
+\paragraph{Hybrid models.} Interleave SSM layers with attention layers (SSMs first, then transformer layers): linear-time bulk processing plus exact recall. Extensions: Graph Mamba (SSMs over evolving graphs).
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        & training (length \( L \)) & generation per token & content-based selection \\
+        \midrule
+        Transformer & \( \bigoh{L^2} \) parallel & \( \bigoh{L} \) (KV cache) & yes \\
+        RNN & \( \bigoh{L} \) sequential & \( \bigoh{1} \) & limited \\
+        S4 (LTI SSM) & \( \bigoh{L\log L} \) (FFT) & \( \bigoh{N} \) & no \\
+        Mamba & \( \bigoh{L} \) work, \( \bigoh{\log L} \) depth (scan) & \( \bigoh{N} \) & yes \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{summary}
+    \begin{itemize}
+        \item \( \dot{\bx} = A\bx + Bu \), \( y = C\bx \); bilinear / ZOH discretisation \( \to \bar{A}, \bar{B}, \bar{C} \).
+        \item LTI recurrence = convolution with \( \bar{K}_j = \bar{C}\bar{A}^j\bar{B} \); FFT training; generating function \( \bar{C}(\bI - \bar{A}z)^{-1}\bar{B} \).
+        \item S4: HiPPO init, diagonal / DPLR + Woodbury \( \Rightarrow \) cheap kernel.
+        \item Recurrence is an associative scan (affine-map composition) \( \Rightarrow \) S5 and Mamba; Mamba makes \( \Delta, B, C \) input-dependent for selectivity.
+    \end{itemize}
+\end{summary}

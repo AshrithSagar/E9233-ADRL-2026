@@ -1,0 +1,137 @@
+%% supervised.tex
+
+\chapter{Linear models and support vector machines}\label{chap:supervised}
+
+\begin{intuition}
+    Linear models are the base case of every network (a linear layer plus a loss). Their closed forms and convexity make ERM fully transparent; SVMs add a geometric criterion (maximum margin) that leads, through duality, to the kernel trick. References: \citep[Ch.~3--4, 7]{bishop2006prml}, \citep{cortes1995svm}.
+\end{intuition}
+
+\section{Linear regression}
+\profref{Math-ML}{56--59}
+
+
+Model \( h_\theta(\bx) = \theta^\top\bx \) (absorb the bias: \( \bx \leftarrow [\bx; 1] \)). Design matrix \( X \in \R^{n \times d} \) with rows \( \bx_i^\top \), targets \( \by \in \R^n \).
+
+\begin{theorem}{Normal equations}{normal-eq}
+    \( \hat{R}(\theta) = \norm{X\theta - \by}^2 \) is convex with minimiser satisfying \( X^\top X\theta = X^\top\by \); if \( X^\top X \) is invertible, \( \theta^* = (X^\top X)^{-1}X^\top\by \). Geometrically, \( X\theta^* \) is the orthogonal projection of \( \by \) onto the column space of \( X \).
+\end{theorem}
+\begin{proof}
+    \( \nabla\hat{R} = 2X^\top(X\theta - \by) \) \ppropref{prop:gradients} and \( \nabla^2\hat{R} = 2X^\top X \succeq 0 \). Setting the gradient to zero gives the normal equations, which say the residual \( \by - X\theta^* \) is orthogonal to every column of \( X \).
+\end{proof}
+With \( \ell_2 \) regularisation (ridge): \( \theta^* = (X^\top X + \lambda\bI)^{-1}X^\top\by \), always invertible for \( \lambda > 0 \).
+
+\paragraph{Generalised linear models (basis functions).} A fixed, user-chosen feature map \( \phi: \R^d \to \R^p \) and \( h_\theta(\bx) = \theta^\top\phi(\bx) \): non-linear in \( \bx \), linear in \( \theta \), so \( \theta^* = (\Phi^\top\Phi)^{-1}\Phi^\top\by \) with \( \Phi_{i\cdot} = \phi(\bx_i)^\top \). Example: \( \phi(x) = (1, x, x^2) \) fits quadratics.
+
+\section{Linear classification: logistic and softmax regression}
+\profref{Math-ML}{59--63}
+
+
+\begin{itemize}
+    \item \textbf{Binary}: \( p_\theta(y = 1 \mid \bx) = \sigma(\theta^\top\bx) \), \( \sigma(t) = 1/(1 + e^{-t}) \in (0, 1) \); predict 1 iff \( \sigma \geq \half \iff \theta^\top\bx \geq 0 \) (a linear decision boundary).
+    \item \textbf{\( K \)-class}: \( p_\theta(y \mid \bx) = \softmax(\Theta\bx) \), \( \Theta \in \R^{K \times d} \); \( \softmax(\bv)_k = e^{v_k}/\sum_j e^{v_j} \) maps \( \R^K \) to the probability simplex (a soft one-hot).
+    \item Loss: cross-entropy (MLE for the categorical likelihood).
+\end{itemize}
+
+\begin{proposition}{Gradients and convexity}{logistic}
+    For one example, \( \nabla_\theta\mathrm{BCE} = (\sigma(\theta^\top\bx) - y)\bx \) and, with logits \( \bv = \Theta\bx \), \( \nabla_\bv\mathrm{CE} = \softmax(\bv) - \by \) (one-hot \( \by \)). Both losses are convex in the parameters; there is no closed form, so use gradient descent.
+\end{proposition}
+\begin{proof}
+    \( \sigma'(t) = \sigma(t)(1 - \sigma(t)) \), so \( \partial_\theta[-y\log\sigma - (1 - y)\log(1 - \sigma)] = [-y(1 - \sigma) + (1 - y)\sigma]\bx = (\sigma - y)\bx \). The Hessian is \( \sigma(1 - \sigma)\bx\bx^\top \succeq 0 \). For softmax, \( \mathrm{CE} = -\bv^\top\by + \log\sum_j e^{v_j} \) whose gradient is \( -\by + \softmax(\bv) \); log-sum-exp is convex and the logits are linear in \( \Theta \).
+\end{proof}
+The form ``prediction minus target'' recurs in every network's output layer.
+
+\section{Support vector machines}\label{sec:svm}
+\profref{Math-ML}{77--90}
+
+
+Binary labels \( y \in \set{-1, +1} \), linear discriminant \( g(\bx) = \bw^\top\bx + b \), classifier \( \mathrm{sign}(g(\bx)) \). \( D \) is \emph{linearly separable} if some \( (\bw, b) \) has \( y_i g(\bx_i) > 0\ \forall i \); then infinitely many separators exist. The \intro{support vector machine} picks the one with the largest margin.
+
+\begin{center}
+    \begin{tikzpicture}[scale=0.85]
+        \fill[blue!60] (0.6,2.6) circle (2pt) (1.0,3.4) circle (2pt) (0.3,3.8) circle (2pt) (1.5,4.1) circle (2pt) (0.9,4.6) circle (2pt);
+        \fill[red!70] (3.8,0.6) circle (2pt) (4.6,1.1) circle (2pt) (4.2,0.2) circle (2pt) (5.2,0.8) circle (2pt) (3.5,1.3) circle (2pt);
+        \draw[thick] (0,0.3) -- (5.5,4.4) node[right, font=\scriptsize]{\( \bw^\top\bx + b = 0 \)};
+        \draw[dashed] (0,1.5) -- (4.9,5.2) node[right, font=\scriptsize]{\( \bw^\top\bx + b = +1 \)};
+        \draw[dashed] (0.6,-0.4) -- (6.0,3.6) node[right, font=\scriptsize]{\( \bw^\top\bx + b = -1 \)};
+        \draw[blue!60, thick] (1.0,3.4) circle (4pt);
+        \draw[red!70, thick] (3.5,1.3) circle (4pt);
+        \draw[<->] (2.52,3.39) -- node[left, font=\scriptsize, xshift=-2pt]{\( \frac{2}{\norm{\bw}} \)} (3.15,2.55);
+        \node[font=\scriptsize, align=left] at (8.7,1.6) {circled: \kl{support vectors} \\ (\( \mu_i > 0 \), on the margin)};
+    \end{tikzpicture}
+\end{center}
+
+\begin{lemma}{Margin}{margin}
+    The distance from \( \bx \) to the hyperplane \( \set{\bw^\top\bx + b = 0} \) is \( \abs{\bw^\top\bx + b}/\norm{\bw} \). If \( (\bw, b) \) is scaled so that \( \min_i y_i(\bw^\top\bx_i + b) = 1 \), the margin (gap between the two dashed hyperplanes) is \( 2/\norm{\bw} \).
+\end{lemma}
+\begin{proof}
+    Write \( \bx = \bx_\perp + r\frac{\bw}{\norm{\bw}} \) with \( \bx_\perp \) on the hyperplane. Then \( \bw^\top\bx + b = r\norm{\bw} \). The closest points have \( \abs{\bw^\top\bx + b} = 1 \), i.e.\ \( r = \pm 1/\norm{\bw} \).
+\end{proof}
+
+\paragraph{Hard-margin primal.} Maximising \( 2/\norm{\bw} \) is minimising \( \half\norm{\bw}^2 \):
+\begin{equation*}
+    \min_{\bw, b}\ \half\bw^\top\bw \quad \text{s.t.} \quad 1 - y_i(\bw^\top\bx_i + b) \leq 0,\ i = 1, \dots, n ,
+\end{equation*}
+a convex quadratic program with linear constraints (strong duality holds when separable).
+
+\begin{theorem}{SVM dual and support vectors}{svm-dual}
+    The \kl{Lagrangian} is \( \calL(\bw, b, \bmu) = \half\bw^\top\bw + \sum_i\mu_i\bbrac{1 - y_i(\bw^\top\bx_i + b)} \), \( \bmu \geq \zero \). The \kl{KKT conditions} give
+    \begin{equation*}
+        \bw^* = \sum_i\mu_i y_i\bx_i, \qquad \sum_i\mu_i y_i = 0, \qquad \mu_i\bbrac{1 - y_i(\bw^{*\top}\bx_i + b^*)} = 0 ,
+    \end{equation*}
+    and the dual problem is the quadratic program
+    \begin{equation*}
+        \max_{\bmu}\ \sum_i\mu_i - \half\sum_{i,j}\mu_i\mu_j y_i y_j\,\bx_i^\top\bx_j \quad \text{s.t.} \quad \mu_i \geq 0,\ \sum_i\mu_i y_i = 0 .
+    \end{equation*}
+    Only points with \( \mu_i > 0 \), the \intro{support vectors}, determine \( \bw^* \); they lie exactly on the margin.
+\end{theorem}
+\begin{proof}
+    \( \nabla_\bw\calL = \bw - \sum_i\mu_i y_i\bx_i = \zero \) and \( \partial_b\calL = -\sum_i\mu_i y_i = 0 \). The dual function \( q(\bmu) = \inf_{\bw, b}\calL \) is \( -\infty \) unless \( \sum_i\mu_i y_i = 0 \) (the \( b \) term is linear in \( b \)). Substituting \( \bw^* \):
+    \( \half\norm{\bw^*}^2 + \sum_i\mu_i - \sum_i\mu_i y_i\bw^{*\top}\bx_i = \sum_i\mu_i - \half\norm{\bw^*}^2 \), which expands to the stated objective. Complementary slackness: \( \mu_i > 0 \Rightarrow y_i(\bw^{*\top}\bx_i + b^*) = 1 \). Any support vector \( s \) then gives \( b^* = y_s - \bw^{*\top}\bx_s \).
+\end{proof}
+\textbf{Key observation}: data enter the dual only through inner products \( \bx_i^\top\bx_j \). Solved by standard QP solvers, e.g.\ sequential minimal optimisation (SMO).
+
+\paragraph{Soft margin.} For non-separable data introduce slacks \( \xi_i \geq 0 \) measuring margin violation:
+\begin{equation*}
+    \min_{\bw, b, \bxi}\ \half\norm{\bw}^2 + C\sum_i\xi_i \quad \text{s.t.} \quad y_i(\bw^\top\bx_i + b) \geq 1 - \xi_i,\ \xi_i \geq 0 .
+\end{equation*}
+Without the \( C\sum\xi_i \) penalty, \( \xi_i \to \infty \) trivially satisfies every constraint.
+
+\begin{proposition}{Soft-margin dual}{soft-dual}
+    The dual is the hard-margin dual with box constraints \( 0 \leq \mu_i \leq C \).
+\end{proposition}
+\begin{proof}
+    Add multipliers \( \alpha_i \geq 0 \) for \( \xi_i \geq 0 \). Stationarity in \( \xi_i \): \( C - \mu_i - \alpha_i = 0 \). The \( \xi_i \) terms in \( \calL \) are \( (C - \mu_i - \alpha_i)\xi_i = 0 \), so the dual objective is unchanged; \( \alpha_i = C - \mu_i \geq 0 \) gives \( \mu_i \leq C \).
+\end{proof}
+
+\begin{proposition}{SVM as regularised ERM with the hinge loss}{svm-hinge}
+    The soft-margin SVM is equivalent to
+    \(
+        \min_{\bw, b}\ \half\norm{\bw}^2 + C\sum_i\max\pbrac{0, 1 - y_i(\bw^\top\bx_i + b)}
+    \), i.e.\ ERM with the \intro{hinge loss} and an \( \ell_2 \) penalty.
+\end{proposition}
+\begin{proof}
+    For fixed \( (\bw, b) \) the optimal slack is the smallest feasible one, \( \xi_i = \max(0, 1 - y_i(\bw^\top\bx_i + b)) \). Substitute.
+\end{proof}
+
+\section{Kernels}
+
+Replace \( \bx \) by features \( \phi(\bx) \). The dual and the predictor \( g(\bx) = \sum_i\mu_i y_i\phi(\bx_i)^\top\phi(\bx) + b \) only need \( k(\bx, \bx') = \phi(\bx)^\top\phi(\bx') \): the \intro{kernel trick}. The feature space can be huge or infinite-dimensional, but we only evaluate \( k \).
+
+\begin{theorem}{Mercer}{mercer}
+    A symmetric \( k \) is a valid kernel (\( k = \phi^\top\phi \) for some feature map into a Hilbert space) iff every Gram matrix \( K_{ij} = k(\bx_i, \bx_j) \) is positive semi-definite.
+\end{theorem}
+Necessity was shown in \pdefref{def:psd}; sufficiency is the deep direction.
+
+\begin{example}{Polynomial kernel}{poly-kernel}
+    In \( \R^2 \), \( (1 + \bx^\top\bx')^2 = \phi(\bx)^\top\phi(\bx') \) with \( \phi(\bx) = (1, \sqrt{2}x_1, \sqrt{2}x_2, x_1^2, x_2^2, \sqrt{2}x_1x_2) \) (expand the square). Evaluating \( k \) costs \( \bigoh{d} \), the explicit features \( \bigoh{d^2} \) (or \( \bigoh{d^p} \) for degree \( p \)).
+    Other kernels: Gaussian / RBF \( \exp(-\norm{\bx - \bx'}^2/2\sigma^2) \) (infinite-dimensional \( \phi \)); sigmoid \( \tanh(a\bx^\top\bx' + c) \) (not always PSD).
+\end{example}
+
+\begin{summary}
+    \begin{itemize}
+        \item Least squares: \( \theta^* = (X^\top X)^{-1}X^\top\by \) (projection); ridge adds \( \lambda\bI \); basis functions keep linearity in \( \theta \).
+        \item Logistic / softmax regression: convex, gradient = (prediction \( - \) target) \( \times \) input.
+        \item SVM: margin \( 2/\norm{\bw} \); primal QP \( \to \) KKT \( \to \) dual QP in inner products; support vectors have \( \mu_i > 0 \); soft margin = box constraints = hinge loss + \( \ell_2 \).
+        \item Kernel trick: replace inner products by a PSD kernel (Mercer).
+    \end{itemize}
+\end{summary}

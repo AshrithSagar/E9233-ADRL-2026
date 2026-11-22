@@ -1,0 +1,98 @@
+%% roadmap.tex
+
+\chapter{Introduction and roadmap}\label{chap:roadmap}
+
+\section{Learning as function approximation}
+\profref{Math-ML}{2--3}
+
+
+Given observations \( D = \set{(\bx_i, y_i)}_{i=1}^{n} \) from an input (domain) set \( \calX \) and an output (range) set \( \calY \), assume there is an unknown \( f: \calX \to \calY \) with \( f(\bx_i) = y_i \). Learning means: start from an initial guess for \( f \) and \emph{refine} it using \( D \).
+
+\paragraph{Deterministic framework.} Derive \( f \) from first principles. Example: \( \bx_i \) is a \( p \times q \) chest X-ray (a point of \( \R^{pq} \)), \( y_i \in \set{0, 1} \) is diseased / benign. No tractable physics gives \( f \).
+
+\paragraph{Probabilistic framework.} Treat inputs and labels as \kl{random variables} on a common probability space and the data as \( D \iid p_{XY} \) (independent \emph{across datapoints}, not across the coordinates of one datapoint). Then:
+
+\begin{examtip}[The fundamental problem of machine learning]
+    Given samples from an unknown distribution, \emph{estimate the distribution} (or a conditional of it), or \emph{learn to sample} from it.
+    \begin{itemize}
+        \item Classification / regression: estimate \( p_{Y \mid X} \).
+        \item Generative modelling: estimate \( p_X \) (or \( p_{X \mid Y} \)) and sample from it.
+        \item Representation learning: estimate a latent posterior \( p(\bz \mid \bx) \).
+    \end{itemize}
+\end{examtip}
+
+\section{The three-step recipe}\label{sec:recipe}
+
+Almost every method in these notes instantiates the same recipe.
+\begin{enumerate}
+    \item \textbf{Model}: a parametric family \( p_\theta \) (a Gaussian, a mixture, a neural network that outputs parameters or samples).
+    \item \textbf{Divergence}: a discrepancy \( D(p_X \,\|\, p_\theta) \geq 0 \) that vanishes iff \( p_\theta = p_X \) (\kl{KL divergence}, an \kl{f-divergence}, the \kl{Wasserstein distance}, a regression loss).
+    \item \textbf{Optimisation}: \( \theta^* = \argmin_\theta D(p_X \,\|\, p_\theta) \), estimated from samples (\kl{law of large numbers}) and solved by \kl{stochastic gradient descent}.
+\end{enumerate}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+        \node[block, fill=gray!10] (data) {data \\ \( D \iid p_X \)};
+        \node[block, right=of data, fill=cyan!8] (model) {model \( p_\theta \) \\ \scriptsize (density, sampler, or posterior)};
+        \node[block, right=of model, fill=orange!10] (div) {divergence \\ \( D(p_X \| p_\theta) \)};
+        \node[block, right=of div, fill=green!8] (opt) {optimise \\ \( \theta^* = \argmin_\theta \)};
+        \node[block, below=of opt, fill=violet!8] (use) {use: sample, \\ score, embed};
+        \draw[flow] (data) -- (model);
+        \draw[flow] (model) -- (div);
+        \draw[flow] (div) -- (opt);
+        \draw[flow] (opt) -- (use);
+        \draw[flow, dashed] (opt.north) to[bend right=20] node[above, lab]{gradient steps} (model.north);
+    \end{tikzpicture}
+\end{center}
+
+\section{Map of the course}
+
+\begin{center}
+    \begin{tikzpicture}[
+        fam/.style={block, minimum width=2.7cm, font=\small},
+        grp/.style={draw, dashed, rounded corners, inner sep=6pt},
+    ]
+        \node[fam, fill=gray!10] (prob) at (0,0) {probability \& \\ information theory};
+        \node[fam, fill=gray!10] (opt) at (4.2,0) {optimisation};
+        \node[fam, fill=gray!10] (slt) at (8.4,0) {statistical learning \\ (MLE, ERM, MAP)};
+        \node[fam, fill=yellow!10] (cml) at (12.6,0) {classical ML \\ (SVM, NN, trees)};
+        \node[fam, fill=blue!8] (lvm) at (0,-2.0) {LVMs, EM, ELBO};
+        \node[fam, fill=blue!8] (vae) at (4.2,-2.0) {VAE, VQ-VAE};
+        \node[fam, fill=blue!8] (ddpm) at (8.4,-2.0) {diffusion \\ (DDPM, DDIM, score)};
+        \node[fam, fill=green!8] (fm) at (12.6,-2.0) {flow matching};
+        \node[fam, fill=red!8] (vdm) at (0,-4.0) {\( f \)-divergences, VDM};
+        \node[fam, fill=red!8] (gan) at (4.2,-4.0) {GAN, WGAN, BiGAN};
+        \node[fam, fill=green!8] (nf) at (12.6,-4.0) {normalising flows};
+        \node[fam, fill=yellow!12] (ar) at (0,-6.0) {AR models, \\ transformers};
+        \node[fam, fill=orange!10] (rl) at (4.2,-6.0) {RL alignment \\ (PPO, DPO, GRPO)};
+        \node[fam, fill=yellow!12] (ssm) at (8.4,-6.0) {SSMs \\ (S4, S5, Mamba)};
+        \draw[flow, gray] (prob) -- (opt); \draw[flow, gray] (opt) -- (slt); \draw[flow, gray] (slt) -- (cml);
+        \draw[flow, gray] (prob) -- (lvm); \draw[flow, gray] (lvm) -- node[above, lab]{amortise} (vae);
+        \draw[flow, gray] (vae) -- node[above, lab]{hierarchical} (ddpm); \draw[flow, gray] (ddpm) -- node[above, lab]{ODE view} (fm);
+        \draw[flow, gray] (prob) to[bend right=40] (vdm); \draw[flow, gray] (vdm) -- (gan);
+        \draw[flow, gray] (nf) -- node[right, lab]{continuous} (fm);
+        \draw[flow, gray] (ar) -- node[above, lab]{align} (rl); \draw[flow, gray] (ar) to[bend right=15] node[below, lab]{linear recurrence} (ssm);
+        \draw[flow, gray] (gan) -- node[right, lab]{critic \( \to \) value} (rl);
+    \end{tikzpicture}
+\end{center}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lllll@{}}
+        \toprule
+        Family & What is learnt & Divergence / objective & Sampling & Likelihood \\
+        \midrule
+        GAN & sampler \( g_\theta(\bz) \) & JSD / \( f \)-div / \( W_1 \) (via a critic) & 1 pass & implicit \\
+        VAE & encoder + decoder & \kl{ELBO} (\( \approx \) KL) & 1 pass & lower bound \\
+        Diffusion & denoiser / score & ELBO \( \to \) noise regression & \( \sim 10^3 \) steps & lower bound \\
+        Flow matching & vector field & velocity regression & \( \sim 10 \) ODE steps & via ODE \\
+        Normalising flow & invertible map & exact NLL (KL) & 1 inverse pass & exact \\
+        AR / transformer & next-token conditionals & cross-entropy (KL) & \( T \) steps & exact \\
+        SSM & linear recurrence & cross-entropy & recurrent & exact \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{summary}
+    ML = estimate an unknown distribution from samples. Recipe: model \( p_\theta \), divergence \( D(p_X \| p_\theta) \), optimise. The course is a tour of choices for the model (implicit sampler, latent variable model, Markov chain, ODE, autoregressive factorisation, linear recurrence) and for the divergence (KL / ELBO, \( f \)-divergences, Wasserstein, regression surrogates).
+\end{summary}

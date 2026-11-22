@@ -1,1 +1,114 @@
-%%% References
+%% references.bib -- papers, books, lecture notes and blogs used in these notes.
+
+%% ----------------------------------------------------------------- books
+@book{bishop2006prml, author={Christopher M. Bishop}, title={Pattern Recognition and Machine Learning}, publisher={Springer}, year={2006}}
+@book{bishop2024deep, author={Christopher M. Bishop and Hugh Bishop}, title={Deep Learning: Foundations and Concepts}, publisher={Springer}, year={2024}, url={https://www.bishopbook.com}}
+@book{goodfellow2016deep, author={Ian Goodfellow and Yoshua Bengio and Aaron Courville}, title={Deep Learning}, publisher={MIT Press}, year={2016}, url={https://www.deeplearningbook.org}}
+@book{murphy2022pml1, author={Kevin P. Murphy}, title={Probabilistic Machine Learning: An Introduction}, publisher={MIT Press}, year={2022}, url={https://probml.github.io/pml-book/book1.html}}
+@book{murphy2023pml2, author={Kevin P. Murphy}, title={Probabilistic Machine Learning: Advanced Topics}, publisher={MIT Press}, year={2023}, url={https://probml.github.io/pml-book/book2.html}}
+@book{prince2023udl, author={Simon J. D. Prince}, title={Understanding Deep Learning}, publisher={MIT Press}, year={2023}, url={https://udlbook.github.io/udlbook/}}
+@book{shalev2014uml, author={Shai Shalev-Shwartz and Shai Ben-David}, title={Understanding Machine Learning: From Theory to Algorithms}, publisher={Cambridge University Press}, year={2014}}
+@book{cover2006elements, author={Thomas M. Cover and Joy A. Thomas}, title={Elements of Information Theory}, edition={2}, publisher={Wiley}, year={2006}}
+@book{billingsley1995probability, author={Patrick Billingsley}, title={Probability and Measure}, edition={3}, publisher={Wiley}, year={1995}}
+@book{grimmett2020probability, author={Geoffrey Grimmett and David Stirzaker}, title={Probability and Random Processes}, edition={4}, publisher={Oxford University Press}, year={2020}}
+@book{boyd2004convex, author={Stephen Boyd and Lieven Vandenberghe}, title={Convex Optimization}, publisher={Cambridge University Press}, year={2004}, url={https://web.stanford.edu/~boyd/cvxbook/}}
+@misc{petersen2012matrix, author={Kaare B. Petersen and Michael S. Pedersen}, title={The Matrix Cookbook}, year={2012}, url={https://www.math.uwaterloo.ca/~hwolkowi/matrixcookbook.pdf}}
+@book{villani2009optimal, author={C{\'e}dric Villani}, title={Optimal Transport: Old and New}, publisher={Springer}, year={2009}}
+@book{sutton2018rl, author={Richard S. Sutton and Andrew G. Barto}, title={Reinforcement Learning: An Introduction}, edition={2}, publisher={MIT Press}, year={2018}, url={http://incompleteideas.net/book/the-book-2nd.html}}
+@book{hastie2009esl, author={Trevor Hastie and Robert Tibshirani and Jerome Friedman}, title={The Elements of Statistical Learning}, edition={2}, publisher={Springer}, year={2009}}
+
+%% ----------------------------------------------------------------- lecture notes, tutorials, blogs
+@misc{holderrieth2025flow, author={Peter Holderrieth and Ezra Erives}, title={An Introduction to Flow Matching and Diffusion Models}, note={MIT 6.S184 lecture notes, arXiv:2506.02070}, year={2025}, url={https://diffusion.csail.mit.edu}}
+@misc{lipman2024flowguide, author={Yaron Lipman and Marton Havasi and Peter Holderrieth and Neta Shaul and Matt Le and Brian Karrer and Ricky T. Q. Chen and David Lopez-Paz and Heli Ben-Hamu and Itai Gat}, title={Flow Matching Guide and Code}, note={arXiv:2412.06264}, year={2024}, url={https://arxiv.org/abs/2412.06264}}
+@misc{luo2022understanding, author={Calvin Luo}, title={Understanding Diffusion Models: A Unified Perspective}, note={arXiv:2208.11970}, year={2022}, url={https://arxiv.org/abs/2208.11970}}
+@misc{weng2021diffusion, author={Lilian Weng}, title={What are Diffusion Models?}, howpublished={Lil'Log blog}, year={2021}, url={https://lilianweng.github.io/posts/2021-07-11-diffusion-models/}}
+@misc{weng2017gan, author={Lilian Weng}, title={From GAN to WGAN}, howpublished={Lil'Log blog}, year={2017}, url={https://lilianweng.github.io/posts/2017-08-20-gan/}}
+@misc{weng2018vae, author={Lilian Weng}, title={From Autoencoder to Beta-VAE}, howpublished={Lil'Log blog}, year={2018}, url={https://lilianweng.github.io/posts/2018-08-12-vae/}}
+@misc{weng2018pg, author={Lilian Weng}, title={Policy Gradient Algorithms}, howpublished={Lil'Log blog}, year={2018}, url={https://lilianweng.github.io/posts/2018-04-08-policy-gradient/}}
+@misc{song2021blog, author={Yang Song}, title={Generative Modeling by Estimating Gradients of the Data Distribution}, howpublished={blog}, year={2021}, url={https://yang-song.net/blog/2021/score/}}
+@misc{rush2018annotated, author={Alexander Rush and others}, title={The Annotated Transformer}, howpublished={Harvard NLP}, year={2018}, url={https://nlp.seas.harvard.edu/annotated-transformer/}}
+@misc{rush2022annotateds4, author={Sasha Rush and Sidd Karamcheti}, title={The Annotated {S4}}, year={2022}, url={https://srush.github.io/annotated-s4/}}
+@misc{fjelde2024flow, author={Tor Fjelde and Emile Mathieu and Vincent Dutordoir}, title={An Introduction to Flow Matching}, howpublished={Cambridge MLG blog}, year={2024}, url={https://mlg.eng.cam.ac.uk/blog/2024/01/20/flow-matching.html}}
+@misc{kingma2019intro, author={Diederik P. Kingma and Max Welling}, title={An Introduction to Variational Autoencoders}, note={arXiv:1906.02691}, year={2019}, url={https://arxiv.org/abs/1906.02691}}
+
+%% ----------------------------------------------------------------- adversarial
+@inproceedings{goodfellow2014gan, author={Ian Goodfellow and others}, title={Generative Adversarial Nets}, booktitle={NeurIPS}, year={2014}, note={arXiv:1406.2661}}
+@inproceedings{nowozin2016fgan, author={Sebastian Nowozin and Botond Cseke and Ryota Tomioka}, title={f-{GAN}: Training Generative Neural Samplers using Variational Divergence Minimization}, booktitle={NeurIPS}, year={2016}, note={arXiv:1606.00709}}
+@inproceedings{arjovsky2017principled, author={Martin Arjovsky and L{\'e}on Bottou}, title={Towards Principled Methods for Training Generative Adversarial Networks}, booktitle={ICLR}, year={2017}, note={arXiv:1701.04862}}
+@inproceedings{arjovsky2017wgan, author={Martin Arjovsky and Soumith Chintala and L{\'e}on Bottou}, title={Wasserstein Generative Adversarial Networks}, booktitle={ICML}, year={2017}, note={arXiv:1701.07875}}
+@inproceedings{gulrajani2017wgangp, author={Ishaan Gulrajani and others}, title={Improved Training of {W}asserstein {GAN}s}, booktitle={NeurIPS}, year={2017}, note={arXiv:1704.00028}}
+@inproceedings{radford2016dcgan, author={Alec Radford and Luke Metz and Soumith Chintala}, title={Unsupervised Representation Learning with Deep Convolutional Generative Adversarial Networks}, booktitle={ICLR}, year={2016}, note={arXiv:1511.06434}}
+@misc{mirza2014cgan, author={Mehdi Mirza and Simon Osindero}, title={Conditional Generative Adversarial Nets}, note={arXiv:1411.1784}, year={2014}}
+@inproceedings{donahue2017bigan, author={Jeff Donahue and Philipp Kr{\"a}henb{\"u}hl and Trevor Darrell}, title={Adversarial Feature Learning}, booktitle={ICLR}, year={2017}, note={arXiv:1605.09782}}
+@article{ganin2016dann, author={Yaroslav Ganin and others}, title={Domain-Adversarial Training of Neural Networks}, journal={JMLR}, year={2016}, note={arXiv:1505.07818}}
+@inproceedings{heusel2017fid, author={Martin Heusel and others}, title={{GAN}s Trained by a Two Time-Scale Update Rule Converge to a Local {N}ash Equilibrium}, booktitle={NeurIPS}, year={2017}, note={arXiv:1706.08500}}
+
+%% ----------------------------------------------------------------- latent variable models
+@article{dempster1977em, author={A. P. Dempster and N. M. Laird and D. B. Rubin}, title={Maximum Likelihood from Incomplete Data via the {EM} Algorithm}, journal={J. Royal Statistical Society B}, year={1977}}
+@inproceedings{kingma2014vae, author={Diederik P. Kingma and Max Welling}, title={Auto-Encoding Variational {B}ayes}, booktitle={ICLR}, year={2014}, note={arXiv:1312.6114}}
+@inproceedings{higgins2017betavae, author={Irina Higgins and others}, title={beta-{VAE}: Learning Basic Visual Concepts with a Constrained Variational Framework}, booktitle={ICLR}, year={2017}}
+@inproceedings{tomczak2018vampprior, author={Jakub Tomczak and Max Welling}, title={{VAE} with a {VampPrior}}, booktitle={AISTATS}, year={2018}, note={arXiv:1705.07120}}
+@inproceedings{oord2017vqvae, author={Aaron van den Oord and Oriol Vinyals and Koray Kavukcuoglu}, title={Neural Discrete Representation Learning}, booktitle={NeurIPS}, year={2017}, note={arXiv:1711.00937}}
+
+%% ----------------------------------------------------------------- diffusion
+@inproceedings{sohl2015deep, author={Jascha Sohl-Dickstein and others}, title={Deep Unsupervised Learning using Nonequilibrium Thermodynamics}, booktitle={ICML}, year={2015}, note={arXiv:1503.03585}}
+@inproceedings{ho2020ddpm, author={Jonathan Ho and Ajay Jain and Pieter Abbeel}, title={Denoising Diffusion Probabilistic Models}, booktitle={NeurIPS}, year={2020}, note={arXiv:2006.11239}}
+@inproceedings{song2021ddim, author={Jiaming Song and Chenlin Meng and Stefano Ermon}, title={Denoising Diffusion Implicit Models}, booktitle={ICLR}, year={2021}, note={arXiv:2010.02502}}
+@inproceedings{song2021sde, author={Yang Song and others}, title={Score-Based Generative Modeling through Stochastic Differential Equations}, booktitle={ICLR}, year={2021}, note={arXiv:2011.13456}}
+@inproceedings{dhariwal2021beat, author={Prafulla Dhariwal and Alex Nichol}, title={Diffusion Models Beat {GAN}s on Image Synthesis}, booktitle={NeurIPS}, year={2021}, note={arXiv:2105.05233}}
+@misc{ho2022cfg, author={Jonathan Ho and Tim Salimans}, title={Classifier-Free Diffusion Guidance}, note={arXiv:2207.12598}, year={2022}}
+@inproceedings{rombach2022ldm, author={Robin Rombach and others}, title={High-Resolution Image Synthesis with Latent Diffusion Models}, booktitle={CVPR}, year={2022}, note={arXiv:2112.10752}}
+@article{efron2011tweedie, author={Bradley Efron}, title={{T}weedie's Formula and Selection Bias}, journal={J. American Statistical Association}, year={2011}}
+@article{vincent2011dsm, author={Pascal Vincent}, title={A Connection Between Score Matching and Denoising Autoencoders}, journal={Neural Computation}, year={2011}}
+
+%% ----------------------------------------------------------------- flows
+@inproceedings{lipman2023fm, author={Yaron Lipman and others}, title={Flow Matching for Generative Modeling}, booktitle={ICLR}, year={2023}, note={arXiv:2210.02747}}
+@inproceedings{liu2023rectified, author={Xingchao Liu and Chengyue Gong and Qiang Liu}, title={Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow}, booktitle={ICLR}, year={2023}, note={arXiv:2209.03003}}
+@inproceedings{albergo2023interpolants, author={Michael S. Albergo and Eric Vanden-Eijnden}, title={Building Normalizing Flows with Stochastic Interpolants}, booktitle={ICLR}, year={2023}, note={arXiv:2209.15571}}
+@inproceedings{esser2024sd3, author={Patrick Esser and others}, title={Scaling Rectified Flow Transformers for High-Resolution Image Synthesis}, booktitle={ICML}, year={2024}, note={arXiv:2403.03206}}
+@inproceedings{dinh2015nice, author={Laurent Dinh and David Krueger and Yoshua Bengio}, title={{NICE}: Non-linear Independent Components Estimation}, booktitle={ICLR Workshop}, year={2015}, note={arXiv:1410.8516}}
+@inproceedings{dinh2017realnvp, author={Laurent Dinh and Jascha Sohl-Dickstein and Samy Bengio}, title={Density Estimation using Real {NVP}}, booktitle={ICLR}, year={2017}, note={arXiv:1605.08803}}
+@article{papamakarios2021nf, author={George Papamakarios and others}, title={Normalizing Flows for Probabilistic Modeling and Inference}, journal={JMLR}, year={2021}, note={arXiv:1912.02762}}
+@inproceedings{chen2018neuralode, author={Ricky T. Q. Chen and others}, title={Neural Ordinary Differential Equations}, booktitle={NeurIPS}, year={2018}, note={arXiv:1806.07366}}
+
+%% ----------------------------------------------------------------- autoregressive / transformers
+@inproceedings{vaswani2017attention, author={Ashish Vaswani and others}, title={Attention Is All You Need}, booktitle={NeurIPS}, year={2017}, note={arXiv:1706.03762}}
+@article{uria2016nade, author={Benigno Uria and others}, title={Neural Autoregressive Distribution Estimation}, journal={JMLR}, year={2016}, note={arXiv:1605.02226}}
+@inproceedings{oord2016pixelrnn, author={Aaron van den Oord and Nal Kalchbrenner and Koray Kavukcuoglu}, title={Pixel Recurrent Neural Networks}, booktitle={ICML}, year={2016}, note={arXiv:1601.06759}}
+@inproceedings{holtzman2020nucleus, author={Ari Holtzman and others}, title={The Curious Case of Neural Text Degeneration}, booktitle={ICLR}, year={2020}, note={arXiv:1904.09751}}
+@article{hochreiter1997lstm, author={Sepp Hochreiter and J{\"u}rgen Schmidhuber}, title={Long Short-Term Memory}, journal={Neural Computation}, year={1997}}
+@inproceedings{he2016resnet, author={Kaiming He and others}, title={Deep Residual Learning for Image Recognition}, booktitle={CVPR}, year={2016}, note={arXiv:1512.03385}}
+@misc{ba2016layernorm, author={Jimmy Lei Ba and Jamie Ryan Kiros and Geoffrey E. Hinton}, title={Layer Normalization}, note={arXiv:1607.06450}, year={2016}}
+@inproceedings{ioffe2015bn, author={Sergey Ioffe and Christian Szegedy}, title={Batch Normalization}, booktitle={ICML}, year={2015}, note={arXiv:1502.03167}}
+@inproceedings{kingma2015adam, author={Diederik P. Kingma and Jimmy Ba}, title={Adam: A Method for Stochastic Optimization}, booktitle={ICLR}, year={2015}, note={arXiv:1412.6980}}
+@misc{hinton2015distill, author={Geoffrey Hinton and Oriol Vinyals and Jeff Dean}, title={Distilling the Knowledge in a Neural Network}, note={arXiv:1503.02531}, year={2015}}
+@article{cybenko1989uat, author={George Cybenko}, title={Approximation by Superpositions of a Sigmoidal Function}, journal={Mathematics of Control, Signals and Systems}, year={1989}}
+
+%% ----------------------------------------------------------------- RL and alignment
+@article{williams1992reinforce, author={Ronald J. Williams}, title={Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning}, journal={Machine Learning}, year={1992}}
+@inproceedings{schulman2015trpo, author={John Schulman and others}, title={Trust Region Policy Optimization}, booktitle={ICML}, year={2015}, note={arXiv:1502.05477}}
+@misc{schulman2017ppo, author={John Schulman and others}, title={Proximal Policy Optimization Algorithms}, note={arXiv:1707.06347}, year={2017}}
+@inproceedings{ouyang2022instructgpt, author={Long Ouyang and others}, title={Training Language Models to Follow Instructions with Human Feedback}, booktitle={NeurIPS}, year={2022}, note={arXiv:2203.02155}}
+@inproceedings{rafailov2023dpo, author={Rafael Rafailov and others}, title={Direct Preference Optimization: Your Language Model is Secretly a Reward Model}, booktitle={NeurIPS}, year={2023}, note={arXiv:2305.18290}}
+@misc{shao2024grpo, author={Zhihong Shao and others}, title={{DeepSeekMath}: Pushing the Limits of Mathematical Reasoning in Open Language Models}, note={arXiv:2402.03300 (introduces GRPO)}, year={2024}}
+@article{bradley1952rank, author={Ralph A. Bradley and Milton E. Terry}, title={Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons}, journal={Biometrika}, year={1952}}
+
+%% ----------------------------------------------------------------- state-space models
+@inproceedings{gu2020hippo, author={Albert Gu and others}, title={{HiPPO}: Recurrent Memory with Optimal Polynomial Projections}, booktitle={NeurIPS}, year={2020}, note={arXiv:2008.07669}}
+@inproceedings{gu2022s4, author={Albert Gu and Karan Goel and Christopher R{\'e}}, title={Efficiently Modeling Long Sequences with Structured State Spaces}, booktitle={ICLR}, year={2022}, note={arXiv:2111.00396}}
+@inproceedings{smith2023s5, author={Jimmy T. H. Smith and Andrew Warrington and Scott W. Linderman}, title={Simplified State Space Layers for Sequence Modeling}, booktitle={ICLR}, year={2023}, note={arXiv:2208.04933}}
+@misc{gu2023mamba, author={Albert Gu and Tri Dao}, title={Mamba: Linear-Time Sequence Modeling with Selective State Spaces}, note={arXiv:2312.00752}, year={2023}}
+
+%% ----------------------------------------------------------------- self-supervised / classical
+@inproceedings{gutmann2010nce, author={Michael Gutmann and Aapo Hyv{\"a}rinen}, title={Noise-Contrastive Estimation: A New Estimation Principle for Unnormalized Statistical Models}, booktitle={AISTATS}, year={2010}}
+@misc{oord2018cpc, author={Aaron van den Oord and Yazhe Li and Oriol Vinyals}, title={Representation Learning with Contrastive Predictive Coding}, note={arXiv:1807.03748 (InfoNCE)}, year={2018}}
+@inproceedings{chen2020simclr, author={Ting Chen and others}, title={A Simple Framework for Contrastive Learning of Visual Representations}, booktitle={ICML}, year={2020}, note={arXiv:2002.05709}}
+@inproceedings{assran2023ijepa, author={Mahmoud Assran and others}, title={Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture}, booktitle={CVPR}, year={2023}, note={arXiv:2301.08243}}
+@article{cortes1995svm, author={Corinna Cortes and Vladimir Vapnik}, title={Support-Vector Networks}, journal={Machine Learning}, year={1995}}
+@article{freund1997adaboost, author={Yoav Freund and Robert E. Schapire}, title={A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting}, journal={J. Computer and System Sciences}, year={1997}}
+@article{friedman2001gbm, author={Jerome H. Friedman}, title={Greedy Function Approximation: A Gradient Boosting Machine}, journal={Annals of Statistics}, year={2001}}
+@article{breiman2001rf, author={Leo Breiman}, title={Random Forests}, journal={Machine Learning}, year={2001}}
+
+%% ----------------------------------------------------------------- course notes
+@misc{prof2026genai, author={{Course instructor}}, title={Generative {AI} -- handwritten lecture notes (GenAI-IITM)}, note={E9233 reference notes, 154 pp.}, year={2026}}
+@misc{prof2026mathml, author={{Course instructor}}, title={Mathematics of {ML} -- handwritten lecture notes (Math-ML)}, note={E9233 reference notes, 146 pp.}, year={2026}}
