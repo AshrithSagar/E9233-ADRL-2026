@@ -1,0 +1,277 @@
+%% reasoning-agents.tex
+
+\chapter{Reasoning, tools and agents}\label{chap:agents}
+
+\begin{intuition}[Big picture]
+    A pretrained, aligned LLM is a conditional distribution \( \pi(y \mid x) \).
+
+    Three ways to get more out of it without making it bigger:
+    \begin{enumerate}
+        \item \textbf{Think longer}: generate intermediate reasoning before the answer (chain of thought), sample many and vote or verify, search over partial solutions, or train long reasoning in with RL (DeepSeek-R1).
+        \item \textbf{Use the world}: retrieve documents (RAG), call tools and APIs (Toolformer, Gorilla), and act in an environment while reasoning (ReAct).
+        \item \textbf{Loop and collaborate}: keep memories, reflect on failures, build skill libraries, and let several LLM agents debate or play roles.
+    \end{enumerate}
+\end{intuition}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.5cm and 0.6cm, every node/.style={font=\scriptsize}]
+        \node[block, fill=blue!8] (llm) {LLM policy \( \pi(y \mid x) \)};
+        \node[block, fill=orange!12, left=1.4cm of llm] (think) {reasoning \\ CoT, self-consistency, ToT, R1};
+        \node[block, fill=green!10, right=1.4cm of llm] (tools) {tools \\ RAG, Toolformer, Gorilla};
+        \node[block, fill=violet!10, below=0.9cm of llm] (env) {environment \\ ReAct, Voyager};
+        \node[block, fill=gray!10, above=0.9cm of llm] (mem) {memory \& reflection \\ Reflexion, Generative Agents};
+        \node[block, fill=cyan!8, below=0.9cm of think] (multi) {multi-agent \\ debate, AutoGen, MetaGPT};
+        \draw[flow, <->] (think) -- (llm); \draw[flow, <->] (tools) -- (llm); \draw[flow, <->] (env) -- (llm); \draw[flow, <->] (mem) -- (llm); \draw[flow, <->] (multi) -- (llm);
+    \end{tikzpicture}
+\end{center}
+
+\section{Chain of thought and test-time compute}\label{sec:test-time}
+
+\begin{paper}{Chain-of-Thought Prompting Elicits Reasoning in Large Language Models (2022)}{wei2022cot}
+    Put a few exemplars of the form (question, step-by-step rationale, answer) in the prompt.
+
+    The model then writes its own rationale before answering.
+
+    On arithmetic, commonsense and symbolic benchmarks this gives large gains, e.g.\ PaLM 540B reached state of the art on GSM8K.
+
+    The benefit is \emph{emergent}: it appears only at roughly 100B parameters and can hurt smaller models. ``Let's think step by step'' works zero-shot \citep{kojima2022zeroshot}.
+\end{paper}
+
+\begin{intuition}[Why intermediate tokens help]
+    Treat the rationale \( z \) as a latent variable: \( p(a \mid x) = \sum_zp(z \mid x)p(a \mid x, z) \).
+
+    Each generated token is one more fixed-depth forward pass, so a rationale buys serial computation that a single answer token cannot have; the rationale is also a scratchpad that stores intermediate results.
+
+    \textbf{Self-consistency} \citep{wang2023selfconsistency}: sample several rationales and take a majority vote over answers.
+
+    This is a Monte Carlo approximation of \( \argmax_a\sum_zp(z, a \mid x) \), which marginalises the latent instead of trusting one greedy path.
+\end{intuition}
+
+\begin{paper}{Scaling LLM Test-Time Compute Optimally Can Be More Effective than Scaling Model Parameters (2024)}{snell2024testtime}
+    Two ways to spend inference compute:
+    \begin{itemize}
+        \item \textbf{search against a verifier}: sample many solutions or steps and pick with a process reward model (PRM) that scores each step (best-of-\( N \), beam search, lookahead);
+        \item \textbf{refine the proposal distribution}: the model sequentially revises its own previous answers.
+    \end{itemize}
+    Which works best depends on question difficulty: revisions help on easy questions, search on hard ones.
+
+    A \emph{compute-optimal} strategy that picks the method per difficulty is about 4\( \times \) more efficient than best-of-\( N \), and at matched FLOPs a small model with test-time compute can beat a 14\( \times \) larger model on problems where the small model has non-trivial success.
+\end{paper}
+
+\begin{proposition}{Best-of-\( N \) with a perfect verifier}{best-of-n}
+    If a single sample is correct with probability \( p \) and a verifier recognises correct answers, best-of-\( N \) succeeds with probability \( 1 - (1 - p)^N \): coverage grows quickly when \( p \) is not tiny, and the bottleneck becomes the verifier.
+\end{proposition}
+\begin{proof}
+    The \( N \) samples are independent, so all fail with probability \( (1 - p)^N \).
+\end{proof}
+
+\section{Reinforcement learning for reasoning: DeepSeek-R1}
+
+\begin{paper}{DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning (2025)}{deepseek2025r1}
+    \textbf{R1-Zero}: start from the base model (no SFT) and run GRPO \psecref{sec:grpo} with rule-based rewards only: an \emph{accuracy} reward (the answer checks out, or the code passes tests) and a \emph{format} reward (reasoning inside \texttt{<think>} tags).
+
+    No neural reward model, to avoid reward hacking.
+
+    Emergent behaviour: response length grows steadily over training, and the model learns to re-check and backtrack (the ``aha moment'').
+
+    AIME 2024 pass@1 rose from 15.6\% to 71\% (86.7\% with majority voting).
+
+    Problems: poor readability and language mixing.
+
+    \textbf{R1}: (i) cold-start SFT on a few thousand long chain-of-thought examples; (ii) reasoning-oriented GRPO with an added language-consistency reward; (iii) rejection sampling to build about 800k SFT samples (reasoning and general); (iv) a final RL stage for helpfulness and harmlessness.
+
+    Performance comparable to OpenAI-o1 on reasoning benchmarks.
+
+    \textbf{Distillation}: fine-tuning small dense models (1.5B--70B) on R1's outputs beats running RL on those small models directly.
+\end{paper}
+
+\begin{examtip}[Connecting to the alignment chapter]
+    R1 is RLVR \psecref{sec:rm}: the verifier plays the reward model, GRPO removes the critic, and the KL to a reference keeps the policy fluent.
+
+    Zero-advantage groups \ppropref{prop:grpo-groups} explain why curricula of medium-difficulty problems matter.
+\end{examtip}
+
+\section{Learning from AI feedback}
+
+\begin{paper}{Constitutional AI: Harmlessness from AI Feedback (2022)}{bai2022constitutional}
+    Replace human harmlessness labels by a short list of natural-language principles, the \emph{constitution}.
+    \begin{enumerate}
+        \item \textbf{Supervised stage (SL-CAI)}: sample responses to harmful prompts from a helpful-only model, ask the model to critique each response against a randomly drawn principle and revise it, repeat, and fine-tune on the revisions.
+        \item \textbf{RL stage (RL-CAI)}: the model compares pairs of responses according to a principle; these AI preferences train a preference model, which is the reward for RL.
+
+        This is \intro{RLAIF}\origin{bai2022constitutional}.
+    \end{enumerate}
+    The result is less evasive and more harmless than RLHF with human harmlessness labels, and chain-of-thought in the feedback step makes the judgments more transparent.
+\end{paper}
+
+\section{Retrieval and tools}
+
+\begin{paper}{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (2020)}{lewis2020rag}
+    Combine a parametric generator (BART) with non-parametric memory: a dense retriever \( p_\eta(d \mid x) \propto\exp(E_d(d)^\top E_q(x)) \) (DPR) over a Wikipedia index.
+
+    Retrieve the top-\( k \) passages and marginalise over them:
+    \begin{align*}
+        \text{RAG-Sequence:}\quad & p(y \mid x) \approx \sum_{d \in \text{top-}k}p_\eta(d \mid x)\prod_ip_\theta(y_i \mid x, d, y_{<i}), \\
+        \text{RAG-Token:}\quad & p(y \mid x) \approx \prod_i\sum_{d \in \text{top-}k}p_\eta(d \mid x)\,p_\theta(y_i \mid x, d, y_{<i}) .
+    \end{align*}
+    Retriever query encoder and generator are trained end to end with the document latent marginalised out (an EM-like latent-variable model, \S\ref{sec:lvm}).
+
+    Knowledge can be updated by swapping the index; outputs are more factual and specific than parametric-only models.
+\end{paper}
+
+\begin{paper}{Toolformer: Language Models Can Teach Themselves to Use Tools (2023)}{schick2023toolformer}
+    Self-supervised tool learning:
+    \begin{enumerate}
+        \item With a few demonstrations, prompt the model to insert candidate API calls \texttt{[QA(...)]}, \texttt{[Calculator(...)]}, \texttt{[Calendar()]}, \ldots{} into plain text.
+        \item Execute them and keep a call only if inserting the call and its result reduces the loss on the following tokens by at least a threshold:
+        \(
+            L_i^- - L_i^+ \geq \tau_f
+        \),
+        where \( L_i^+ \) is the weighted loss with call and result, and \( L_i^- \) the minimum of the loss with no call and with the call but no result.
+        \item Fine-tune on the filtered text.
+    \end{enumerate}
+    The model learns when and how to call tools; a 6.7B GPT-J with tools beat the much larger GPT-3 on several zero-shot tasks.
+\end{paper}
+
+\begin{paper}{Gorilla: Large Language Model Connected with Massive APIs (2023)}{patil2023gorilla}
+    Fine-tune LLaMA on instruction--API-call pairs built from documentation of over 1,600 ML APIs (TorchHub, TensorFlow Hub, HuggingFace), with \emph{retriever-aware training}: the prompt includes retrieved documentation, so the model learns to read it, and adapts when APIs change at test time.
+
+    Evaluated on APIBench by matching abstract syntax trees of generated calls, which also measures \emph{hallucinated} APIs; Gorilla surpasses GPT-4 on call accuracy with fewer hallucinations.
+\end{paper}
+
+\section{Reasoning while acting}
+
+\begin{paper}{ReAct: Synergizing Reasoning and Acting in Language Models (2022)}{yao2023react}
+    Interleave free-text \emph{thoughts} with \emph{actions} on an environment and the returned \emph{observations}:
+    \begin{center}
+        \small
+        Thought \( \to \) Action (e.g.\ \texttt{search[...]}) \( \to \) Observation \( \to \) Thought \( \to \cdots \to \) Answer.
+    \end{center}
+    Reasoning plans and tracks the task; acting grounds the reasoning in retrieved facts, reducing hallucination compared with chain-of-thought alone (HotpotQA, FEVER), and beating imitation and RL baselines on ALFWorld and WebShop with one or two in-context examples.
+\end{paper}
+
+\begin{algorithm}[H]
+    \caption{A ReAct agent loop}
+    \( h \gets \) task description\;
+    \Repeat{action is \texttt{finish} or budget exhausted}{
+        \( t \gets \mathrm{LLM}(h) \) \tcp*{thought}
+        \( a \gets \mathrm{LLM}(h, t) \) \tcp*{action, e.g. a tool call}
+        \( o \gets \mathrm{Env}(a) \) \tcp*{observation}
+        \( h \gets h \oplus (t, a, o) \)\;
+    }
+\end{algorithm}
+
+\begin{paper}{Tree of Thoughts: Deliberate Problem Solving with Large Language Models (2023)}{yao2023tot}
+    Generalise chain of thought from a single path to a search tree whose nodes are partial solutions (``thoughts'').
+
+    The LLM both \emph{proposes} next thoughts and \emph{evaluates} states (e.g.\ ``sure / likely / impossible'' votes); a search algorithm (BFS with beam width \( b \), or DFS with backtracking) explores the tree.
+
+    Game of 24: 4\% success with chain of thought vs 74\% with ToT (GPT-4).
+\end{paper}
+
+\section{Memory, reflection and lifelong agents}
+
+\begin{paper}{Reflexion: Language Agents with Verbal Reinforcement Learning (2023)}{shinn2023reflexion}
+    After a failed episode, the agent writes a natural-language \emph{reflection} on what went wrong, stores it in an episodic memory, and conditions the next attempt on it.
+
+    The ``reinforcement'' is verbal: no weights change; the feedback signal (unit tests, environment success, heuristics) is turned into text.
+
+    91\% pass@1 on HumanEval (GPT-4 alone: 80\%), and gains on ALFWorld and HotpotQA.
+\end{paper}
+
+\begin{paper}{Voyager: An Open-Ended Embodied Agent with Large Language Models (2023)}{wang2023voyager}
+    A GPT-4 agent in Minecraft with three components:
+    \begin{enumerate}
+        \item an \emph{automatic curriculum} that proposes progressively harder tasks from the agent's state and skills;
+        \item a \emph{skill library} of executable code, indexed by embeddings of skill descriptions, so skills are retrieved, composed and reused;
+        \item an \emph{iterative prompting} loop that refines programs using environment feedback, execution errors and self-verification.
+    \end{enumerate}
+    No gradient updates; it discovers 3.3\( \times \) more unique items and unlocks the tech tree up to 15\( \times \) faster than prior methods, and the skill library transfers to new worlds.
+\end{paper}
+
+\begin{paper}{Generative Agents: Interactive Simulacra of Human Behavior (2023)}{park2023generative}
+    25 LLM-driven characters live in a sandbox town (``Smallville'').
+
+    Each agent has a \emph{memory stream} of observations in natural language.
+
+    Retrieval scores each memory by
+    \begin{equation*}
+        \text{score} = \alpha_{\text{rec}}\cdot\text{recency} + \alpha_{\text{imp}}\cdot\text{importance} + \alpha_{\text{rel}}\cdot\text{relevance},
+    \end{equation*}
+    with recency an exponential decay since last access, importance rated 1--10 by the LLM, and relevance the cosine similarity of embeddings to the current query.
+
+    Periodic \emph{reflection} synthesises higher-level inferences from recent memories (added back to the stream), and \emph{planning} produces day plans that are recursively decomposed and revised.
+
+    Emergent social behaviour: one agent's idea to throw a Valentine's Day party spread by word of mouth, and others coordinated to attend.
+
+    Ablations show each of observation, reflection and planning matters.
+\end{paper}
+
+\section{Multi-agent systems}
+
+\begin{paper}{Improving Factuality and Reasoning in Language Models through Multiagent Debate (2023)}{du2023debate}
+    Several instances of an LLM answer independently, then read each other's answers and update over a few rounds until they converge.
+
+    Improves arithmetic, GSM8K, chess-move validity and factuality (fewer hallucinated biography facts) over single-agent and self-reflection baselines; more agents and more rounds help.
+
+    Works with black-box models; a ``society of minds'' in which agents correct each other.
+\end{paper}
+
+\begin{paper}{AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation (2023)}{wu2023autogen}
+    A framework in which applications are built as conversations between \emph{conversable agents}: LLM-backed assistants, tool or code executors, and human proxies.
+
+    Developers program the interaction pattern (two-agent chat, group chat with a manager, nested chats) in natural language and code; an executor agent runs generated code and returns the output as a message.
+
+    Applications: maths problem solving, retrieval-augmented QA, decision making, coding, with humans in the loop when needed.
+\end{paper}
+
+\begin{paper}{MetaGPT: Meta Programming for a Multi-Agent Collaborative Framework (2024)}{hong2024metagpt}
+    Encode human \emph{standardised operating procedures} into a team of role agents for software engineering: product manager \( \to \) architect \( \to \) project manager \( \to \) engineer \( \to \) QA engineer.
+
+    Agents exchange structured documents (requirements, designs, interface specifications) through a shared publish--subscribe message pool instead of free chat, which reduces the error cascades of naive chained LLMs; executable feedback lets the engineer debug its code.
+
+    State of the art on HumanEval and MBPP at the time, and more complete generated projects than chat-based multi-agent frameworks.
+\end{paper}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Method & what changes & where feedback comes from & weights updated? \\
+        \midrule
+        CoT / self-consistency & output format, sampling & none / vote & no \\
+        ToT & search over thoughts & LLM self-evaluation & no \\
+        Test-time compute (Snell) & search / revisions & PRM verifier & no (PRM trained) \\
+        DeepSeek-R1 & policy & verifiable rewards & yes (GRPO) \\
+        Constitutional AI & policy & AI critiques / preferences & yes (SFT \( + \) RL) \\
+        RAG & context & retriever & yes (end to end) \\
+        Toolformer / Gorilla & policy & loss reduction / API docs & yes (fine-tuning) \\
+        ReAct & interleaving & environment observations & no \\
+        Reflexion & memory & verbal self-reflection & no \\
+        Voyager & skill library & environment, self-verification & no \\
+        Generative agents & memory, plans & retrieval, reflection & no \\
+        Debate / AutoGen / MetaGPT & several agents & each other, executors & no \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{summary}
+    \begin{itemize}
+        \item CoT: rationale as a latent variable; extra serial compute; emergent with scale.
+
+        Self-consistency marginalises it by voting.
+        \item Test-time compute: search with a PRM vs sequential revisions; choose by difficulty; can substitute for parameters.
+        \item R1-Zero: GRPO \( + \) rule-based rewards on a base model \( \Rightarrow \) long CoT emerges; R1 adds cold-start SFT, rejection sampling, multi-stage RL; distillation to small models.
+        \item Constitutional AI: critique--revise SFT \( + \) RL from AI preferences (RLAIF).
+        \item RAG: marginalise over retrieved documents (sequence- or token-level).
+
+        Toolformer: keep API calls that lower the loss.
+
+        Gorilla: retriever-aware API fine-tuning, AST evaluation.
+        \item ReAct: thought--action--observation loop.
+
+        ToT: tree search with LLM evaluation.
+        \item Reflexion: verbal feedback in memory; Voyager: curriculum \( + \) code skill library; Generative agents: memory stream with recency/importance/relevance, reflection, planning.
+        \item Debate, AutoGen, MetaGPT: multiple agents correcting each other or following structured roles.
+    \end{itemize}
+\end{summary}

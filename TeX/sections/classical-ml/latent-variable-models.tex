@@ -150,7 +150,10 @@ The \intro{EM algorithm}\origin{dempster1977em} is coordinate ascent on \( \sum_
     The M-step objective is \( Q(\theta) = \sum_{i,k}\gamma_{ik}\bbrac{\log\pi_k + \log\Normal(\bx_i; \bmu_k, \bSigma_k)} \).
     \( \nabla_{\bmu_k}Q = \sum_i\gamma_{ik}\bSigma_k^{-1}(\bx_i - \bmu_k) = \zero \) gives \( \bmu_k \).
 
-    Differentiating w.r.t.\ \( \bSigma_k^{-1} \) with \( \nabla_A\log\det A = A^{-\top} \) and \( \nabla_A\bv^\top A\bv = \bv\bv^\top \): \( \sum_i\gamma_{ik}\bbrac{\half\bSigma_k - \half(\bx_i - \bmu_k)(\bx_i - \bmu_k)^\top} = 0 \).
+    Differentiating w.r.t.\ \( \bSigma_k^{-1} \) with \( \nabla_A\log\det A = A^{-\top} \) and \( \nabla_A\bv^\top A\bv = \bv\bv^\top \):
+    \begin{equation*}
+        \sum_i\gamma_{ik}\bbrac{\half\bSigma_k - \half(\bx_i - \bmu_k)(\bx_i - \bmu_k)^\top} = 0 .
+    \end{equation*}
 
     For \( \pi \), maximise \( \sum_k N_k\log\pi_k \) s.t.\ \( \sum_k\pi_k = 1 \): exactly the categorical MLE \pexref{ex:cat-mle}, \( \pi_k = N_k/n \).
 \end{proof}
@@ -173,3 +176,6 @@ The \intro{EM algorithm}\origin{dempster1977em} is coordinate ascent on \( \sum_
         \item GMM updates: responsibilities, weighted means / covariances, \( \pi_k = N_k/n \).
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: An Introduction} \citep{murphy2022pml1}, Ch.~8.7 (bound optimisation and EM) and Ch.~21 (clustering); Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~10 (variational inference).}
+

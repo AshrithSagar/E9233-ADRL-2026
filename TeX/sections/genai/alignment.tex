@@ -131,9 +131,9 @@ Reuse rollouts from \( \pi_{\text{old}} \) with \kl{importance sampling} \pthmre
 \end{center}
 
 Full PPO objective (maximised) with a value head and an entropy bonus:
-\(
-    L^{\mathrm{PPO}} = L^{\mathrm{CLIP}}(\theta) - c_1\E\bbrac{(V_\phi(s_t) - R_t)^2} + c_2\E\bbrac{\mathcal{H}(\pi_\theta(\cdot \mid s_t))}
-\).
+\begin{equation*}
+    L^{\mathrm{PPO}} = L^{\mathrm{CLIP}}(\theta) - c_1\E\bbrac{(V_\phi(s_t) - R_t)^2} + c_2\E\bbrac{\mathcal{H}(\pi_\theta(\cdot \mid s_t))} .
+\end{equation*}
 
 \begin{algorithm}[H]
     \caption{PPO (actor--critic)}\label{alg:ppo}
@@ -245,6 +245,129 @@ Three networks (policy, reference, reward model or verifier) instead of four.
     \end{tabular}
 \end{center}
 
+\section{From the assignment: the full RLHF and RLVR pipeline}\label{sec:align-assign}
+\assignref{A3}{4.1--4.4}
+
+\subsection{Supervised fine-tuning with a completion mask}
+
+Lay a sample out as prompt, separator, completion, end token.
+
+The SFT loss is the next-token cross-entropy over completion tokens only (the end token included); prompt, separator and padding carry no loss.
+
+In a padded row of length \( T \), the masked fraction is \( 1 - (\bar{c} + 1)/T \) for mean completion length \( \bar{c} \).
+
+Stopping SFT before convergence leaves the policy diverse; a fully converged policy samples identical responses, and every GRPO group advantage would be zero.
+
+\subsection{Exact values at initialisation}
+
+\begin{proposition}{Bradley--Terry and DPO start at \( \ln 2 \)}{ln2}
+    If the reward head is zero-initialised, every margin is 0 and \( \calL_{\mathrm{BT}} = -\log\sigma(0) = \ln 2 \approx 0.6931 \).
+
+    If the DPO policy is the reference with zero-initialised LoRA (\( B = 0 \)), both log ratios vanish and \( \calL_{\mathrm{DPO}} = \ln 2 \) for every \( \beta \).
+\end{proposition}
+These make good unit tests; so does the reference pathway: with LoRA, \( \pi_{\text{ref}} \) is the same network with adapters bypassed, and its logits must equal the SFT logits exactly.
+
+\paragraph{Reward identifiability.} Bradley--Terry sees only differences \( r(x, y_w) - r(x, y_l) \), so a reward model's absolute level, even per prompt, is arbitrary; mean rewards are not comparable across runs or prompts.
+
+\subsection{The token-level RLHF reward and GAE}
+
+States are prefixes and actions are tokens.
+
+The per-token reward combines a KL penalty at every step with the reward-model score at the last action \( T \):
+\begin{equation*}
+    r_t = -\beta_{\mathrm{KL}}\log\frac{\pi_\theta(a_t \mid s_t)}{\pi_{\text{ref}}(a_t \mid s_t)} + \ind[t = T]\,r_\psi(x, y) .
+\end{equation*}
+Summed over the trajectory, the penalty is a single-sample estimate of \( \beta_{\mathrm{KL}}\KL{\pi_\theta(\cdot \mid x)}{\pi_{\text{ref}}(\cdot \mid x)} \) at sequence level.
+
+\begin{definition}{Generalised advantage estimation}{gae}
+    With TD residuals \( \delta_t = r_t + \gamma V_\phi(s_{t+1}) - V_\phi(s_t) \), \intro{GAE}\origin{schulman2016gae} is
+    \(
+        \hat{A}_t = \sum_{l \geq 0}(\gamma\lambda)^l\delta_{t+l}
+    \),
+    computed right to left by \( \hat{A}_t = \delta_t + \gamma\lambda\hat{A}_{t+1} \).
+
+    The value target is \( \hat{R}_t = \hat{A}_t + V_\phi(s_t) \).
+\end{definition}
+
+\begin{proposition}{GAE interpolates TD and Monte Carlo}{gae-limits}
+    \( \lambda = 0 \): \( \hat{A}_t = \delta_t \) (one-step TD, low variance, biased if \( V_\phi \) is wrong).
+
+    \( \lambda = 1 \): \( \hat{A}_t = \sum_l\gamma^lr_{t+l} - V_\phi(s_t) \) (Monte Carlo return minus baseline, unbiased, high variance).
+\end{proposition}
+\begin{proof}
+    For \( \lambda = 1 \) the sum telescopes: \( \sum_l\gamma^l\pbrac{r_{t+l} + \gamma V(s_{t+l+1}) - V(s_{t+l})} = \sum_l\gamma^lr_{t+l} - V(s_t) \) (terminal value 0).
+\end{proof}
+
+\begin{example}{A closed-form GAE check}{gae-check}
+    With \( V \equiv 0 \) and a single reward 1 at \( t = T \), \( \delta_t = \ind[t = T] \), so \( \hat{A}_t = (\gamma\lambda)^{T - t} \).
+
+    For \( \gamma = 0.99 \), \( \lambda = 0.95 \), \( T = 50 \): \( \hat{A}_{40} = (0.9405)^{10} \approx 0.5415 \).
+\end{example}
+
+\paragraph{Which policy sits in the ratio.} In \( \rho_t = \pi_\theta(a_t \mid s_t)/\pi_{\theta_{\text{old}}}(a_t \mid s_t) \) the denominator is the policy that \emph{sampled} the rollout, because the surrogate is an importance-sampling correction \ppropref{prop:surrogate}.
+
+\( \pi_{\text{ref}} \) never generated these samples; it only anchors the policy through the KL term in the reward.
+
+In the first inner epoch \( \theta = \theta_{\text{old}} \), so \( \rho_t = 1 \) exactly and the clipped fraction is 0; clipping only activates on reused batches.
+
+\paragraph{Practical stabilisers.} Whiten advantages over the batch; give the critic its own head and stop its gradient into the shared trunk (or the value loss swamps the policy update); tune \( \beta_{\mathrm{KL}} \).
+
+\subsection{GRPO details}
+
+GRPO removes two components of PPO-RLHF:
+\begin{enumerate}
+    \item the learnt critic, replaced by the group baseline \( \hat{A}_i = (r_i - \mathrm{mean}(r_{1:G}))/(\mathrm{std}(r_{1:G}) + \epsilon) \);
+    \item GAE and the per-token reward, replaced by one sequence-level advantage assigned to every token, with the KL penalty moved from the reward into the loss.
+\end{enumerate}
+
+\begin{proposition}{The \( k_3 \) KL estimator}{k3}
+    With \( \rho = \pi_{\text{ref}}(a \mid s)/\pi_\theta(a \mid s) \) and \( a \sim \pi_\theta \), the estimator \( k_3 = \rho - \log\rho - 1 \) is unbiased for \( \KL{\pi_\theta}{\pi_{\text{ref}}} \) and always non-negative.
+\end{proposition}
+\begin{proof}
+    \( \E_{\pi_\theta}\rho = \sum_a\pi_{\text{ref}}(a) = 1 \), so \( \E k_3 = \E[-\log\rho] = \E_{\pi_\theta}\log(\pi_\theta/\pi_{\text{ref}}) \).
+
+    Non-negativity: \( \log\rho \leq \rho - 1 \) for all \( \rho > 0 \).
+\end{proof}
+GRPO uses \( k_3 \) \citep{shao2024grpo}; the naive estimator \( -\log\rho \) is also unbiased but can be negative and has higher variance.
+
+\begin{proposition}{Zero-advantage groups and the best advantage}{grpo-groups}
+    If all \( G \) rewards in a group are equal, every \( \hat{A}_i = 0 \) and the group contributes no policy gradient.
+
+    With binary rewards and \( k \) of \( G \) correct (\( p = k/G \)), each correct completion gets \( \hat{A} = (1 - p)/(\sqrt{p(1 - p)} + \epsilon) \approx \sqrt{(1 - p)/p} \), at most \( \sqrt{G - 1} \) when exactly one succeeds.
+\end{proposition}
+\begin{proof}
+    The group mean is \( p \) and the (population) standard deviation \( \sqrt{p(1 - p)} \); substitute \( r_i = 1 \).
+
+    At \( k = 1 \), \( \sqrt{(1 - 1/G)/(1/G)} = \sqrt{G - 1} \).
+\end{proof}
+So GRPO learns most from prompts that are neither always solved nor never solved: a natural curriculum.
+
+\subsection{What goes wrong}
+
+\paragraph{DPO likelihood displacement.} The DPO loss only rewards the gap between chosen and rejected log-likelihoods.
+
+On near-duplicate pairs (a rejected response sharing most tokens with the chosen one), the gap can widen by lowering \emph{both} likelihoods, and greedy accuracy can fall below the SFT model \citep{razin2025displacement}.
+
+Larger \( \beta \) keeps the policy closer to \( \pi_{\text{ref}} \).
+
+\paragraph{Reward hacking.} Optimising a learnt proxy raises the proxy faster than the true reward; the gap widens with optimisation pressure (\intro{Goodhart's law}: ``when a measure becomes a target, it ceases to be a good measure'') \citep{gao2023rmoveropt}.
+
+The cure is a verifiable reward where one exists, a KL anchor, and early stopping on the true metric.
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Method & signal & typical failure \\
+        \midrule
+        SFT & demonstrations & no notion of ``worse'' outputs \\
+        DPO & offline preference pairs & likelihood displacement, no exploration \\
+        PPO + RM & learnt reward, critic & noisy critic, reward hacking, KL drift \\
+        GRPO + verifier & exact outcome reward & zero-advantage groups when too easy or too hard \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
 \begin{summary}
     \begin{itemize}
         \item MDP, policy, return; \( \nabla J = \E\sum_t\nabla\log\pi_\theta(a_t \mid s_t)\hat{A}_t \) (log-derivative trick; dynamics drop out).
@@ -255,3 +378,6 @@ Three networks (policy, reference, reward model or verifier) instead of four.
         \item GRPO: group-normalised advantages, no critic.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~35 (reinforcement learning).}
+

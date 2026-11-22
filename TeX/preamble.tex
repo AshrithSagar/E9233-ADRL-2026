@@ -87,6 +87,13 @@
 
 %% Origin tag: links an idea to the paper(s) that introduced it, e.g. \origin{ho2020ddpm}
 \newcommand{\origin}[1]{\,{\footnotesize\textcolor{teal!70!black}{\textsf{orig.}}~\citep{#1}}}
+
+%% Assignment tag: links a section to the programming assignment task it supports, e.g. \assignref{A2}{1.2}
+\newcommand{\assignref}[2]{\leavevmode\hfill{\normalfont\footnotesize\color{magenta!60!black}[#1~\S#2]}}
+%% Paper digest box for the frontier chapters: \begin{paper}{Title}{key} ... \end{paper}
+\newtcolorbox{paper}[2]{enhanced, breakable, before upper={\setlength{\parskip}{0.45em}}, boxrule=0.6pt, arc=1.5pt, colback=teal!3!white, colframe=teal!55!black, fonttitle=\bfseries, title={#1 \hfill{\normalfont\small\hypersetup{citecolor=white}\citep{#2}}}}
+%% Further-reading pointer placed after a chapter summary
+\newcommand{\furtherreading}[1]{\begin{remarkbox}[Further reading]#1\end{remarkbox}}
 \renewcommand*{\backref}[1]{}
 \renewcommand*{\backrefalt}[4]{\ifcase #1 \or {\footnotesize\textcolor{gray}{(cited p.~#2)}}\else {\footnotesize\textcolor{gray}{(cited pp.~#2)}}\fi}
 

@@ -66,3 +66,53 @@
     \item \emph{Why does \( Z(x) \) vanish in DPO?} Bradley--Terry depends only on reward differences for the same prompt.
     \item \emph{Why are SSMs efficient, and why can't S4 select?} LTI recurrence = convolution (FFT) for training, constant-state recurrence for generation; S4's kernel is input-independent, Mamba makes \( \Delta, B, C \) input-dependent and uses a parallel scan.
 \end{enumerate}
+
+\subsection*{From the assignments}
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt, resume]
+    \item \emph{Conjugate of \( f(u) = u\log u - u + 1 \); which output activation?} \( f^*(t) = e^t - 1 \) on all of \( \R \), so the identity \pexref{ex:fgan-kl}.
+    \item \emph{Why no batch norm in a WGAN-GP critic?} It couples samples (\( \partial y_i/\partial h_k \neq 0 \)), so the critic is not one function of each input; use layer norm \ppropref{prop:bn-lipschitz}.
+    \item \emph{How do you compute \( \tr(\bSigma_r\bSigma_g)^{1/2} \) stably?} \( \sum_i\sqrt{\lambda_i} \) of the PSD matrix \( \bSigma_r^{1/2}\bSigma_g\bSigma_r^{1/2} \), via \texttt{eigh} \ppropref{prop:fid-sqrt}.
+    \item \emph{Why does entropy make OT differentiable?} Strictly convex objective, unique interior minimiser \( \diag(\bu)e^{-C/\varepsilon}\diag(\bv) \), smooth in \( C \) \pthmref{thm:sinkhorn}.
+    \item \emph{How do you sample a uniform direction in \( \R^D \)?} Normalise a standard Gaussian (rotation invariance) \ppropref{prop:sphere-sample}.
+    \item \emph{What is the best unit-norm code for a cluster?} The normalised sum \( \bS/\norm{\bS} \) \ppropref{prop:sphere-centroid}.
+    \item \emph{Relate \( \beps \)-, \( \bx_0 \)- and \( \bv \)-losses.} \( \norm{\beps - \hat{\beps}}^2 = \SNR\norm{\bx_0 - \hat{\bx}_0}^2 \), \( \norm{\bv - \hat{\bv}}^2 = (1 + \SNR)\norm{\bx_0 - \hat{\bx}_0}^2 \) \ppropref{prop:v-param}.
+    \item \emph{When does DDIM equal DDPM?} \( \eta = 1 \) on the full grid gives \( \sigma_t^2 = \tilde{\beta}_t \) \ppropref{prop:ddim-eta1}.
+    \item \emph{Why is DDIM inversion approximate?} It uses \( \hat{\beps} \) at the known endpoint instead of the unknown one; fixed-point iteration fixes this for small steps.
+    \item \emph{CFG in \( \beps \)-space?} \( (1 + w)\hat{\beps}(\bx, y) - w\hat{\beps}(\bx, \emptyset) \); the difference is an implicit classifier gradient \ppropref{prop:guided-eps}.
+    \item \emph{Why does reflow straighten a flow?} Training on deterministic ODE couplings lowers the conditional variance of the target; straight paths make one Euler step exact.
+    \item \emph{Prove RoPE is relative.} \( \mathrm{Re}\sum_j\tilde{q}_j\overline{\tilde{k}_j}e^{\mathrm{i}(m - n)\theta_j} \) \pthmref{thm:rope-relative}.
+    \item \emph{Why must a KV cache rotate the new query at position \( t \)?} Cached keys are stored rotated at their absolute positions; rotating at 0 breaks every offset.
+    \item \emph{What is \( \bar{B} \) under ZOH as \( A \to 0 \)?} \( \Delta B \), since \( (e^z - 1)/z \to 1 \).
+    \item \emph{Why does selection kill the FFT but not the scan?} The input-to-output weight depends on \( s \) and \( t \) separately (not Toeplitz); the scan needs only associativity \ppropref{prop:selective-noconv}.
+    \item \emph{GAE with \( \lambda = 0 \) and \( \lambda = 1 \)?} One-step TD residual; Monte Carlo return minus baseline \ppropref{prop:gae-limits}.
+    \item \emph{Why is PPO's clipped fraction zero in the first inner epoch?} \( \theta = \theta_{\text{old}} \), so \( \rho_t = 1 \).
+    \item \emph{Which groups give GRPO no gradient?} Groups whose rewards are all equal \ppropref{prop:grpo-groups}.
+\end{enumerate}
+
+\subsection*{Papers from the course}
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt, resume]
+    \item \emph{Why is LoRA's \( B \) zero at initialisation?} Start exactly at the pretrained model while still receiving gradients (\( A \neq 0 \)) \ppropref{prop:lora-init}.
+    \item \emph{What makes NF4 better than uniform 4-bit?} Levels at normal quantiles (equal mass per level) plus an exact zero.
+    \item \emph{GPTQ's update when quantising weight \( q \)?} \( \bdelta = -\frac{w_q - \mathrm{quant}(w_q)}{[H^{-1}]_{qq}}H^{-1}_{:, q} \), \( H = 2XX^\top \) \pthmref{thm:obs}.
+    \item \emph{Why \( C \approx 6ND \)?} 2 FLOPs per parameter per token forward, 4 backward.
+    \item \emph{Kaplan vs Chinchilla?} \( N \propto C^{0.73} \) vs \( N, D \propto C^{0.5} \) (about 20 tokens/parameter); Chinchilla matched LR schedules to run length \pthmref{thm:chinchilla}.
+    \item \emph{Switch load-balancing loss?} \( \alpha E\sum_if_iP_i \), minimum \( \alpha \) at uniform routing.
+    \item \emph{ZeRO stages?} Shard optimiser states / \( + \) gradients / \( + \) parameters: \( 4\Psi + 12\Psi/N_d \), \( 2\Psi + 14\Psi/N_d \), \( 16\Psi/N_d \) bytes.
+    \item \emph{Why split Megatron's first MLP matrix by columns?} GeLU is elementwise, so the halves need no communication until the row-parallel second matrix's all-reduce.
+    \item \emph{Pipeline bubble?} \( (p - 1)/m \); interleaving divides by \( v \).
+    \item \emph{How does FlashAttention avoid the \( N \times N \) matrix?} Tiling with online softmax (running max and sum) and recomputation in backward.
+    \item \emph{Why is speculative decoding exact?} Accept with \( \min(1, p/q) \), else sample \( \mathrm{norm}(\max(0, p - q)) \); the mixture equals \( p \) \pthmref{thm:spec-exact}.
+    \item \emph{Expected tokens per speculative step?} \( (1 - \alpha^{\gamma + 1})/(1 - \alpha) \) with \( \alpha = 1 - \mathrm{TV}(p, q) \).
+    \item \emph{What are attention sinks?} Initial tokens absorbing surplus attention because softmax rows sum to 1; keep them in the window cache.
+    \item \emph{Linear attention as an RNN?} \( S_i = S_{i-1} + \phi(\bk_i)\bv_i^\top \), \( \bo_i = S_i^\top\phi(\bq_i)/\bz_i^\top\phi(\bq_i) \).
+    \item \emph{What did R1-Zero show?} GRPO with rule-based rewards on a base model makes long, self-checking chains of thought emerge without SFT.
+    \item \emph{RAG-Sequence vs RAG-Token?} Marginalise documents once per sequence vs at every token.
+    \item \emph{ReAct vs Reflexion?} Interleave thoughts with actions within an episode vs carry verbal lessons across episodes.
+    \item \emph{Generative agents' retrieval score?} Recency \( + \) importance \( + \) relevance.
+    \item \emph{DreamerV3's tricks for unknown reward scales?} symlog targets, two-hot categorical regression, percentile return normalisation.
+    \item \emph{What does I-JEPA predict?} EMA-target embeddings of masked blocks, not pixels.
+    \item \emph{How does Genie learn actions without labels?} A latent action model with an 8-code VQ bottleneck that must explain the next frame.
+    \item \emph{LLaDA's loss?} \( \frac1t\times \) cross-entropy on masked tokens, an upper bound on NLL.
+    \item \emph{DiGress's noise?} Categorical transitions towards the marginal type distribution (keeps graphs sparse).
+    \item \emph{Early vs late fusion (Chameleon)?} One transformer on interleaved discrete tokens of all modalities vs a separate encoder bolted onto an LLM.
+\end{enumerate}

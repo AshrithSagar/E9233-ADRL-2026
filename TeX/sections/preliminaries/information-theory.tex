@@ -231,6 +231,108 @@ Fitting \( q_\theta \) to \( p \):
 
 \paragraph{\( W_2 \) between Gaussians.} \( W_2^2\pbrac{\Normal(\bmu_1, \bSigma_1), \Normal(\bmu_2, \bSigma_2)} = \norm{\bmu_1 - \bmu_2}^2 + \tr\pbrac{\bSigma_1 + \bSigma_2 - 2(\bSigma_2^{1/2}\bSigma_1\bSigma_2^{1/2})^{1/2}} \): the \kl{FID} formula.
 
+\section{Computational optimal transport}\label{sec:comp-ot}
+\assignref{A1}{3.1--3.2}
+
+Exact OT between two \( n \)-point clouds is a linear program costing roughly \( \bigoh{n^3} \), and its solution is not differentiable in the inputs.
+
+Two cheap surrogates are used throughout deep learning.
+
+\subsection{Entropic regularisation and the Sinkhorn algorithm}
+
+Let \( \ba \in \Delta^n \), \( \bb \in \Delta^m \) be weights on point sets \( \set{\bx_i} \), \( \set{\by_j} \), with cost matrix \( C_{ij} = \norm{\bx_i - \by_j}^2 \) and transport polytope \( U(\ba, \bb) = \set{P \geq 0 : P\one = \ba,\ P^\top\one = \bb} \).
+
+\begin{definition}{Entropic OT}{entropic-ot}
+    For \( \varepsilon > 0 \), \( P_\varepsilon = \argmin_{P \in U(\ba, \bb)}\inner{P}{C} - \varepsilon H(P) \) with \( H(P) = -\sum_{ij}P_{ij}(\log P_{ij} - 1) \).
+
+    The value \( \inner{P_\varepsilon}{C} \) is the \intro{Sinkhorn distance}\origin{cuturi2013sinkhorn}.
+\end{definition}
+
+\begin{theorem}{Structure of the entropic plan}{sinkhorn}
+    \( P_\varepsilon = \diag(\bu)\,K\,\diag(\bv) \) with Gibbs kernel \( K = e^{-C/\varepsilon} \) (elementwise) and positive scalings \( \bu, \bv \).
+
+    These are found by the \intro{Sinkhorn--Knopp} fixed-point iteration
+    \begin{equation*}
+        \bu \gets \ba \oslash (K\bv), \qquad \bv \gets \bb \oslash (K^\top\bu) .
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    Introduce multipliers \( \mathbf{f}, \mathbf{g} \) for the two marginal constraints \pdefref{def:lagrangian}:
+    \begin{equation*}
+        \calL = \sum_{ij}P_{ij}C_{ij} + \varepsilon\sum_{ij}P_{ij}(\log P_{ij} - 1) - \mathbf{f}^\top(P\one - \ba) - \mathbf{g}^\top(P^\top\one - \bb) .
+    \end{equation*}
+
+    Setting \( \partial\calL/\partial P_{ij} = C_{ij} + \varepsilon\log P_{ij} - f_i - g_j = 0 \) gives \( P_{ij} = e^{f_i/\varepsilon}e^{-C_{ij}/\varepsilon}e^{g_j/\varepsilon} \), i.e.\ \( u_i = e^{f_i/\varepsilon} \), \( v_j = e^{g_j/\varepsilon} \).
+
+    Imposing \( P\one = \ba \) gives \( \bu \odot (K\bv) = \ba \), and \( P^\top\one = \bb \) gives \( \bv \odot (K^\top\bu) = \bb \).
+
+    Alternating these two equations is the iteration; each step is a projection onto one marginal constraint in KL geometry, and it converges linearly.
+\end{proof}
+
+\begin{algorithm}[H]
+    \caption{Log-domain Sinkhorn}
+    \( \mathbf{f}, \mathbf{g} \gets \zero \)\;
+    \For{\( k = 1, \dots, K \)}{
+        \( f_i \gets \varepsilon\log a_i - \varepsilon\,\mathrm{logsumexp}_j\pbrac{(g_j - C_{ij})/\varepsilon} \)\;
+        \( g_j \gets \varepsilon\log b_j - \varepsilon\,\mathrm{logsumexp}_i\pbrac{(f_i - C_{ij})/\varepsilon} \)\;
+    }
+    \Return \( P_{ij} = \exp\pbrac{(f_i + g_j - C_{ij})/\varepsilon} \)\;
+\end{algorithm}
+The log domain avoids underflow of \( e^{-C/\varepsilon} \) for small \( \varepsilon \).
+
+After a \( \mathbf{g} \)-update the column sums are exact and the row sums only approach \( \ba \) asymptotically, which is why a row of \( P \) after 5 iterations sums only approximately to \( 1/n \).
+
+\begin{intuition}[Why entropy makes OT differentiable]
+    Without entropy, the minimiser of a linear objective over a polytope sits at a vertex, so \( P^*(C) \) is piecewise constant: \( \partial P^*/\partial C = 0 \) almost everywhere and undefined at the jumps.
+
+    With \( \varepsilon > 0 \) the objective is strictly convex, the minimiser is unique and interior (\( P_{ij} > 0 \)), and \( P_\varepsilon(C) \) is a smooth composition of exponentials, sums and divisions.
+
+    One can back-propagate through the unrolled iterations, or use the envelope theorem: \( \partial\,\mathrm{OT}_\varepsilon/\partial C = P_\varepsilon \).
+
+    As \( \varepsilon \to 0 \) one recovers exact OT; as \( \varepsilon \to \infty \), \( P \to \ba\bb^\top \).
+\end{intuition}
+
+\paragraph{Set autoencoders.} A point cloud is an unordered set, so index-wise MSE is meaningless.
+
+Use a permutation-invariant encoder, \( \bz = \rho(\max_i\phi(\bx_i)) \) (PointNet \citep{qi2017pointnet}; any symmetric pooling works), and a set-to-set reconstruction loss such as the Sinkhorn distance or the Chamfer distance.
+
+\subsection{Sliced Wasserstein distance}
+
+\begin{theorem}{OT on the line is sorting}{ot-1d}
+    For empirical measures \( \frac1n\sum_i\delta_{x_i} \), \( \frac1n\sum_i\delta_{y_i} \) on \( \R \) and convex cost \( c(x - y) \), the identity matching of the sorted samples \( x_{(i)} \leftrightarrow y_{(i)} \) is optimal: \( W_p^p = \frac1n\sum_i\abs{x_{(i)} - y_{(i)}}^p \).
+
+    Equivalently \( W_p^p = \int_0^1\abs{F^{-1}(s) - G^{-1}(s)}^p\dd s \).
+\end{theorem}
+\begin{proof}
+    For \( x_1 < x_2 \), \( y_1 < y_2 \) and convex \( c \), \( c(x_1 - y_1) + c(x_2 - y_2) \leq c(x_1 - y_2) + c(x_2 - y_1) \) (the crossed pair has the more extreme differences with the same sum).
+
+    So any optimal permutation can be uncrossed without increasing cost, ending at the sorted matching.
+\end{proof}
+
+\begin{definition}{Sliced Wasserstein distance}{swd}
+    \(
+        \mathrm{SW}_p^p(\mu, \nu) = \E_{\btheta \sim \Unif(S^{D-1})}W_p^p\pbrac{\btheta_\#\mu, \btheta_\#\nu}
+    \), where \( \btheta_\#\mu \) is the law of \( \btheta^\top\bx \). This is the \intro{sliced Wasserstein distance}\origin{rabin2011sliced,kolouri2019swae}.
+\end{definition}
+Monte Carlo estimate with \( L \) directions and batches of size \( B \): project both batches, sort each projection, and average the squared differences, \( \frac{1}{LB}\sum_l\sum_b\pbrac{\mathrm{sort}(\btheta_l^\top Z)_b - \mathrm{sort}(\btheta_l^\top Z')_b}^2 \).
+
+Cost \( \bigoh{LB\log B} \).
+
+\begin{proposition}{Uniform directions on the sphere}{sphere-sample}
+    If \( \mathbf{g} \sim \Normal(\zero, \bI_D) \) then \( \btheta = \mathbf{g}/\norm{\mathbf{g}} \sim \Unif(S^{D-1}) \).
+\end{proposition}
+\begin{proof}
+    The density \( (2\pi)^{-D/2}e^{-\norm{\mathbf{g}}^2/2} \) depends on \( \mathbf{g} \) only through \( \norm{\mathbf{g}} \), so \( R\mathbf{g} \overset{d}{=} \mathbf{g} \) for every orthogonal \( R \), hence \( R\btheta \overset{d}{=} \btheta \).
+
+    The uniform (Haar) measure is the only rotation-invariant probability measure on the sphere.
+
+    Normalising a uniform sample from a cube is \emph{not} uniform: it over-weights the directions of the cube's corners.
+\end{proof}
+
+\paragraph{Wasserstein autoencoders.} A \intro{WAE}\origin{tolstikhin2018wae} replaces the VAE's per-sample KL by a penalty \( \lambda\,\mathcal{D}(Q_Z, P_Z) \) between the \emph{aggregate} posterior \( Q_Z = \E_\bx q(\bz \mid \bx) \) and the prior, estimated from a batch of codes and a batch of prior samples (MMD, an adversary, or SW).
+
+Matching the aggregate rather than each \( q(\bz \mid \bx) \) leaves individual codes free to be distinct, which avoids the overlap that causes VAE blur.
+
 \section{Mutual information}
 
 \begin{definition}{Mutual information}{mi}
@@ -247,3 +349,6 @@ Fitting \( q_\theta \) to \( p \):
         \item Wasserstein-1 = optimal transport cost = sup over 1-Lipschitz critics (KR duality); stays informative when supports are disjoint, unlike \( f \)-divergences.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: An Introduction} \citep{murphy2022pml1}, Ch.~6 (information theory); Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~5 (KL, \( f \)-divergences, integral probability metrics).}
+

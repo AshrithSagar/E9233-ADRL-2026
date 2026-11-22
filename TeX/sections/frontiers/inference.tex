@@ -1,0 +1,218 @@
+%% inference.tex
+
+\chapter{Efficient attention and inference}\label{chap:inference}
+
+\begin{intuition}[Big picture]
+    Autoregressive generation is sequential and, at small batch sizes, \emph{memory-bandwidth bound}: each new token reads every weight and the whole KV cache from GPU memory to do very little arithmetic.
+
+    The fixes attack different costs:
+    \begin{itemize}
+        \item fewer memory reads per attention call (FlashAttention);
+        \item less wasted cache memory, so larger batches fit (PagedAttention / vLLM);
+        \item more tokens per expensive forward pass (speculative decoding);
+        \item a bounded cache for unbounded streams (attention sinks);
+        \item attention whose cost is linear in length (linear attention, SSMs);
+        \item smaller weights (quantisation, \S\ref{sec:quant}).
+    \end{itemize}
+\end{intuition}
+
+\section{The memory wall}\label{sec:serving}
+
+\paragraph{Arithmetic intensity.} An operation that performs \( F \) FLOPs while moving \( M \) bytes is compute-bound if \( F/M \) exceeds the hardware ratio (for an A100, about \( 312 \) TFLOP/s over \( 2 \) TB/s, roughly 150 FLOPs per byte), and memory-bound otherwise.
+
+A decode step at batch size 1 is a matrix--vector product: 2 FLOPs per 2-byte weight, an intensity of about 1.
+
+Batching raises it, which is why serving systems try to fit as many sequences as possible.
+
+\paragraph{KV cache size.} Per token, a model with \( L \) layers, \( n_{kv} \) key/value heads of size \( d_h \) stores \( 2Ln_{kv}d_h \) numbers.
+
+For a 13B model (\( L = 40 \), \( n_{kv}d_h = 5120 \), fp16) that is \( 2 \times 40 \times 5120 \times 2 \) B \( \approx 0.8 \) MB per token: a 2048-token sequence needs 1.6 GB.
+
+Multi-query and grouped-query attention share keys and values across heads to cut \( n_{kv} \) \citep{shazeer2019mqa,ainslie2023gqa}.
+
+\section{FlashAttention}\label{sec:flash}
+
+Standard attention materialises \( S = QK^\top \) and \( P = \softmax(S) \), two \( N \times N \) matrices, in slow high-bandwidth memory (HBM).
+
+\begin{lemma}{Online softmax}{online-softmax}
+    Split a score row into blocks \( \bs = [\bs^{(1)}, \bs^{(2)}] \).
+
+    With block statistics \( m^{(i)} = \max\bs^{(i)} \), \( \ell^{(i)} = \sum_je^{s^{(i)}_j - m^{(i)}} \) and partial outputs \( \bo^{(i)} = \sum_je^{s^{(i)}_j - m^{(i)}}\bv^{(i)}_j \),
+    \begin{equation*}
+        m = \max(m^{(1)}, m^{(2)}), \quad \ell = e^{m^{(1)} - m}\ell^{(1)} + e^{m^{(2)} - m}\ell^{(2)}, \quad \softmax(\bs)V = \frac{e^{m^{(1)} - m}\bo^{(1)} + e^{m^{(2)} - m}\bo^{(2)}}{\ell} .
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    \( \sum_je^{s_j - m} = \sum_{i}e^{m^{(i)} - m}\sum_je^{s^{(i)}_j - m^{(i)}} \), and the same rescaling applies to the weighted sum of values.
+
+    Subtracting the running maximum keeps every exponent \( \leq 0 \) (no overflow).
+\end{proof}
+
+\begin{paper}{FlashAttention (2022) and FlashAttention-2 (2023)}{dao2022flash}
+    \intro{FlashAttention}\origin{dao2022flash} computes exact attention tile by tile: load blocks of \( Q, K, V \) into fast on-chip SRAM, update the running \( (m, \ell, \bo) \) of \plemref{lem:online-softmax}, and write only the output to HBM.
+
+    The \( N \times N \) matrices are never stored.
+
+    In the backward pass it recomputes the attention tiles from \( Q, K, V \) and the saved statistics instead of reading \( P \) from HBM: more FLOPs, far fewer memory accesses, and \( \bigoh{N} \) extra memory.
+
+    HBM accesses fall from \( \Theta(Nd + N^2) \) to \( \Theta(N^2d^2/M) \) for SRAM size \( M \), which is optimal up to constants.
+
+    FlashAttention-2 \citep{dao2023flash2} cuts non-matmul FLOPs, parallelises over the sequence dimension as well as batch and heads, and splits work across warps to avoid shared-memory traffic: about 2\( \times \) faster again.
+\end{paper}
+FlashAttention changes nothing mathematically: same output, same \( \bigoh{N^2} \) FLOPs.
+
+It wins because attention is memory-bound.
+
+\section{PagedAttention and vLLM}
+
+\begin{paper}{Efficient Memory Management for LLM Serving with PagedAttention (vLLM, 2023)}{kwon2023vllm}
+    Serving systems used to reserve a contiguous KV buffer of the maximum length per request, wasting 60--80\% of cache memory to reservation, internal and external fragmentation.
+
+    \intro{PagedAttention}\origin{kwon2023vllm} borrows virtual memory from operating systems: the cache is split into fixed-size blocks (e.g.\ 16 tokens), a per-request block table maps logical blocks to physical ones, and blocks are allocated on demand.
+    \begin{itemize}
+        \item Waste falls to the last partially filled block (under 4\%), so more requests fit in a batch: 2--4\( \times \) higher throughput.
+        \item Blocks can be shared across sequences with copy-on-write: parallel sampling and beam search share the prompt's cache.
+        \item The attention kernel gathers keys and values block by block through the table.
+    \end{itemize}
+\end{paper}
+
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \i/\t in {0/{The}, 1/{cat}, 2/{sat}, 3/{on}} \node[draw, minimum width=0.9cm, fill=orange!15] at (\i*0.95, 0) {\t};
+        \foreach \i/\t in {0/{the}, 1/{mat}, 2/{}, 3/{}} \node[draw, minimum width=0.9cm, fill=orange!15] at (\i*0.95, -0.55) {\t};
+        \node[left] at (-0.55, -0.27) {logical blocks};
+        \node[draw, align=left, fill=gray!8] (tab) at (5.4,-0.27) {block table \\ 0 \( \to \) 7 \\ 1 \( \to \) 2};
+        \foreach \j in {0,...,8} \node[draw, minimum width=0.55cm, minimum height=0.45cm, fill=gray!5] (p\j) at (7.6+\j*0.6, -0.27) {\tiny \j};
+        \node[draw, minimum width=0.55cm, minimum height=0.45cm, fill=orange!30] at (p7) {\tiny 7};
+        \node[draw, minimum width=0.55cm, minimum height=0.45cm, fill=orange!30] at (p2) {\tiny 2};
+        \node[above] at (10,0.05) {physical KV blocks};
+        \draw[flow] (3.4,-0.27) -- (tab);
+        \draw[flow] (tab.east) to[bend left=20] (p7.north);
+        \draw[flow] (tab.east) to[bend right=20] (p2.south);
+    \end{tikzpicture}
+\end{center}
+
+\section{Speculative decoding}\label{sec:speculative}
+
+\begin{paper}{Fast Inference from Transformers via Speculative Decoding (2023)}{leviathan2023speculative}
+    A small draft model \( M_q \) proposes \( \gamma \) tokens autoregressively; the large target model \( M_p \) scores all of them in \emph{one} parallel forward pass; a modified rejection sampler accepts a prefix and corrects the first rejected token.
+
+    The output distribution is \emph{exactly} that of the target model, with no retraining and no architecture change.
+
+    2--3\( \times \) wall-clock speed-ups on T5-XXL.
+
+    (The same idea appeared concurrently as speculative sampling \citep{chen2023speculative}.)
+\end{paper}
+
+\begin{algorithm}[H]
+    \caption{One step of speculative decoding}\label{alg:spec}
+    \For{\( i = 1, \dots, \gamma \)}{
+        \( q_i(\cdot) \gets M_q(\cdot \mid \text{prefix}, x_1, \dots, x_{i-1}) \); sample \( x_i \sim q_i \)\;
+    }
+    run \( M_p \) once on prefix \( + x_1 \dots x_\gamma \) to get \( p_1(\cdot), \dots, p_{\gamma+1}(\cdot) \) \tcp*{parallel}
+    \For{\( i = 1, \dots, \gamma \)}{
+        draw \( r \sim \Unif[0, 1] \)\;
+        \eIf{\( r < \min\pbrac{1, p_i(x_i)/q_i(x_i)} \)}{accept \( x_i \)}{sample \( x_i' \sim \mathrm{norm}\pbrac{\max(0, p_i - q_i)} \); \Return accepted prefix \( + x_i' \)}
+    }
+    sample \( x_{\gamma+1} \sim p_{\gamma+1} \); \Return \( x_1, \dots, x_\gamma, x_{\gamma+1} \) \tcp*{all accepted: a bonus token}
+\end{algorithm}
+
+\begin{theorem}{Speculative sampling is exact}{spec-exact}
+    For one position, if \( x \sim q \) is accepted with probability \( \min(1, p(x)/q(x)) \) and otherwise replaced by a draw from \( p'(x) = \max(0, p(x) - q(x))/\sum_{x'}\max(0, p(x') - q(x')) \), then the returned token has distribution \( p \).
+\end{theorem}
+\begin{proof}
+    The probability of returning \( x \) via acceptance is \( q(x)\min(1, p(x)/q(x)) = \min(q(x), p(x)) \).
+
+    The total rejection probability is \( \beta = 1 - \sum_x\min(p(x), q(x)) = \sum_x\max(0, p(x) - q(x)) \), using \( \min(a, b) + \max(0, a - b) = a \) and \( \sum_xp(x) = 1 \).
+
+    So the probability of returning \( x \) via rejection is \( \beta\cdot\max(0, p(x) - q(x))/\beta = \max(0, p(x) - q(x)) \).
+
+    Summing: \( \min(p(x), q(x)) + \max(0, p(x) - q(x)) = p(x) \).
+\end{proof}
+Applied position by position along the accepted prefix, the whole generated sequence has the target model's distribution; this holds for any \( q \), even a bad one, which only lowers the acceptance rate.
+
+\begin{proposition}{Acceptance rate and expected tokens per step}{spec-speed}
+    The per-token acceptance probability is \( \alpha = \sum_x\min(p(x), q(x)) = 1 - \mathrm{TV}(p, q) \).
+
+    If acceptances are i.i.d.\ with rate \( \alpha \), one step yields \( \E[\#\text{tokens}] = \frac{1 - \alpha^{\gamma + 1}}{1 - \alpha} \).
+\end{proposition}
+\begin{proof}
+    The first identity is the acceptance computation in the previous proof.
+
+    The step emits \( k + 1 \) tokens if the first \( k \) drafts are accepted and the next rejected (\( k < \gamma \)), and \( \gamma + 1 \) if all are accepted.
+
+    So \( \E = \sum_{k=0}^{\gamma}\Pr(\text{at least } k \text{ accepted}) = \sum_{k=0}^{\gamma}\alpha^k \), a geometric sum.
+\end{proof}
+
+\begin{intuition}[When does it pay off?]
+    Let \( c \) be the cost of a draft call relative to a target call.
+
+    A step costs \( \gamma c + 1 \) target-call units and produces \( (1 - \alpha^{\gamma + 1})/(1 - \alpha) \) tokens, so the speed-up over plain decoding is
+    \begin{equation*}
+        \frac{1 - \alpha^{\gamma + 1}}{(1 - \alpha)(\gamma c + 1)} .
+    \end{equation*}
+    It works because a target forward pass on \( \gamma + 1 \) tokens costs about the same as on 1 token when decoding is memory-bound: the weights are read once either way.
+
+    It helps most when the draft agrees with the target on ``easy'' tokens (\( \alpha \) high) and is cheap (\( c \ll 1 \)); it costs extra arithmetic, so it helps least when the GPU is already compute-saturated by large batches.
+
+    Example: \( \alpha = 0.8 \), \( \gamma = 4 \), \( c = 0.05 \): \( (1 - 0.8^5)/(0.2 \times 1.2) \approx 2.8\times \).
+\end{intuition}
+\begin{itemize}
+    \item With greedy decoding the rule reduces to: accept drafts while they equal the target's argmax.
+    \item Variants: draft-free self-speculation with extra decoding heads (Medusa), early-exit drafts, and tree-structured drafts verified with a tree attention mask.
+\end{itemize}
+
+\section{Attention sinks and streaming}\label{sec:sinks}
+
+\begin{paper}{Efficient Streaming Language Models with Attention Sinks (2023)}{xiao2024sinks}
+    Window attention (keep only the last \( W \) tokens' cache) fails abruptly once the first tokens are evicted, even though they carry little meaning.
+
+    Reason: softmax forces each row of attention weights to sum to 1, so heads that have nothing to attend to dump mass on the first few tokens, which every later token can see.
+
+    These \intro{attention sinks}\origin{xiao2024sinks} receive huge attention scores; evicting them changes the softmax normaliser of every query.
+
+    \textbf{StreamingLLM}: keep the cache of 4 initial sink tokens plus a rolling window of recent tokens, and assign positions within the cache.
+
+    This gives stable perplexity on streams of 4M tokens with a fixed cache (up to 22\( \times \) faster than sliding-window recomputation).
+
+    Pre-training with a dedicated learnable sink token makes one token sufficient.
+\end{paper}
+StreamingLLM does not extend the context: tokens outside the window are forgotten; it only keeps the model stable while streaming.
+
+\section{Linear attention}\label{sec:linear-attn}
+
+\begin{paper}{Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention (2020)}{katharopoulos2020linear}
+    Replace the softmax kernel by a feature map: \( \mathrm{sim}(\bq, \bk) = \phi(\bq)^\top\phi(\bk) \) with \( \phi(\bx) = \mathrm{elu}(\bx) + 1 > 0 \).
+
+    Then associativity lets one sum over keys first, giving linear cost in sequence length, and causal attention becomes a recurrence with a matrix-valued state.
+\end{paper}
+
+\begin{proposition}{Causal linear attention is an RNN}{linear-rnn}
+    With \( S_i = \sum_{j \leq i}\phi(\bk_j)\bv_j^\top \in \R^{d \times d_v} \) and \( \bz_i = \sum_{j \leq i}\phi(\bk_j) \),
+    \begin{equation*}
+        \bo_i = \frac{\sum_{j \leq i}\phi(\bq_i)^\top\phi(\bk_j)\,\bv_j}{\sum_{j \leq i}\phi(\bq_i)^\top\phi(\bk_j)} = \frac{S_i^\top\phi(\bq_i)}{\bz_i^\top\phi(\bq_i)}, \qquad S_i = S_{i-1} + \phi(\bk_i)\bv_i^\top,\quad \bz_i = \bz_{i-1} + \phi(\bk_i) .
+    \end{equation*}
+\end{proposition}
+\begin{proof}
+    \( \phi(\bq_i)^\top\phi(\bk_j)\bv_j = (\phi(\bk_j)\bv_j^\top)^\top\phi(\bq_i) \); pull \( \phi(\bq_i) \) out of the sum over \( j \).
+\end{proof}
+\begin{itemize}
+    \item Training: \( \bigoh{Nd^2} \) instead of \( \bigoh{N^2d} \).
+
+    Generation: constant time and memory per token (no growing KV cache).
+    \item The price is expressivity: the state is a fixed-size matrix, so exact recall over long contexts is weaker than softmax attention.
+    \item This is an SSM with a matrix state and no decay.
+
+    Adding a decay or gate (RetNet, gated linear attention), or the delta rule \( S_i = S_{i-1} + \beta_i\phi(\bk_i)(\bv_i - S_{i-1}^\top\phi(\bk_i))^\top \) (DeltaNet), recovers forgetting and error-correcting writes, and connects linear attention to the selective SSMs of \S\ref{sec:mamba}.
+\end{itemize}
+
+\begin{summary}
+    \begin{itemize}
+        \item Decode is memory-bound; KV cache \( 2Ln_{kv}d_h \) numbers per token; MQA/GQA shrink it.
+        \item FlashAttention: tiles \( + \) online softmax \( + \) recomputation; exact; HBM traffic \( \Theta(N^2d^2/M) \).
+        \item PagedAttention: KV cache in fixed blocks with a block table; \( < 4\% \) waste, sharing with copy-on-write.
+        \item Speculative decoding: accept with \( \min(1, p/q) \), resample from \( \mathrm{norm}(\max(0, p - q)) \); exact; \( \alpha = 1 - \mathrm{TV}(p, q) \), \( \E\# = (1 - \alpha^{\gamma + 1})/(1 - \alpha) \).
+        \item Attention sinks: softmax dumps mass on initial tokens; keep them plus a rolling window.
+        \item Linear attention: \( \phi(\bq)^\top\phi(\bk) \), RNN with state \( S_i = S_{i-1} + \phi(\bk_i)\bv_i^\top \).
+    \end{itemize}
+\end{summary}

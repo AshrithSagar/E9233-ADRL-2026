@@ -84,7 +84,7 @@ Linear projections give queries, keys and values: \( Q = XW_Q \), \( K = XW_K \i
 
 \paragraph{Cost.} \( QK^\top \) is \( \bigoh{T^2d_k} \) time and \( \bigoh{T^2} \) memory: quadratic in sequence length.
 
-During generation a \intro{KV cache}\origin{dao2022flash} stores past keys and values, so each new token costs \( \bigoh{Td} \) (but the cache grows with \( T \)).
+During generation a \intro{KV cache} stores past keys and values, so each new token costs \( \bigoh{Td} \) (but the cache grows with \( T \)).
 
 Linear attention reorders \( Q(K^\top V) \) to avoid the \( T \times T \) matrix; FlashAttention \citep{dao2022flash} computes exact attention with GPU-memory-aware tiling.
 
@@ -114,7 +114,8 @@ Equation by equation (token \( \bz_j \in \R^{d_m} \) at position \( j \)):
     \text{position-wise MLP:}\quad & \mathrm{FC}(\bz_j) = \sigma(\bz_jW_1 + \bb_1)W_2 + \bb_2, \quad W_1 \in \R^{d_m \times d_{ff}},\ W_2 \in \R^{d_{ff} \times d_m} \\
     \text{layer norm:}\quad & \mathrm{LN}(\bx) = \gamma \odot \frac{\bx - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta, \quad (\mu, \sigma^2) \text{ over the } d_m \text{ features} \\
     \text{residual block:}\quad & \bx \mapsto \mathrm{LN}(\bx + \mathrm{Sublayer}(\bx)), \quad \mathrm{Sublayer} \in \set{\mathrm{MHA}, \mathrm{FC}} \\
-    \text{\kl{positional encoding}:}\quad & \mathrm{PE}(j, 2i) = \sin(j/10000^{2i/d_m}), \quad \mathrm{PE}(j, 2i + 1) = \cos(j/10000^{2i/d_m}), \quad \tilde{\bx}_j = \bx_j + \mathrm{PE}(j) \\
+    \text{\kl{positional encoding}:}\quad & \mathrm{PE}(j, 2i) = \sin(j/10000^{2i/d_m}), \quad \mathrm{PE}(j, 2i + 1) = \cos(j/10000^{2i/d_m}), \\
+    & \tilde{\bx}_j = \bx_j + \mathrm{PE}(j) \\
     \text{output:}\quad & \hat{\by}_j = \softmax(\bz_jW_P + \bb_P) \in \Delta^{\abs{\calV}}, \quad W_P \in \R^{d_m \times \abs{\calV}}
 \end{align*}
 \begin{itemize}
@@ -155,6 +156,120 @@ Pipeline: (1) pre-training on web-scale text (months on GPU clusters, distribute
     }
 \end{algorithm}
 
+\section{The modern decoder block}\label{sec:modern-block}
+\assignref{A3}{1.1}
+
+Current LLMs (LLaMA-style) change the 2017 block in four places.
+\begin{itemize}
+    \item \textbf{Pre-norm}: \( \bx \mapsto \bx + \mathrm{Sublayer}(\mathrm{Norm}(\bx)) \).
+
+    The residual stream is never normalised, so the identity path carries gradients unchanged through depth, and deep stacks train without warm-up tricks \citep{xiong2020prenorm}.
+    \item \intro{RMSNorm}\origin{zhang2019rmsnorm}: \( \mathrm{RMSNorm}(\bx) = \mathbf{g} \odot \bx/\sqrt{\frac1d\sum_i x_i^2 + \epsilon} \).
+
+    It drops layer norm's mean subtraction and bias; re-scaling invariance is what matters.
+    \item \intro{SwiGLU}\origin{shazeer2020glu}: \( \mathrm{FFN}(\bx) = W_2\pbrac{\mathrm{SiLU}(W_1\bx) \odot W_3\bx} \), a gated MLP with three matrices (hidden width about \( \tfrac83d \) to keep the parameter count of a \( 4d \) two-matrix MLP).
+    \item \textbf{Rotary embeddings} applied to queries and keys inside attention instead of adding position vectors to the input.
+\end{itemize}
+
+\paragraph{Parameter count.} Per layer: attention \( 4d^2 \) (\( W_Q, W_K, W_V, W_O \)), SwiGLU \( 3d\,d_{ff} \), two norm gains \( 2d \).
+
+With \( L \) layers, vocabulary \( V \) and untied input and output embeddings, the total is \( L(4d^2 + 3d\,d_{ff} + 2d) + 2Vd + d \).
+
+For \( L = 6 \), \( d = 384 \), \( d_{ff} = 1024 \), \( V = 256 \): \( 6 \times 1{,}770{,}240 + 196{,}608 + 384 = 10{,}818{,}432 \).
+
+\subsection{Rotary positional embeddings}
+
+Split a head vector \( \bq \in \R^{d_h} \) into \( d_h/2 \) complex numbers \( \tilde{q}_j = q_{2j} + \mathrm{i}\,q_{2j+1} \), with frequencies \( \theta_j = 10000^{-2j/d_h} \).
+
+\begin{definition}{RoPE}{rope}
+    \( \mathrm{RoPE}(\bq, m)_j = \tilde{q}_j\,e^{\mathrm{i}m\theta_j} \): rotate the \( j \)-th coordinate pair of the query (or key) at position \( m \) by angle \( m\theta_j \).
+
+    This is \intro{RoPE}\origin{su2021rope}.
+
+    It is applied to queries and keys only, never to values.
+\end{definition}
+
+\begin{theorem}{RoPE scores depend only on the offset}{rope-relative}
+    \(
+        \inner{\mathrm{RoPE}(\bq, m)}{\mathrm{RoPE}(\bk, n)} = \mathrm{Re}\sum_j\tilde{q}_j\overline{\tilde{k}_j}\,e^{\mathrm{i}(m - n)\theta_j}
+    \),
+    a function of \( m - n \) alone.
+\end{theorem}
+\begin{proof}
+    For vectors written as complex pairs, \( \inner{\ba}{\bb} = \mathrm{Re}\sum_j\tilde{a}_j\overline{\tilde{b}_j} \).
+
+    Hence the score is \( \mathrm{Re}\sum_j\tilde{q}_je^{\mathrm{i}m\theta_j}\,\overline{\tilde{k}_je^{\mathrm{i}n\theta_j}} = \mathrm{Re}\sum_j\tilde{q}_j\overline{\tilde{k}_j}e^{\mathrm{i}(m - n)\theta_j} \).
+\end{proof}
+\begin{itemize}
+    \item \textbf{Diagonal invariance.} Every diagonal entry of \( QK^\top/\sqrt{d_h} \) pairs a query and key at the same position (offset 0), so it, and hence the trace, is unchanged by RoPE.
+
+    An off-diagonal entry \( (i, j) \) is rotated by \( e^{\mathrm{i}(i - j)\theta_j} \) and changes.
+    \item \textbf{Numerics.} The identity is exact, so a numerical check is limited only by rounding of the angles \( m\theta_j \) (about \( 10^{-14} \) in float64, \( 10^{-5} \) in float32).
+    \item \textbf{Frequencies.} Small \( j \) rotates fast (local position), large \( j \) slowly (long range); the geometric spacing mirrors sinusoidal encodings.
+\end{itemize}
+
+\subsection{Byte-level language models and bits per byte}
+
+Modelling raw UTF-8 bytes needs no tokeniser and has a fixed vocabulary of 256.
+
+\begin{definition}{Bits per byte}{bpb}
+    \( \bpb = \frac{1}{N}\sum_t -\log_2p_\theta(y_t \mid y_{<t}) = \frac{\text{mean NLL in nats}}{\ln 2} \).
+
+    A uniform predictor scores exactly 8.
+\end{definition}
+
+\begin{proposition}{Loss at initialisation}{init-loss}
+    If the logits at initialisation are i.i.d.\ \( z_j \sim \Normal(0, s^2) \) over a vocabulary of size \( V \), the expected loss is approximately \( \ln V + s^2/2 \); with zero logits it is exactly \( \ln V \) (\( \ln 256 = 5.545 \)).
+\end{proposition}
+\begin{proof}
+    \( \calL = \log\sum_je^{z_j} - z_y \).
+
+    \( \E z_y = 0 \), and for large \( V \) the law of large numbers gives \( \sum_je^{z_j} \approx V\,\E e^{z} = Ve^{s^2/2} \) (the Gaussian moment generating function).
+\end{proof}
+A measured first-batch loss far from this value signals a bug in the loss or the initialisation.
+
+With a final RMSNorm (\( \norm{\bh}^2 = d \)) and head weights \( \Normal(0, \sigma_w^2) \), \( s^2 = d\sigma_w^2 \).
+
+\paragraph{UTF-8 structure.} A Devanagari code point is three bytes, \texttt{E0 A4 xx} or \texttt{E0 A5 xx}: a lead byte, a block byte, and a final byte that carries the character.
+
+A trained model predicts lead and block bytes almost perfectly and spends its uncertainty on the final byte, where morphology lives.
+
+\paragraph{Length generalisation.} RoPE depends on relative offsets, so a model trained at context 256 runs at 1024 and degrades gracefully (it has not seen offsets above 255).
+
+A learned absolute table has no rows beyond 255; tiling, zero-filling or interpolating it hands the network position vectors it never received gradients for, so it fails as soon as positions wrap.
+
+\section{KV caching and incremental decoding}\label{sec:kv-cache}
+\assignref{A3}{1.3}
+
+In a causal model, the key and value at position \( j \) depend only on tokens \( \leq j \), so they never change once computed.
+
+A decoding step therefore projects only the new token and attends over stored keys and values: the \kl{KV cache}.
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Cost of generating token \( t \) & projections & attention \\
+        \midrule
+        full recomputation & \( \bigoh{t\,d^2} \) & \( \bigoh{t^2d} \) \\
+        with KV cache & \( \bigoh{d^2} \) & \( \bigoh{t\,d} \) \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Memory.} The cache holds \( 2 \times L_{\text{layers}} \times t \times d \) numbers per sequence (keys and values in every layer), which dominates serving memory for long contexts \psecref{sec:serving}.
+    \item \textbf{RoPE with a cache.} Rotate each key at its absolute position when it is written and store it rotated; rotate the new query at its absolute position \( t \), not at position 0 of the one-token slice.
+
+    Rotating at 0 gives every cached key the wrong relative offset.
+    \item \textbf{Correctness test.} Cached and full logits must agree to rounding (about \( 10^{-5} \) in float32) and greedy outputs must be identical.
+    \item \textbf{Speed.} The saving is arithmetic, visible on CPUs and long sequences; for small models on GPUs a step is launch-latency bound and both decoders can take similar time.
+\end{itemize}
+
+\paragraph{Validity of byte samples.} Temperature, top-\( k \) and nucleus sampling all act on logits.
+
+Malformed UTF-8 arises from low-probability bytes (orphaned continuation bytes), which filtering samplers remove; at a code-point boundary the nucleus can be a single byte.
+
 \section{Autoregressive models over data dimensions}
 
 AR over the coordinates of one datapoint gives an exact likelihood for a single image rather than a sequence of datapoints.
@@ -174,3 +289,6 @@ AR over the coordinates of one datapoint gives an exact likelihood for a single 
         \item Teacher forcing (parallel training); greedy / temperature / top-\( k \) / top-\( p \) decoding.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: An Introduction} \citep{murphy2022pml1}, Ch.~15 (attention and transformers); Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~22 (autoregressive models).}
+

@@ -283,6 +283,101 @@ First-order Euler is usually sufficient; higher-order solvers help little.
     \item In lecture: DDIM is the most general view, with DDPM and FM as special cases.
 \end{itemize}
 
+\section{From the assignment: solvers, diffusion as a flow, reflow and editing}\label{sec:fm-assign}
+\assignref{A2}{4.1--4.4}
+
+Notation as above: noise \( \beps \sim \pinit \) at \( t = 0 \), data \( \bz \) at \( t = 1 \), linear path \( \bx_t = t\bz + (1 - t)\beps \).
+
+\subsection{The regression target and why it works}
+
+Minimising \( \E\norm{\bu^\theta_t(\bx_t) - (\bz - \beps)}^2 \) over all functions gives the conditional mean \( \bu^*_t(\bx) = \E[\bz - \beps \mid \bx_t = \bx] \) \ppropref{prop:cond-mean-opt}, which is exactly the marginal field \( \utar_t \) of the marginalisation trick \pthmref{thm:marginalisation}.
+
+So integrating \( \dot{X}_t = \bu^*_t(X_t) \) from \( \pinit \) produces \( \pdata \) at \( t = 1 \).
+
+The irreducible part of the loss, \( \E\,\mathrm{Var}(\bz - \beps \mid \bx_t) \), is large where straight conditional paths cross; that is also where marginal trajectories curve.
+
+\subsection{ODE solvers and the NFE budget}
+
+With step \( h = 1/n \) and \( t_k = kh \):
+\begin{align*}
+    \text{Euler:}\quad & X_{k+1} = X_k + h\,\bu_{t_k}(X_k), \\
+    \text{Heun:}\quad & \tilde{X} = X_k + h\,\bu_{t_k}(X_k), \qquad X_{k+1} = X_k + \tfrac{h}{2}\bbrac{\bu_{t_k}(X_k) + \bu_{t_{k+1}}(\tilde{X})} .
+\end{align*}
+Euler has local error \( \bigoh{h^2} \) and global error \( \bigoh{h} \) at 1 NFE per step; Heun has local error \( \bigoh{h^3} \) and global error \( \bigoh{h^2} \) at 2 NFE per step.
+Compare solvers at matched \intro{NFE} (number of function evaluations), not matched step count: at NFE \( = 10 \), Heun takes 5 steps of size \( 0.2 \).
+
+Heun (the trapezoidal predictor--corrector) wins when trajectories are curved; on nearly straight flows Euler is already accurate, and at 1 NFE only Euler is possible.
+
+\subsection{A diffusion model sampled as a flow}
+
+Let \( \tau = 1 - t \) be diffusion time (\( \tau = 1 \) noise, \( \tau = 0 \) data) and write the forward marginal \( \bx = \alpha(\tau)\bx_0 + \sigma(\tau)\beps \) with \( \alpha = \sqrt{\bar{\alpha}} \), \( \sigma = \sqrt{1 - \bar{\alpha}} \).
+
+\begin{proposition}{Velocity of a noise-prediction model}{eps-to-v}
+    Holding \( \beps \) fixed along a trajectory and eliminating \( \bx_0 \),
+    \begin{equation*}
+        \frac{\dd\bx}{\dd t} = -\bbrac{\frac{\alpha'(\tau)}{\alpha(\tau)}\bx + \pbrac{\sigma'(\tau) - \frac{\alpha'(\tau)\sigma(\tau)}{\alpha(\tau)}}\hat{\beps}_\theta(\bx, \tau)} .
+    \end{equation*}
+    This is the probability-flow ODE of the variance-preserving diffusion, written in flow time.
+\end{proposition}
+\begin{proof}
+    \( \dd\bx/\dd\tau = \alpha'\bx_0 + \sigma'\beps \); substitute \( \bx_0 = (\bx - \sigma\beps)/\alpha \) and replace \( \beps \) by its posterior mean \( \hat{\beps}_\theta \) (by \pthmref{thm:vf-score} this is the marginal velocity).
+
+    Finally \( \dd\bx/\dd t = -\dd\bx/\dd\tau \).
+\end{proof}
+\begin{itemize}
+    \item \( \sigma'(\tau) \to \infty \) as \( \tau \to 0 \) for the cosine schedule, so clamp \( \tau \) to \( [10^{-4}, 0.999] \) and use a grid that is denser near the data end (e.g.\ \( t_k = (k/S)^2 \)).
+    \item DDIM (\( \eta = 0 \)) is a first-order exponential-integrator discretisation of the same ODE, so a Heun sample from the same \( \bx_T \) is close to the DDIM sample but not identical.
+\end{itemize}
+
+\subsection{Reflow and straightness}
+
+\begin{definition}{Straightness}{straightness}
+    For a flow \( \bu \) with trajectories \( X_t \) from \( X_0 \) to \( \hat{X}_1 \),
+    \(
+        S(\bu) = \int_0^1\E\norm{(\hat{X}_1 - X_0) - \bu_t(X_t)}^2\dd t
+    \).
+    \( S = 0 \) iff every trajectory is a straight line traversed at constant speed, in which case one Euler step is exact.
+\end{definition}
+
+\intro{reflow}\origin{liu2023rectified}: sample \( \beps \sim \pinit \), integrate the trained ODE to get \( \hat{\bz} = \Phi_{0 \to 1}(\beps) \), and retrain flow matching on the \emph{coupled} pairs \( (\beps, \hat{\bz}) \) instead of independent ones:
+\begin{equation*}
+    \calL_{\text{reflow}} = \E_{(\beps, \hat{\bz}), t}\norm{\bu^\theta_t\pbrac{t\hat{\bz} + (1 - t)\beps} - (\hat{\bz} - \beps)}^2 .
+\end{equation*}
+
+\begin{intuition}
+    With independent pairs, many \( (\beps, \bz) \) lines pass through the same \( \bx_t \) with different directions, so the conditional target has high variance and the learnt (averaged) field bends.
+
+    The coupling from an ODE is a deterministic map, and ODE trajectories never cross, so the new straight-line interpolants cross far less.
+
+    The target variance drops, trajectories straighten, \( S \) decreases, and few-step (even 1-NFE) sampling improves.
+
+    Each reflow round never increases the transport cost \( \E\,c(\hat{\bz} - \beps) \) for any convex \( c \) \citep{liu2023rectified}.
+\end{intuition}
+
+\subsection{Inversion and guided editing with a flow}
+
+The flow map is a bijection with \( \Phi_{0 \to 1}\circ\Phi_{1 \to 0} = \mathrm{id} \) exactly in continuous time.
+
+Integrating backwards from an encoded image recovers its noise; the reconstruction error comes only from the solver, unlike DDIM inversion, which also freezes \( \hat{\beps} \) over each step.
+
+In latent models the pixel-space error additionally contains the autoencoder's reconstruction floor.
+
+\paragraph{Guidance on velocities is exact.} For a Gaussian path, \( \bu_t(\bx \mid y) = a_t\bx + b_t\,\hat{\beps}(\bx, t, y) \) with coefficients independent of \( y \) \pthmref{thm:vf-score}.
+
+Since the CFG weights \( (1 + w) \) and \( -w \) sum to 1,
+\begin{equation*}
+    (1 + w)\bu_t(\bx \mid y) - w\,\bu_t(\bx \mid \emptyset) = a_t\bx + b_t\bbrac{(1 + w)\hat{\beps}(\bx, t, y) - w\,\hat{\beps}(\bx, t, \emptyset)},
+\end{equation*}
+so CFG on velocities is the same rule as CFG on noise predictions (exactly so at the optimum of the training loss).
+
+\paragraph{Delayed guidance.} To edit an image's style while keeping its structure, invert it under its source label, then regenerate with the source field for the first \( k \) of \( S \) steps and the guided target field afterwards:
+\begin{equation*}
+    \bu^{\text{edit}}_t = \begin{cases} \bu_t(\bx \mid y_{\text{src}}), & t < k/S, \\ (1 + w)\bu_t(\bx \mid y_{\text{tgt}}) - w\,\bu_t(\bx \mid \emptyset), & t \geq k/S . \end{cases}
+\end{equation*}
+Early (noisy) steps set coarse layout and late steps set texture and style, so larger \( k \) preserves more of the source; this is the idea behind SDEdit-style editing \citep{meng2022sdedit}.
+
+\paragraph{Latent scaling.} Latent models rescale autoencoder latents to roughly unit variance so that they match the \( \Normal(\zero, \bI) \) end of the path (Stable Diffusion's VAE uses the factor \( 0.18215 \)); check the empirical standard deviation after scaling.
+
 \begin{summary}
     \begin{itemize}
         \item Flow model: \( \dot{X}_t = \bu^\theta_t(X_t) \), \( X_0 \sim \pinit \), want \( X_1 \sim \pdata \).
@@ -293,3 +388,6 @@ First-order Euler is usually sufficient; higher-order solvers help little.
         \item Gaussian-path velocity is affine in the score: FM, score models, DDPM / DDIM are one family.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~23 (continuous-time flows) and Ch.~25 (diffusion, probability-flow ODE); the MIT 6.S184 notes \citep{holderrieth2025flow}.}
+

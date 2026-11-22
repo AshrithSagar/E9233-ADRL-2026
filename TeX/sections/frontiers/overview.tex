@@ -1,0 +1,99 @@
+%% overview.tex (frontiers)
+
+\chapter{Papers from the course: a map}\label{chap:papers}
+
+\begin{intuition}
+    Sir's advice: know the general idea of the presented papers, especially the foundational ones.
+
+    This part gives each paper a digest box (problem, key idea, the one equation worth remembering, headline result) inside a chapter that connects it to the theory of Parts I--III.
+
+    Read the boxes for breadth; read the surrounding theorems for depth.
+\end{intuition}
+
+\section{Where each paper lives}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{7.4cm}p{2.0cm}p{6.2cm}@{}}
+        \toprule
+        Paper & Year & Section \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Reasoning, alignment and agents}} \\
+        Wei et al., Chain-of-Thought prompting & 2022 & \S\ref{sec:test-time} \\
+        Snell et al., Scaling test-time compute & 2024 & \S\ref{sec:test-time} \\
+        DeepSeek-AI, DeepSeek-R1 & 2025 & \psecref{chap:agents} \\
+        Bai et al., Constitutional AI (RLAIF) & 2022 & \psecref{chap:agents} \\
+        Lewis et al., Retrieval-augmented generation & 2020 & \psecref{chap:agents} \\
+        Schick et al., Toolformer; Patil et al., Gorilla & 2023 & \psecref{chap:agents} \\
+        Yao et al., ReAct; Tree of Thoughts & 2022--23 & \psecref{chap:agents} \\
+        Shinn et al., Reflexion; Wang et al., Voyager & 2023 & \psecref{chap:agents} \\
+        Park et al., Generative Agents & 2023 & \psecref{chap:agents} \\
+        Du et al., Multiagent debate; Wu et al., AutoGen; Hong et al., MetaGPT & 2023--24 & \psecref{chap:agents} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{World models and representations}} \\
+        Ha \& Schmidhuber, World Models & 2018 & \psecref{chap:world-models} \\
+        Hafner et al., DreamerV3 & 2023 & \psecref{chap:world-models} \\
+        Assran et al., I-JEPA & 2023 & \psecref{chap:world-models} \\
+        Bruce et al., Genie & 2024 & \psecref{chap:world-models} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Adaptation and compression}} \\
+        Houlsby et al., Adapters & 2019 & \psecref{chap:peft} \\
+        Hu et al., LoRA; Liu et al., DoRA & 2021, 2024 & \S\ref{sec:lora}, \S\ref{sec:dora} \\
+        Dettmers et al., QLoRA & 2023 & \S\ref{sec:qlora} \\
+        Frantar et al., GPTQ & 2022 & \S\ref{sec:gptq} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Scaling and systems}} \\
+        Kaplan et al., Scaling laws; Hoffmann et al., Chinchilla & 2020, 2022 & \S\ref{sec:scaling-laws} \\
+        Fedus et al., Switch Transformers (sparse MoE) & 2021 & \S\ref{sec:moe} \\
+        Moonshot AI, Kimi K3 & 2026 & \S\ref{sec:moe} \\
+        Shoeybi et al., Megatron-LM; Narayanan et al., PTD-P & 2019, 2021 & \S\ref{sec:distributed} \\
+        Korthikanti et al., Sequence parallelism \& selective recomputation & 2022 & \S\ref{sec:distributed} \\
+        Rajbhandari et al., ZeRO; ZeRO-Infinity; Zhao et al., FSDP & 2020--23 & \S\ref{sec:distributed} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Inference}} \\
+        Dao et al., FlashAttention 1 \& 2 & 2022--23 & \S\ref{sec:flash} \\
+        Kwon et al., PagedAttention (vLLM) & 2023 & \psecref{chap:inference} \\
+        Leviathan et al., Speculative decoding & 2023 & \S\ref{sec:speculative} \\
+        Xiao et al., Attention sinks (StreamingLLM) & 2023 & \S\ref{sec:sinks} \\
+        Katharopoulos et al., Linear attention & 2020 & \S\ref{sec:linear-attn} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Diffusion and flows beyond images}} \\
+        Liu et al., Rectified flow; Esser et al., SD3 & 2022, 2024 & \psecref{chap:diff-frontiers}, \S\ref{sec:fm-assign} \\
+        Nie et al., LLaDA & 2025 & \psecref{chap:diff-frontiers} \\
+        Vignac et al., DiGress & 2023 & \psecref{chap:diff-frontiers} \\
+        Watson et al., RFdiffusion; Abramson et al., AlphaFold 3 & 2023, 2024 & \psecref{chap:diff-frontiers} \\
+        Price et al., GenCast & 2025 & \psecref{chap:diff-frontiers} \\
+        Chameleon Team, Chameleon & 2024 & \psecref{chap:diff-frontiers} \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Presentation schedule}
+
+The papers presented in class, in order.
+
+Starred topics recur in several chapters and are the most foundational.
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lp{12.4cm}@{}}
+        \toprule
+        Date & Topics \\
+        \midrule
+        12 Oct & DeepSeek-R1\(^\star\); Toolformer; RFdiffusion; Kimi K3 \\
+        14 Oct & Speculative decoding\(^\star\); Generative Agents \\
+        21 Oct & LoRA\(^\star\); Attention sinks; AutoGen \\
+        26 Oct & Scaling laws\(^\star\); World Models\(^\star\); Switch Transformers; QLoRA \\
+        28 Oct & Megatron-LM (PTD-P); DiGress; Reflexion \\
+        2 Nov & I-JEPA\(^\star\); Multiagent debate; FlashAttention 1 \& 2\(^\star\); Transformers are RNNs (linear attention) \\
+        4 Nov & Genie; Chinchilla\(^\star\); Sequence parallelism; Rectified flow\(^\star\); LLaDA; GPTQ; GenCast; DreamerV3 \\
+        11 Nov & Retrieval-augmented generation\(^\star\); DreamerV3; I-JEPA \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{examtip}[How to revise a paper in five minutes]
+    For each paper be able to say: (1) the problem; (2) the one idea that solves it; (3) the equation or algorithm that makes it concrete; (4) which course concept it builds on; (5) the headline result.
+
+    The digest boxes are written in that order.
+\end{examtip}

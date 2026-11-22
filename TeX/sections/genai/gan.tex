@@ -277,6 +277,138 @@ At equilibrium the feature distributions of the two domains match, so \( h_\nu(F
 \end{definition}
 Distribution-level (not per sample); lower is better; the Gaussian assumption on deep features is reasonable (batch norm, averaging).
 
+\section{From the assignment: implementing GANs from first principles}\label{sec:gan-assign}
+\assignref{A1}{1.1--1.4, 2.4}
+
+This section collects the derivations that Assignment~1 asked for.
+
+Each one is a short exercise in the theory above, and each is a plausible exam question.
+
+\subsection{An \texorpdfstring{\( f \)}{f}-GAN for the KL generator \texorpdfstring{\( f(u) = u\log u - u + 1 \)}{f(u)=u log u - u + 1}}
+
+Recall the recipe of \pthmref{thm:vdm-bound}: pick a convex \( f \) with \( f(1) = 0 \), compute its conjugate \( f^* \), and let the discriminator output \( T(\bx) = g_f(V(\bx)) \), where \( V \) is the raw logit and \( g_f \) is an output activation that maps \( \R \) into \( \mathrm{dom} f^* \).
+
+\begin{example}{Conjugate of the shifted KL generator}{fgan-kl}
+    Let \( f(u) = u\log u - u + 1 \) on \( u > 0 \).
+
+    Then \( f^*(t) = e^t - 1 \) with \( \mathrm{dom}f^* = \R \), so the output activation can be the identity, \( g_f(v) = v \).
+\end{example}
+\begin{proof}
+    By definition \( f^*(t) = \sup_{u > 0}\set{tu - u\log u + u - 1} \).
+
+    The objective is strictly concave in \( u \) (its second derivative is \( -1/u < 0 \)), so the stationary point is the maximiser: \( t - \log u = 0 \), i.e.\ \( u^* = e^t \).
+
+    Substituting, \( f^*(t) = te^t - te^t + e^t - 1 = e^t - 1 \).
+
+    Since \( u^* = e^t > 0 \) exists for every real \( t \), the supremum is finite for all \( t \in \R \), so no output constraint is needed.
+\end{proof}
+
+The resulting discriminator objective is
+\begin{equation*}
+    \max_V\ \E_{\bx \sim p_X}V(\bx) - \E_{\bz}\pbrac{e^{V(g_\theta(\bz))} - 1} \;\leq\; \KL{p_X}{p_\theta},
+\end{equation*}
+with equality at \( V^* = f'(p_X/p_\theta) = \log(p_X/p_\theta) \): the optimal logit is the log density ratio.
+
+\begin{remarkbox}[Why the \( -u + 1 \) shift does not matter]
+    Adding an affine term \( a(u - 1) \) to \( f \) leaves \( D_f \) unchanged, since \( \int q\,(p/q - 1) = 0 \).
+
+    It only shifts the conjugate: \( u\log u \) has \( f^*(t) = e^{t - 1} \), while \( u\log u - u + 1 \) has \( f^*(t) = e^t - 1 \).
+
+    The two GANs differ by a reparametrisation \( V \mapsto V - 1 \) of the logit.
+\end{remarkbox}
+
+For other generators the activation must respect a bounded domain; the table is from \citet{nowozin2016fgan}.
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Divergence & \( f^*(t) \) & \( \mathrm{dom}f^* \) & \( g_f(v) \) \\
+        \midrule
+        KL & \( e^{t - 1} \) & \( \R \) & \( v \) \\
+        Reverse KL & \( -1 - \log(-t) \) & \( \R_{< 0} \) & \( -e^{-v} \) \\
+        Pearson \( \chi^2 \) & \( \tfrac14t^2 + t \) & \( \R \) & \( v \) \\
+        Jensen--Shannon & \( -\log(2 - e^t) \) & \( t < \log 2 \) & \( \log 2 - \log(1 + e^{-v}) \) \\
+        GAN & \( -\log(1 - e^t) \) & \( \R_{< 0} \) & \( -\log(1 + e^{-v}) \) \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\subsection{Batch normalisation breaks the critic's Lipschitz constraint}
+
+KR duality and the gradient penalty both assume the critic is one fixed function \( T: \calX \to \R \) applied to each sample independently.
+
+\begin{proposition}{Batch norm couples samples}{bn-lipschitz}
+    Let a batch-norm layer map a mini-batch \( \set{h_i}_{i=1}^{m} \) to \( y_i = \gamma\hat{h}_i + \beta \) with \( \hat{h}_i = (h_i - \mu_B)/\sqrt{\sigma_B^2 + \varepsilon} \).
+
+    Then
+    \begin{equation*}
+        \frac{\partial y_i}{\partial h_k} = \frac{\gamma}{\sqrt{\sigma_B^2 + \varepsilon}}\pbrac{\delta_{ik} - \frac{1}{m} - \frac{\hat{h}_i\hat{h}_k}{m}},
+    \end{equation*}
+    which is non-zero for \( i \neq k \).
+
+    The critic output for sample \( i \) therefore depends on every other sample in the batch.
+\end{proposition}
+\begin{proof}
+    Differentiate: \( \partial\mu_B/\partial h_k = 1/m \) and \( \partial\sigma_B^2/\partial h_k = \frac{2}{m}(h_k - \mu_B) \).
+
+    Then \( \partial\hat{h}_i/\partial h_k = (\sigma_B^2 + \varepsilon)^{-1/2}\pbrac{\delta_{ik} - \tfrac1m} - \half(h_i - \mu_B)(\sigma_B^2 + \varepsilon)^{-3/2}\cdot\tfrac{2}{m}(h_k - \mu_B) \), and factoring out \( (\sigma_B^2 + \varepsilon)^{-1/2} \) gives the claim.
+\end{proof}
+Three consequences:
+\begin{enumerate}
+    \item The gradient penalty back-propagates \( \sum_j T_j \) to \( \tilde{\bx}_i \), so it measures \( \nabla_{\tilde{\bx}_i}T_i + \sum_{j \neq i}\partial T_j/\partial\tilde{\bx}_i \), not the gradient of a function of \( \tilde{\bx}_i \) alone.
+    \item Real, fake and interpolated batches are normalised with different statistics, so \( \E_pT - \E_qT \) compares two different functions and no longer estimates the dual objective.
+    \item The per-layer gain \( \gamma/\sqrt{\sigma_B^2 + \varepsilon} \) is unbounded as the batch variance shrinks, so no weight-norm argument bounds the Lipschitz constant.
+\end{enumerate}
+\textbf{Fix:} use a per-sample normalisation in the critic (layer norm, i.e.\ \texttt{GroupNorm(1, C)}; instance norm; or none).
+
+Batch norm stays fine in the generator, which needs no Lipschitz constraint \citep{gulrajani2017wgangp}.
+
+\subsection{BiGAN implementation details}
+
+\paragraph{Spatial broadcasting.} The joint discriminator \( D(\bx, \bz) \) must read an image \( \bx \in \R^{C \times H \times W} \) and a flat code \( \bz \in \R^{k} \).
+
+Tile \( \bz \) to a \( k \times H \times W \) tensor and concatenate along channels, so the first convolution sees \( C + k \) channels.
+
+\paragraph{A latent adversarial attack.} Freeze all weights, draw \( \bz_0 \sim \Normal(\zero, \bI) \), and run gradient ascent on \( \log\sigma(D(g(\bz), \bz)) \) to make the discriminator call the fake pair real.
+
+The distance \( \norm{\bz_{50} - \bz_0} \) shows how far one must move off the prior to fool a frozen discriminator.
+
+\subsection{StarGAN: one generator for many domains}
+
+\intro{StarGAN}\origin{choi2018stargan} translates between \( K \) domains with a single generator \( G(\bx, c) \) that receives the target domain label \( c \) (one-hot, tiled and concatenated to the input), and a single discriminator with two heads, \( D_{\text{src}} \) (real/fake) and \( D_{\text{cls}} \) (domain classifier).
+\begin{align*}
+    \calL_D &= -\E\,D_{\text{src}}(\bx) + \E\,D_{\text{src}}(G(\bx, c_{\text{trg}})) + \lambda_{gp}\mathrm{GP} + \lambda_{\text{cls}}\E\,\mathrm{CE}\pbrac{D_{\text{cls}}(\bx), c_{\text{org}}}, \\
+    \calL_G &= -\E\,D_{\text{src}}(G(\bx, c_{\text{trg}})) + \lambda_{\text{cls}}\E\,\mathrm{CE}\pbrac{D_{\text{cls}}(G(\bx, c_{\text{trg}})), c_{\text{trg}}} + \lambda_{\text{rec}}\E\norm{\bx - G(G(\bx, c_{\text{trg}}), c_{\text{org}})}_1 .
+\end{align*}
+The last term is \intro{cycle consistency}\origin{zhu2017cyclegan}: translating to the target domain and back with the same \( G \) must return the input.
+
+The discriminator learns the domain classifier on real data only; the generator is then trained to fool that classifier into the target class.
+
+A \textbf{PatchGAN} discriminator \citep{isola2017pix2pix} outputs a grid of real/fake scores, one per receptive-field patch, instead of one scalar.
+
+\subsection{FID without Inception: the Fréchet feature distance}
+
+Inception-V3 expects \( 3 \times 299 \times 299 \) RGB, so for 13-band satellite images one trains a small classifier on the dataset's labels and uses its penultimate features.
+
+The formula of \pdefref{def:fid} is unchanged.
+
+\begin{proposition}{A stable matrix square root for FID}{fid-sqrt}
+    For symmetric PSD \( \bSigma_r, \bSigma_g \),
+    \begin{equation*}
+        \tr(\bSigma_r\bSigma_g)^{1/2} = \tr\pbrac{\bSigma_r^{1/2}\bSigma_g\bSigma_r^{1/2}}^{1/2} = \sum_i\sqrt{\lambda_i}, \qquad \lambda_i = \text{eigenvalues of } M = \bSigma_r^{1/2}\bSigma_g\bSigma_r^{1/2} \succeq 0 .
+    \end{equation*}
+\end{proposition}
+\begin{proof}
+    \( \bSigma_r\bSigma_g = \bSigma_r^{1/2}\pbrac{\bSigma_r^{1/2}\bSigma_g\bSigma_r^{1/2}}\bSigma_r^{-1/2} \) is similar to \( M \) (for singular \( \bSigma_r \), use \( AB \) and \( BA \) having the same non-zero eigenvalues), so both have the same eigenvalues \( \lambda_i \geq 0 \).
+
+    The principal square root has eigenvalues \( \sqrt{\lambda_i} \), and the trace is their sum.
+\end{proof}
+In code: compute \( \bSigma_r^{1/2} \) and the spectrum of \( M \) with a symmetric eigensolver (\texttt{eigh}) in float64, and clip round-off negatives to 0.
+
+This avoids a general \texttt{sqrtm} of the non-symmetric \( \bSigma_r\bSigma_g \), which can return complex values.
+
+FID is biased upward at small sample sizes (\( \hat{\bSigma} \) has rank at most \( N - 1 \)), so compare FIDs only at a fixed \( N \), and report the real-vs-real ``noise floor''.
+
 \begin{summary}
     \begin{itemize}
         \item GAN objective \( = \) VDM with the GAN \( f \), or maximum-likelihood classification of real vs fake.
@@ -286,3 +418,6 @@ Distribution-level (not per sample); lower is better; the Gaussian assumption on
         \item BiGAN learns \( E = g^{-1} \); DANN aligns feature distributions across domains; FID \( = W_2 \) between Gaussian feature fits.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~26 (generative adversarial networks).}
+

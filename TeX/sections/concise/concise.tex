@@ -134,3 +134,43 @@ VDM: \( \min_\theta\max_w\E_{p_X}T_w - \E_{p_\theta}f^*(T_w) \), \( T_w = \sigma
 \paragraph{State-space models} \psecref{chap:ssm}.
 
 Bilinear / ZOH \ppropref{prop:discretise}; \( \bar{K}_j = \bar{C}\bar{A}^j\bar{B} \), \( \by = \bar{K} * \bu \) \pthmref{thm:ssm-kernel}; \( \hat{K}(z) = \bar{C}(\bI - \bar{A}z)^{-1}\bar{B} \) \ppropref{prop:ssm-genfn}; S4: HiPPO, DPLR + Woodbury \psecref{sec:s4}; scan \( (A_i, \bb_i) \bullet (A_j, \bb_j) = (A_jA_i, A_j\bb_i + \bb_j) \) \ppropref{prop:scan}; Mamba: input-dependent \( \Delta, B, C \) \psecref{sec:mamba}.
+
+\paragraph{Assignment notes.}
+\begin{itemize}
+    \item \( f^* \) of \( u\log u - u + 1 \) is \( e^t - 1 \) \pexref{ex:fgan-kl}; batch norm breaks the critic's Lipschitz constraint \ppropref{prop:bn-lipschitz}; FID via \texttt{eigh} \ppropref{prop:fid-sqrt}.
+    \item Sinkhorn plan \( \diag(\bu)e^{-C/\varepsilon}\diag(\bv) \) \pthmref{thm:sinkhorn}; 1D OT \( = \) sorting \pthmref{thm:ot-1d}; uniform directions by normalising Gaussians.
+    \item \( \bv = a\beps - b\bx_0 \); loss weights \( \SNR \) and \( 1 + \SNR \) \ppropref{prop:v-param}; DDIM \( \eta = 1 \) \( = \) ancestral \ppropref{prop:ddim-eta1}; CFG \( (1 + w)\hat{\beps}_y - w\hat{\beps}_\emptyset \) \ppropref{prop:guided-eps}.
+    \item Heun \( \bigoh{h^2} \) at 2 NFE/step; \( \beps \to \) velocity \ppropref{prop:eps-to-v}; reflow straightens \pdefref{def:straightness}.
+    \item RoPE relative \pthmref{thm:rope-relative}; init loss \( \ln V + s^2/2 \) \ppropref{prop:init-loss}; KV cache with absolute-position RoPE.
+    \item ZOH \( \bar{B} = \varphi_1(\Delta A)\Delta B \); selection breaks Toeplitz structure \ppropref{prop:selective-noconv}.
+    \item GAE \pdefref{def:gae}; \( k_3 \) KL estimator \ppropref{prop:k3}; GRPO groups \ppropref{prop:grpo-groups}; BT and DPO start at \( \ln 2 \).
+\end{itemize}
+
+\section{Frontiers}
+
+\paragraph{PEFT and quantisation} \psecref{chap:peft}.
+\begin{itemize}
+    \item LoRA \( W_0 + \frac{\alpha}{r}BA \), \( B_0 = 0 \) \ppropref{prop:lora-init}; DoRA magnitude \( \times \) direction; NF4 normal quantiles with exact zero; GPTQ OBS update \pthmref{thm:obs}.
+\end{itemize}
+
+\paragraph{Scaling and systems} \psecref{chap:scaling}.
+\begin{itemize}
+    \item \( C = 6ND \) \ppropref{prop:6nd}; Chinchilla allocation \pthmref{thm:chinchilla}; Switch aux loss \ppropref{prop:moe-aux}.
+    \item ZeRO \( 16\Psi \to 16\Psi/N_d \); Megatron column/row split \ppropref{prop:megatron-mlp}; bubble \( (p - 1)/m \) \ppropref{prop:bubble}; activations \( sbh(34 + 5as/h) \).
+\end{itemize}
+
+\paragraph{Inference} \psecref{chap:inference}.
+\begin{itemize}
+    \item Online softmax \plemref{lem:online-softmax}; PagedAttention blocks; speculative decoding exact \pthmref{thm:spec-exact}, speed \ppropref{prop:spec-speed}; sinks; linear attention RNN \ppropref{prop:linear-rnn}.
+\end{itemize}
+
+\paragraph{Reasoning and agents} \psecref{chap:agents}.
+\begin{itemize}
+    \item CoT \( + \) self-consistency; test-time compute (PRM search vs revisions); R1 (GRPO \( + \) rule rewards); CAI (RLAIF); RAG; Toolformer; Gorilla; ReAct; ToT; Reflexion; Voyager; generative agents; debate; AutoGen; MetaGPT.
+\end{itemize}
+
+\paragraph{World models and diffusion beyond images} \psecref{chap:world-models}, \psecref{chap:diff-frontiers}.
+\begin{itemize}
+    \item World Models (V/M/C), DreamerV3 (RSSM, symlog, two-hot), I-JEPA, Genie (latent actions).
+    \item Rectified flow, SD3 (logit-normal \( t \), MM-DiT), LLaDA (masked diffusion), DiGress, RFdiffusion, AlphaFold 3, GenCast, Chameleon.
+\end{itemize}

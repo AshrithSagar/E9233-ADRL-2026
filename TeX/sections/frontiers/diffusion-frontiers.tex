@@ -1,0 +1,163 @@
+%% diffusion-frontiers.tex
+
+\chapter{Diffusion and flows beyond images}\label{chap:diff-frontiers}
+
+\begin{intuition}[Big picture]
+    The recipe of Part III (corrupt data with a known process, learn to undo it) is not specific to pixels.
+
+    Change the \emph{path} (straight lines: rectified flow), the \emph{state space} (discrete tokens: LLaDA; graphs: DiGress; rigid frames and atoms: RFdiffusion, AlphaFold3; the sphere: GenCast) or the \emph{backbone} (transformers instead of U-Nets), and the same ideas generate text, molecules, proteins and weather.
+
+    The competing route, one transformer over discrete tokens of every modality, is Chameleon.
+\end{intuition}
+
+\section{Rectified flow and Stable Diffusion 3}
+
+\begin{paper}{Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow (2022)}{liu2023rectified}
+    Learn the ODE whose velocity regresses the straight-line direction between coupled samples, \( \min_v\int_0^1\E\norm{(X_1 - X_0) - v(X_t, t)}^2\dd t \) with \( X_t = tX_1 + (1 - t)X_0 \): flow matching with the linear path \psecref{chap:fm}.
+
+    Key results: the induced coupling \( (Z_0, Z_1) \) of the learned ODE is deterministic and has non-increasing transport cost for every convex cost; \emph{reflow} (retraining on that coupling) straightens trajectories, so one Euler step becomes accurate; works for transfer between two arbitrary distributions, not only noise to data.
+
+    Details and the straightness measure: \S\ref{sec:fm-assign}.
+\end{paper}
+
+\begin{paper}{Scaling Rectified Flow Transformers for High-Resolution Image Synthesis (Stable Diffusion 3, 2024)}{esser2024sd3}
+    \begin{itemize}
+        \item \textbf{Timestep sampling.} Rectified flow with \( t \) drawn from a \emph{logit-normal}, \( t = \sigma(u) \), \( u \sim \Normal(m, s^2) \), instead of uniform.
+
+        The velocity target is hardest to predict in the middle of the path (at the ends, \( X_t \) is nearly pure noise or nearly pure data), so more training signal goes there.
+        \item \textbf{MM-DiT.} A diffusion transformer with separate weights for the text-token and image-token streams, joined by attention over the concatenated sequence, so each modality keeps its own representation while exchanging information both ways.
+        \item Text encoders: two CLIP models and T5-XXL; QK-normalisation stabilises training at 8B parameters; a resolution-dependent shift of the timestep schedule for high resolutions.
+        \item Validation loss falls smoothly with model size and correlates with human preference.
+    \end{itemize}
+\end{paper}
+
+\section{Diffusion for language: masked diffusion}
+
+\begin{paper}{Large Language Diffusion Models (LLaDA, 2025)}{nie2025llada}
+    An 8B-parameter masked diffusion language model trained from scratch on 2.3T tokens, competitive with LLaMA3 8B on general benchmarks and instruction following after SFT.
+
+    It generates text without left-to-right factorisation, and it overcomes the \emph{reversal curse} (e.g.\ completing the previous line of a poem), where it beats GPT-4o.
+\end{paper}
+
+\begin{definition}{Masked (absorbing-state) diffusion}{masked-diffusion}
+    \textbf{Forward}: for \( t \in [0, 1] \), each token of \( \bx_0 \) is independently replaced by a mask token \( \mathtt{M} \) with probability \( t \), giving \( \bx_t \).
+
+    \textbf{Model}: a bidirectional transformer (no causal mask) \( p_\theta(\cdot \mid \bx_t) \) predicts every masked token at once.
+
+    \textbf{Loss}:
+    \begin{equation*}
+        \calL(\theta) = -\E_{t \sim \Unif[0, 1],\,\bx_0,\,\bx_t}\bbrac{\frac{1}{t}\sum_{i=1}^{L}\ind[x_t^i = \mathtt{M}]\log p_\theta(x_0^i \mid \bx_t)} \;\geq\; -\E\log p_\theta(\bx_0) .
+    \end{equation*}
+\end{definition}
+
+\begin{intuition}[Where the \( 1/t \) comes from]
+    The loss is a negative ELBO, the discrete analogue of \pthmref{thm:ddpm-elbo}.
+
+    Unmasked tokens are copied, so only masked positions contribute, and the reverse step's KL reduces to cross-entropy on them.
+
+    At masking level \( t \), about \( tL \) tokens are masked, so the sum has about \( tL \) terms; weighting by \( 1/t \) makes every noise level contribute on the same scale, just as the DDPM ELBO weights its denoising terms.
+
+    At \( t = 1 \) the model must predict everything from nothing (unconditional generation); at small \( t \) it is BERT-like infilling with a few masks.
+
+    A BERT is a masked diffusion model trained at a single masking rate (about 15\%).
+\end{intuition}
+
+\begin{algorithm}[H]
+    \caption{LLaDA sampling with low-confidence remasking}
+    \( \bx \gets \) prompt followed by \( L \) mask tokens\;
+    \For{\( k = K, \dots, 1 \)}{
+        \( t \gets k/K \), \( s \gets (k - 1)/K \)\;
+        predict \( \hat{x}^i = \argmax p_\theta(\cdot \mid \bx) \) (or sample) for every masked \( i \)\;
+        fill in all masked positions, then re-mask the fraction \( s/t \) of them with the lowest confidence\;
+    }
+    \Return \( \bx \)\;
+\end{algorithm}
+For instruction tuning, only response tokens are masked and the prompt is always visible; the number of steps \( K \) trades quality for speed.
+
+\section{Diffusion on graphs}
+
+\begin{paper}{DiGress: Discrete Denoising Diffusion for Graph Generation (2023)}{vignac2023digress}
+    A graph with categorical node types \( X \) and edge types \( E \) (including ``no edge'') is diffused by Markov transition matrices applied independently to each node and edge:
+    \(
+        q(\bx_t \mid \bx_{t-1}) = \bx_{t-1}Q_t
+    \) (one-hot rows), so \( q(\bx_t \mid \bx_0) = \bx_0\bar{Q}_t \) with \( \bar{Q}_t = Q_1\cdots Q_t \).
+    \begin{itemize}
+        \item \textbf{Marginal transitions}: \( Q_t = \alpha_t\bI + (1 - \alpha_t)\one\bmm^\top \), where \( \bmm \) is the marginal distribution of types in the training data.
+
+        The limit is the product of marginals, which keeps noisy graphs sparse like real ones (a uniform limit would give dense graphs).
+        \item \textbf{Denoiser}: a permutation-equivariant graph transformer predicts the clean graph \( p_\theta(\bx_0 \mid G_t) \) node-wise and edge-wise, trained with cross-entropy; the reverse step marginalises the predicted \( \bx_0 \) through the tractable posterior \( q(\bx_{t-1} \mid \bx_t, \bx_0) \).
+        \item Equivariant network \( + \) exchangeable prior \( \Rightarrow \) a permutation-invariant model distribution.
+        \item Extra structural and spectral features (cycles, Laplacian eigenvectors) help the network; conditional generation uses guidance from a property regressor.
+    \end{itemize}
+    State of the art on molecular (QM9, MOSES, GuacaMol) and synthetic (planar, SBM) graphs at publication.
+\end{paper}
+
+\section{Diffusion for science}
+
+\begin{paper}{De novo design of protein structure and function with RFdiffusion (2023)}{watson2023rfdiffusion}
+    Fine-tune the structure-prediction network RoseTTAFold as a denoiser over protein backbones, each residue represented as a rigid frame: a translation (C\( \alpha \) position, noised with Gaussian diffusion) and a rotation (noised by Brownian motion on \( SO(3) \)).
+
+    Generation: start from random frames, denoise; then design a sequence for the backbone (ProteinMPNN) and check it folds back (AlphaFold2).
+
+    Conditioning on fixed motifs, binding targets or symmetry gives motif scaffolding, binder design and symmetric assemblies; many designs were validated experimentally, including a cryo-EM structure nearly identical to the design.
+\end{paper}
+
+\begin{paper}{Accurate structure prediction of biomolecular interactions with AlphaFold 3 (2024)}{abramson2024af3}
+    Predicts joint structures of complexes of proteins, DNA, RNA, ligands, ions and modified residues.
+    \begin{itemize}
+        \item A \emph{Pairformer} trunk (a simplified Evoformer with less MSA processing) builds pair representations.
+        \item A \emph{diffusion module} generates raw atom coordinates directly, conditioned on the trunk, replacing AF2's structure module with its frames and torsion angles: denoising at many noise levels teaches local stereochemistry (small noise) and global arrangement (large noise), so no special handling per molecule type is needed.
+        \item Generative models can hallucinate structure in disordered regions; training on AF-Multimer predictions (cross-distillation), where such regions appear as extended loops, reduces this.
+        \item Confidence heads (pLDDT, PAE) are trained on short ``mini-rollouts'' of the diffusion sampler.
+    \end{itemize}
+    Far more accurate than docking tools on protein--ligand complexes and than specialised predictors on nucleic-acid complexes.
+\end{paper}
+
+\begin{paper}{Probabilistic weather forecasting with machine learning (GenCast, 2025)}{price2025gencast}
+    A conditional diffusion model of the global weather state: given the two previous states, generate the state 12 hours ahead (0.25\( ^\circ \) grid, surface variables and atmospheric variables at 13 pressure levels); roll out autoregressively to 15 days.
+
+    The denoiser is a graph transformer on a refined icosahedral mesh over the sphere (encode grid \( \to \) mesh, process, decode mesh \( \to \) grid), within an EDM-style diffusion framework \citep{karras2022edm}.
+
+    Sampling different noise gives an ensemble (50 members, each 15-day forecast in about 8 minutes on one TPU), so uncertainty is represented by samples rather than a single deterministic forecast.
+
+    More skilful than ECMWF's operational ensemble (ENS) on 97.2\% of 1320 evaluated targets, with better forecasts of extreme weather and tropical cyclone tracks.
+\end{paper}
+
+\section{One token stream for every modality}
+
+\begin{paper}{Chameleon: Mixed-Modal Early-Fusion Foundation Models (2024)}{chameleon2024}
+    Instead of bolting a vision encoder onto an LLM (late fusion), tokenise images into discrete codes with a VQ image tokenizer (a 512\( \times \)512 image becomes 1024 tokens from a codebook of 8192) and train \emph{one} autoregressive transformer on interleaved text and image tokens from scratch (early fusion).
+
+    The model can read and generate any interleaving of text and images.
+
+    Mixed-modal training is unstable at scale (norms of activations grow, as modalities compete); fixes include QK-normalisation, re-ordered layer norms, dropout and a z-loss on the softmax normaliser.
+
+    The 34B model matches or beats much larger models on mixed-modal generation in human evaluations while staying competitive on text-only tasks.
+\end{paper}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{3.0cm}p{3.6cm}p{4.6cm}p{3.6cm}@{}}
+        \toprule
+        Model & data space & corruption & backbone \\
+        \midrule
+        Rectified flow / SD3 & image latents & linear interpolation to noise & MM-DiT \\
+        LLaDA & token sequences & masking & bidirectional transformer \\
+        DiGress & graphs (nodes, edges) & categorical transitions to marginals & graph transformer \\
+        RFdiffusion & residue frames \( \R^3 \times SO(3) \) & Gaussian \( + \) \( SO(3) \) Brownian motion & RoseTTAFold \\
+        AlphaFold 3 & atom coordinates & Gaussian (EDM-style) & Pairformer \( + \) diffusion module \\
+        GenCast & weather fields on the sphere & Gaussian (EDM) & mesh graph transformer \\
+        Chameleon & text \( + \) image tokens & none (autoregressive) & transformer \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{summary}
+    \begin{itemize}
+        \item Rectified flow: linear-path FM, reflow straightens; SD3 adds logit-normal \( t \), MM-DiT, QK-norm.
+        \item LLaDA: mask each token with probability \( t \); bidirectional mask predictor; loss \( \frac1t\sum_{\text{masked}} \)CE is an upper bound on NLL; sample by iterative unmasking with remasking.
+        \item DiGress: discrete diffusion on nodes and edges with marginal transitions; equivariant graph transformer predicts the clean graph.
+        \item RFdiffusion: diffusion over residue frames with RoseTTAFold; AF3: Pairformer \( + \) diffusion on raw atoms; GenCast: conditional diffusion on a spherical mesh, ensembles by sampling.
+        \item Chameleon: early-fusion tokens for every modality, one autoregressive transformer.
+    \end{itemize}
+\end{summary}

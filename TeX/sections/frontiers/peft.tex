@@ -1,0 +1,207 @@
+%% peft.tex
+
+\chapter{Parameter-efficient fine-tuning and quantisation}\label{chap:peft}
+
+\begin{intuition}[Big picture]
+    Full fine-tuning updates every weight of a pretrained model and stores a full copy per task, plus optimiser states of twice that size.
+
+    Parameter-efficient fine-tuning (PEFT) freezes the pretrained weights \( W_0 \) and learns a small add-on: bottleneck modules (adapters), a low-rank update (LoRA), or a magnitude--direction split (DoRA).
+
+    Quantisation shrinks the frozen weights themselves (NF4, GPTQ).
+
+    QLoRA combines the two: a 4-bit frozen base with full-precision low-rank adapters.
+\end{intuition}
+
+\section{Adapters}
+
+\begin{paper}{Parameter-Efficient Transfer Learning for NLP (2019)}{houlsby2019adapters}
+    Insert a small bottleneck module after the attention and after the MLP sublayer of every transformer block:
+    \begin{equation*}
+        \mathrm{Adapter}(\bh) = \bh + W_{\text{up}}\,\sigma(W_{\text{down}}\bh), \qquad W_{\text{down}} \in \R^{r \times d},\ W_{\text{up}} \in \R^{d \times r},\ r \ll d .
+    \end{equation*}
+    Only adapters and layer norms are trained; \( W_{\text{up}} \) starts near zero, so each adapter starts as the identity.
+
+    On GLUE, adapters reach within 0.4\% of full fine-tuning while training about 3.6\% of the parameters per task.
+\end{paper}
+Adapters add sequential computation at inference (extra layers in the forward pass), which LoRA avoids.
+
+\section{LoRA}\label{sec:lora}
+\assignref{A3}{2.1}
+
+\begin{definition}{Low-rank adaptation}{lora}
+    For a frozen \( W_0 \in \R^{d_{\text{out}} \times d_{\text{in}}} \), \intro{LoRA}\origin{hu2022lora} learns \( A \in \R^{r \times d_{\text{in}}} \), \( B \in \R^{d_{\text{out}} \times r} \) and computes
+    \begin{equation*}
+        \bh = W_0\bx + \frac{\alpha}{r}BA\bx, \qquad \Delta W = \frac{\alpha}{r}BA, \qquad \mathrm{rank}\,\Delta W \leq r .
+    \end{equation*}
+    \( A \) is initialised randomly and \( B = \zero \).
+\end{definition}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.5cm and 0.9cm, every node/.style={font=\small}]
+        \node (x) {\( \bx \in \R^{d} \)};
+        \node[block, above left=0.8cm and 0.2cm of x, minimum height=1.6cm, minimum width=1.8cm, fill=gray!15] (w0) {\( W_0 \) \\ \scriptsize frozen};
+        \node[block, above right=0.5cm and 0.6cm of x, minimum width=1.6cm, fill=orange!15] (a) {\( A \in \R^{r \times d} \)};
+        \node[block, above=0.45cm of a, minimum width=1.6cm, fill=orange!15] (b) {\( B \in \R^{d \times r} \), \( B_0 = \zero \)};
+        \node[circle, draw, inner sep=1pt, above=2.6cm of x] (plus) {\( + \)};
+        \node[above=0.4cm of plus] (h) {\( \bh = W_0\bx + \frac{\alpha}{r}BA\bx \)};
+        \draw[flow] (x) -- (w0); \draw[flow] (x) -- (a); \draw[flow] (a) -- node[right]{\scriptsize \( r \)} (b);
+        \draw[flow] (w0) |- (plus); \draw[flow] (b) |- node[pos=0.25, right]{\scriptsize \( \times\frac{\alpha}{r} \)} (plus); \draw[flow] (plus) -- (h);
+    \end{tikzpicture}
+\end{center}
+
+\begin{proposition}{Why \( B = 0 \), and not both zero}{lora-init}
+    With \( B = 0 \) the adapted model equals the pretrained one at step 0, yet \( \nabla_B\calL = \frac{\alpha}{r}(\nabla_\bh\calL)(A\bx)^\top \neq 0 \), so training starts immediately.
+
+    If \( A = B = 0 \), then \( \nabla_A\calL \propto B^\top(\cdot) = 0 \) and \( \nabla_B\calL \propto A\bx = 0 \): nothing ever moves.
+
+    If both are random, \( \Delta W \neq 0 \) at step 0: the model no longer starts from the pretrained function, and the identity ``adapter off \( = \) reference policy'' used in DPO and PPO \psecref{sec:align-assign} is lost.
+\end{proposition}
+\begin{proof}
+    Chain rule through \( \bh = W_0\bx + \frac{\alpha}{r}B(A\bx) \): \( \partial\calL/\partial B = \frac{\alpha}{r}\bdelta(A\bx)^\top \), \( \partial\calL/\partial A = \frac{\alpha}{r}B^\top\bdelta\bx^\top \) with \( \bdelta = \nabla_\bh\calL \).
+\end{proof}
+
+\begin{itemize}
+    \item \textbf{Hypothesis.} Fine-tuning updates have low intrinsic rank \citep{aghajanyan2021intrinsic}, so a rank-\( r \) update captures most of the adaptation.
+    \item \textbf{Parameters.} \( r(d_{\text{in}} + d_{\text{out}}) \) per adapted matrix instead of \( d_{\text{in}}d_{\text{out}} \): for \( d = 384 \), \( r = 4 \) on \( W_q, W_v \) in 6 layers, \( 36{,}864 \) trainable parameters out of \( 10.8 \)M (0.34\%).
+    \item \textbf{No inference cost.} Merge \( W = W_0 + \frac{\alpha}{r}BA \) after training: the same linear map, so merged and unmerged logits agree to rounding (a gap of order \( \alpha \) or \( r \) means the scale is applied inconsistently).
+
+    Swapping tasks means swapping \( (A, B) \).
+    \item \textbf{Where.} The original paper adapts \( W_q, W_v \); adapting all linear layers usually helps more than increasing \( r \).
+    \item \textbf{Optimiser memory.} Adam states exist only for \( A, B \), which is most of the saving (GPT-3 175B: VRAM 1.2 TB \( \to \) 350 GB, checkpoints 350 GB \( \to \) 35 MB).
+\end{itemize}
+
+\begin{remarkbox}[The \( \alpha/r \) scale]
+    At fixed \( \alpha \), \( BA \) is a sum of \( r \) roughly independent rank-1 terms, so \( \norm{BA} \) grows like \( \sqrt{r} \) and \( \norm{\Delta W} \propto\alpha/\sqrt{r} \): higher ranks take smaller effective steps.
+
+    Rank-stabilised LoRA uses \( \alpha/\sqrt{r} \) instead \citep{kalajdzievski2023rslora}.
+\end{remarkbox}
+
+\section{DoRA}\label{sec:dora}
+\assignref{A3}{2.2}
+
+\begin{definition}{Weight-decomposed low-rank adaptation}{dora}
+    With \( V = W_0 + \frac{\alpha}{r}BA \) and \( \norm{\cdot}_c \) the per-output-unit \( \ell_2 \) norm, \intro{DoRA}\origin{liu2024dora} uses
+    \(
+        W' = \bmm \odot V/\norm{V}_c
+    \),
+    with a trainable magnitude vector \( \bmm \) initialised to \( \norm{W_0}_c \).
+
+    At initialisation \( B = 0 \), so \( W' = W_0 \).
+\end{definition}
+\begin{itemize}
+    \item \textbf{Gradient of the magnitude.} With \( G = \partial\calL/\partial W' \), \( \partial\calL/\partial m_i = \sum_jG_{ij}V_{ij}/\norm{V_{i,:}} \): the upstream gradient projected onto the unit direction, independent of the scale of \( V \).
+
+    Magnitude and direction are learned separately, which the authors observe mimics full fine-tuning better than LoRA.
+    \item \textbf{Detached norm.} The exact gradient through \( V/\norm{V}_c \) contains a projection that removes the component of \( G \) along \( V \), and requires keeping \( V \) in the autograd graph: an extra \( d_{\text{out}} \times d_{\text{in}} \) activation per adapted matrix.
+
+    DoRA treats \( \norm{V}_c \) as a constant in backpropagation, saving that memory at negligible accuracy cost.
+    \item Extra parameters: one magnitude per output unit.
+\end{itemize}
+
+\section{Quantisation basics}\label{sec:quant}
+
+\paragraph{Blockwise absmax.} Split a weight tensor into blocks of \( B \) values (e.g.\ 64), store one scale \( s_b = \max_{i \in b}\abs{w_i} \) per block, and map each \( w_i/s_b \in [-1, 1] \) to the nearest of \( 2^k \) code levels \( q_c \).
+
+Dequantise as \( \hat{w}_i = s_bq_{c_i} \).
+
+Cost: \( k \) bits per weight plus \( 32/B \) bits for the scales (0.5 bits at \( B = 64 \)).
+
+Small blocks confine the damage of outliers to their own block.
+
+\section{NF4 and QLoRA}\label{sec:qlora}
+\assignref{A3}{2.3}
+
+\begin{definition}{4-bit NormalFloat}{nf4}
+    Pretrained weights are roughly Gaussian, so after absmax scaling most values sit near 0, and uniform levels waste resolution in the tails.
+
+    \intro{NF4}\origin{dettmers2023qlora} places its 16 levels at quantiles of \( \Normal(0, 1) \), evenly spaced in probability: 8 positive levels \( \Phi^{-1}(p) \) for \( p \) evenly spaced in \( (0.5, p_{\max}] \), 7 negative levels from the same construction with 7 points, and an exact zero, all divided by the largest magnitude (\( p_{\max} = 0.9677 \)).
+\end{definition}
+The resulting code is
+\begin{center}
+    \small
+    \begin{tabular}{@{}rrrrrrrr@{}}
+        \( -1 \) & \( -0.6962 \) & \( -0.5251 \) & \( -0.3949 \) & \( -0.2844 \) & \( -0.1848 \) & \( -0.0910 \) & \( 0 \) \\
+        \( 0.0796 \) & \( 0.1609 \) & \( 0.2461 \) & \( 0.3379 \) & \( 0.4407 \) & \( 0.5626 \) & \( 0.7230 \) & \( 1 \)
+    \end{tabular}
+\end{center}
+
+The asymmetry (8 positive, 7 negative) is what makes room for an exact zero within 16 levels.
+
+An exact zero matters because zero weights and the padding of partial blocks then dequantise to exactly 0, and the dense region near zero is not pushed to the smallest nonzero level.
+
+NF4 is information-theoretically optimal for normal data in the sense that each level receives equal probability mass, so each 4-bit code is used equally often.
+
+\begin{paper}{QLoRA: Efficient Finetuning of Quantized LLMs (2023)}{dettmers2023qlora}
+    Three ideas on top of LoRA:
+    \begin{enumerate}
+        \item \textbf{NF4} storage of the frozen base, dequantised to bf16 on the fly in each forward pass;
+        \item \textbf{double quantisation}: the fp32 block scales are themselves quantised to 8 bits (blocks of 256), cutting their cost from 0.5 to about 0.127 bits per parameter;
+        \item \textbf{paged optimisers}: optimiser states use unified memory and page to CPU RAM during memory spikes.
+    \end{enumerate}
+    LoRA adapters stay in bf16 and receive gradients through the dequantised weights.
+
+    Result: a 65B model fine-tuned on a single 48 GB GPU, matching 16-bit fine-tuning (Guanaco reached 99.3\% of ChatGPT on the Vicuna benchmark).
+\end{paper}
+In the assignment-scale experiment, NF4 cut the frozen weights 6.4\( \times \) at a 1.6\% bpb cost, and LoRA on the NF4 base nearly matched LoRA on the fp32 base: full-precision adapters recover the quantisation loss.
+
+\section{GPTQ: post-training quantisation with second-order error correction}\label{sec:gptq}
+
+\begin{paper}{GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers (2022)}{frantar2023gptq}
+    Quantise a trained model layer by layer without retraining, using a small calibration set.
+
+    For each linear layer with weights \( W \) and calibration inputs \( X \), solve
+    \(
+        \min_{\hat{W}}\norm{WX - \hat{W}X}_F^2
+    \),
+    which decouples over the rows of \( W \) and has Hessian \( H = 2XX^\top \) shared by all rows.
+
+    Quantises OPT-175B and BLOOM-176B to 3--4 bits in about 4 GPU hours with negligible perplexity loss, and runs 175B on one A100.
+\end{paper}
+
+\begin{theorem}{Optimal brain surgeon update}{obs}
+    For a quadratic loss with Hessian \( H \) around the current weights \( \bw \) (a row), quantising coordinate \( q \) to \( \mathrm{quant}(w_q) \) and optimally re-adjusting the remaining coordinates gives
+    \begin{equation*}
+        \bdelta = -\frac{w_q - \mathrm{quant}(w_q)}{[H^{-1}]_{qq}}\,(H^{-1})_{:, q}, \qquad \Delta\calL = \frac{\pbrac{w_q - \mathrm{quant}(w_q)}^2}{2[H^{-1}]_{qq}} .
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    Minimise \( \half\bdelta^\top H\bdelta \) subject to \( \be_q^\top\bdelta = \mathrm{quant}(w_q) - w_q \).
+
+    The Lagrangian gives \( H\bdelta = \lambda\be_q \), so \( \bdelta = \lambda H^{-1}\be_q \); the constraint fixes \( \lambda = (\mathrm{quant}(w_q) - w_q)/[H^{-1}]_{qq} \).
+
+    Substituting, \( \half\bdelta^\top H\bdelta = \half\lambda^2[H^{-1}]_{qq} \).
+\end{proof}
+This is the optimal-brain-surgeon step \citep{hassibi1993obs}.
+
+GPTQ makes it scale:
+\begin{itemize}
+    \item \textbf{Fixed column order.} Quantise columns left to right for all rows at once (the greedy order of OBQ barely helps for large layers), so \( H^{-1} \) is shared and updated once per column.
+    \item \textbf{Cholesky.} The needed rows of the successive inverse Hessians are rows of the Cholesky factor of \( H^{-1} \), computed once, which is also numerically stable (with a small damping added to \( H \)).
+    \item \textbf{Lazy batch updates.} Apply the error compensation in blocks of 128 columns, turning many rank-1 updates into one matrix multiply for GPU efficiency.
+\end{itemize}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lp{3.6cm}p{4.6cm}p{3.8cm}@{}}
+        \toprule
+        & what is trained & memory saved & inference cost \\
+        \midrule
+        Full fine-tuning & all weights & none & none \\
+        Adapters & bottleneck modules & optimiser states, checkpoints & extra layers \\
+        LoRA & \( A, B \) (rank \( r \)) & optimiser states, checkpoints & none after merge \\
+        DoRA & \( A, B \), magnitudes & as LoRA & none after merge \\
+        QLoRA & LoRA on an NF4 base & also the frozen weights (\( \approx 4\times \)) & dequantisation \\
+        GPTQ & nothing (post-training) & weights at inference & dequantisation, faster memory-bound kernels \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{summary}
+    \begin{itemize}
+        \item Adapters: residual bottleneck modules, identity at init.
+        \item LoRA: \( W_0 + \frac{\alpha}{r}BA \), \( B = 0 \) at init (starts at the pretrained model but still gets gradients); merge for free inference; effective step \( \propto\alpha/\sqrt{r} \).
+        \item DoRA: \( \bmm \odot V/\norm{V}_c \); magnitude sees the projected gradient; norm detached to save memory.
+        \item NF4: 16 normal quantiles with an exact zero; blockwise absmax; QLoRA adds double quantisation and paged optimisers.
+        \item GPTQ: layerwise \( \min\norm{WX - \hat{W}X}^2 \), OBS update \( -\frac{w_q - \mathrm{quant}(w_q)}{[H^{-1}]_{qq}}H^{-1}_{:, q} \), fixed order, Cholesky, lazy batches.
+    \end{itemize}
+\end{summary}

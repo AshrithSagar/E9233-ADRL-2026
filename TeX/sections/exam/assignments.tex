@@ -1,0 +1,107 @@
+%% assignments.tex
+
+\chapter{Assignment companion}\label{chap:assignments}
+
+\begin{intuition}
+    The three programming assignments asked for derivations and for numbers that only a correct implementation produces.
+
+    Both make good exam material: the derivations are short proofs, and most ``verification numbers'' have a closed form you can derive on paper.
+
+    This chapter indexes every task to the section that explains it, and collects the exact values.
+\end{intuition}
+
+\section{Where each task is explained}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{1.1cm}p{8.6cm}p{6.0cm}@{}}
+        \toprule
+        Task & Topic & Section \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{A1: GANs, VAEs and optimal transport (EuroSAT, MIT-BIH ECG, point clouds)}} \\
+        1.1 & \( f \)-GAN with \( f(u) = u\log u - u + 1 \): conjugate, domain, activation & \pexref{ex:fgan-kl} \\
+        1.2 & BiGAN with spatial broadcasting; latent adversarial attack & \S\ref{sec:gan-assign}, \pthmref{thm:bigan} \\
+        1.3 & WGAN-GP; why batch norm breaks the Lipschitz constraint & \ppropref{prop:bn-lipschitz} \\
+        1.4 & Fréchet feature distance; stable matrix square root & \ppropref{prop:fid-sqrt} \\
+        2.1 & Cyclical \( \beta \)-VAE; active dimensions & \S\ref{sec:vae-assign} \\
+        2.2 & Latent traversal & \S\ref{sec:vae-assign} \\
+        2.3 & Spherical VQ-VAE with normalised EMA codebook, dead-code restarts & \ppropref{prop:sphere-centroid} \\
+        2.4 & StarGAN: domain-classification and cycle-consistency losses & \S\ref{sec:gan-assign} \\
+        3.1 & Sinkhorn autoencoder; why entropy makes OT differentiable & \pthmref{thm:sinkhorn} \\
+        3.2 & Sliced Wasserstein autoencoder; uniform directions on the sphere & \pdefref{def:swd}, \ppropref{prop:sphere-sample} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{A2: diffusion, DDIM, guidance, inversion and flow matching (AFHQ, ImageNet-64, WikiArt latents)}} \\
+        1.1 & Linear and cosine schedules; log-SNR; forward sampler and posterior & \S\ref{sec:diff-assign}, \pthmref{thm:ddpm-posterior} \\
+        1.2 & \( \beps \)-, \( \bx_0 \)-, \( \bv \)-prediction and their conversions & \ppropref{prop:v-param} \\
+        1.3 & Ancestral sampling with \( \sigma_t^2 \in \set{\beta_t, \tilde{\beta}_t} \) & \S\ref{sec:diff-assign} \\
+        2.1--2.2 & DDIM with \( \eta \); \( \eta = 1 \) equals ancestral sampling; FID vs steps & \ppropref{prop:ddim-eta1} \\
+        2.3 & DDIM inversion, fixed-point refinement, cross-domain translation & \S\ref{sec:diff-assign} \\
+        3.1--3.2 & Classifier guidance and CFG in \( \beps \)-space & \ppropref{prop:guided-eps} \\
+        4.1 & Latent flow matching; Euler vs Heun at matched NFE & \S\ref{sec:fm-assign} \\
+        4.2 & A diffusion model sampled as a flow & \ppropref{prop:eps-to-v} \\
+        4.3 & Reflow and straightness & \pdefref{def:straightness} \\
+        4.4 & Flow inversion; delayed guidance for style editing & \S\ref{sec:fm-assign} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{A3: byte-level LMs, PEFT, SSMs, RLHF and RLVR (Itihasa, Speech Commands, synthetic CLI traces)}} \\
+        1.1 & Pre-norm RMSNorm SwiGLU block; RoPE proof; parameter count & \pthmref{thm:rope-relative}, \S\ref{sec:modern-block} \\
+        1.2 & Bits per byte; loss at initialisation; length generalisation & \ppropref{prop:init-loss} \\
+        1.3 & KV cache with RoPE; temperature, top-\( k \), nucleus & \S\ref{sec:kv-cache} \\
+        2.1 & LoRA: forward rule, initialisation, merge, rank sweep & \S\ref{sec:lora} \\
+        2.2 & DoRA & \S\ref{sec:dora} \\
+        2.3 & NF4 and QLoRA & \S\ref{sec:qlora} \\
+        3.1 & ZOH for diagonal \( A \); S4D-Lin; memory horizon & \S\ref{sec:ssm-assign} \\
+        3.2 & Associative scan; FFT convolution; scaling vs attention & \ppropref{prop:scan}, \S\ref{sec:ssm-assign} \\
+        3.3 & Selection: why FFT fails and the scan survives & \ppropref{prop:selective-noconv} \\
+        4.1 & Masked SFT; Bradley--Terry reward model & \S\ref{sec:align-assign} \\
+        4.2 & DPO derivation, LoRA reference, \( \beta \) sweep & \pthmref{thm:dpo}, \S\ref{sec:align-assign} \\
+        4.3 & PPO with GAE and a KL-shaped reward & \pdefref{def:gae} \\
+        4.4 & GRPO with a verifier; reward hacking & \ppropref{prop:grpo-groups} \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Exact values you can derive on paper}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}p{6.4cm}p{3.6cm}p{5.6cm}@{}}
+        \toprule
+        Quantity & Value & Why \\
+        \midrule
+        Conjugate of \( u\log u - u + 1 \) & \( e^t - 1 \), \( t \in \R \) & stationary point \( u^* = e^t \) \\
+        Linear-schedule \( \bar{\alpha}_T \) & \( \approx e^{-10} \) & \( \log\prod(1 - \beta_t) \approx -\sum\beta_t \) \\
+        \( \norm{\mathrm{PE}(t)}_2 \), sinusoidal, width \( d \) & \( \sqrt{d/2} \) for all \( t \) & \( \cos^2 + \sin^2 = 1 \) per pair \\
+        Round trip \( \beps \to \bv \to \beps \) & 0 up to rounding & rotation and its transpose \\
+        DDIM \( \eta = 1 \), \( S = T \) vs ancestral \( \tilde{\beta} \) & identical under shared noise & \( \sigma_t(1)^2 = \tilde{\beta}_t \) \\
+        CFG gap at \( t \approx T \) & small & label barely matters on noise \\
+        RoPE score at \( (m, n) \) vs \( (m - n, 0) \) & equal up to rounding & \pthmref{thm:rope-relative} \\
+        Trace of \( QK^\top/\sqrt{d_h} \) with vs without RoPE & equal & diagonal has offset 0 \\
+        Next-byte loss at initialisation & \( \ln 256 \approx 5.545 \) (\( + s^2/2 \)) & uniform softmax \\
+        Bits per byte of a uniform model & 8 & \( \log_2 256 \) \\
+        \( \norm{\Delta W}_F \) of LoRA at step 0 & 0 & \( B = 0 \) \\
+        Merged vs unmerged LoRA logits & rounding error & same linear map \\
+        NF4 zero & exactly representable & asymmetric 8/7 construction \\
+        ZOH \( \max_n\bar{A}_{nn} \), \( A = -\diag(1..16) \), \( \Delta = 0.01 \) & \( e^{-0.01} \approx 0.99005 \) & \( \bar{A} = e^{\Delta A} \) \\
+        S4D-Lin \( \abs{\bar{A}_n} \) & \( e^{-\Delta/2} < 0.9995 \) & \( \mathrm{Re}A_n = -\tfrac12 \) \\
+        Recurrence vs scan vs FFT outputs & equal to float64 rounding & same linear map \\
+        Bradley--Terry loss, zero reward head & \( \ln 2 \approx 0.6931 \) & \( -\log\sigma(0) \) \\
+        DPO loss at step 0 (LoRA \( B = 0 \)) & \( \ln 2 \) & \( \pi_\theta = \pi_{\text{ref}} \) \\
+        Reference vs SFT logits (adapters off) & 0 exactly & same weights \\
+        GAE, \( V \equiv 0 \), reward 1 at \( T \) & \( \hat{A}_t = (\gamma\lambda)^{T - t} \) & \( \delta_t = \ind[t = T] \) \\
+        PPO clipped fraction, inner epoch 1 & 0 & \( \theta = \theta_{\text{old}} \Rightarrow \rho = 1 \) \\
+        GRPO advantage, 1 of \( G \) correct & \( \approx\sqrt{G - 1} \) & \ppropref{prop:grpo-groups} \\
+        Sinkhorn row sum after a column update & \( \approx 1/n \), not exact & only columns are projected last \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\section{Notes on the submissions}
+
+\begin{remarkbox}[Checked against the theory]
+    \begin{itemize}
+        \item \textbf{A1~1.1.} The submitted conjugate \( f^*(t) = e^t - 1 \) on all of \( \R \), with the identity activation, is correct; \pexref{ex:fgan-kl} adds why the affine shift does not change the divergence.
+        \item \textbf{A1~3.} The submission used ModelNet40 point clouds instead of Human3.6M poses; the set-based reasoning (permutation-invariant encoder, OT reconstruction loss) is unchanged.
+        \item \textbf{A2~4.4.} The submission calls CFG on velocities a heuristic. For Gaussian paths it is exactly CFG on noise predictions, because the velocity is affine in \( \hat{\beps} \) with label-independent coefficients and the CFG weights sum to 1 (\S\ref{sec:fm-assign}).
+        \item \textbf{A3~4.2.} Exact match falling below SFT under DPO on near-duplicate pairs is the documented likelihood-displacement effect, not a bug.
+    \end{itemize}
+\end{remarkbox}

@@ -1,0 +1,286 @@
+%% scaling.tex
+
+\chapter{Scaling: laws, mixture of experts and distributed training}\label{chap:scaling}
+
+\begin{intuition}[Big picture]
+    Three questions dominate building large models.
+
+    \textbf{How big?} Scaling laws predict loss from parameters \( N \), data \( D \) and compute \( C \approx 6ND \), and tell us how to split a compute budget between \( N \) and \( D \).
+
+    \textbf{How to get more parameters per FLOP?} Mixture-of-experts layers route each token to a few of many expert MLPs.
+
+    \textbf{How to fit and run it?} Shard data, optimiser states, gradients, parameters, layers, tensors and sequences across many GPUs.
+\end{intuition}
+
+\section{Counting compute}
+
+\begin{proposition}{Training compute \( C \approx 6ND \)}{6nd}
+    A dense transformer with \( N \) parameters trained on \( D \) tokens costs about \( 6ND \) floating-point operations (ignoring the attention-score term, which is small when \( d \gg \) context length).
+\end{proposition}
+\begin{proof}
+    In the forward pass each parameter takes part in one multiply-add per token: \( 2N \) FLOPs per token.
+
+    The backward pass computes gradients with respect to both activations and weights, two matrix products of the same size each: \( 4N \).
+
+    Total \( 6N \) per token, times \( D \) tokens.
+\end{proof}
+
+\section{Scaling laws}\label{sec:scaling-laws}
+
+\begin{paper}{Scaling Laws for Neural Language Models (2020)}{kaplan2020scaling}
+    Over seven orders of magnitude, test loss of autoregressive transformers is a power law in each resource when the others are not bottlenecks:
+    \begin{gather*}
+        L(N) = \pbrac{\frac{N_c}{N}}^{\alpha_N},\qquad L(D) = \pbrac{\frac{D_c}{D}}^{\alpha_D},\qquad L(C_{\min}) = \pbrac{\frac{C_c}{C_{\min}}}^{\alpha_C}, \\
+        \alpha_N \approx 0.076,\qquad \alpha_D \approx 0.095,\qquad \alpha_C \approx 0.050 .
+    \end{gather*}
+    \begin{itemize}
+        \item Architecture details (depth vs width, heads) matter little at fixed \( N \) (non-embedding parameters).
+        \item Larger models are more sample-efficient: they reach a given loss with fewer tokens.
+        \item Combined fit \( L(N, D) = \bbrac{(N_c/N)^{\alpha_N/\alpha_D} + D_c/D}^{\alpha_D} \); avoiding overfitting needs \( D \propto N^{0.74} \).
+        \item Compute-optimal training: grow the model faster than the data, \( N_{\text{opt}} \propto C^{0.73} \), and stop well before convergence.
+    \end{itemize}
+\end{paper}
+
+\begin{paper}{Training Compute-Optimal Large Language Models (Chinchilla, 2022)}{hoffmann2022chinchilla}
+    Re-fit with learning-rate schedules matched to each run's length (Kaplan used one schedule length for all runs, which under-trained the smaller-data runs).
+
+    Three independent methods agree: \( N_{\text{opt}} \propto C^{a} \), \( D_{\text{opt}} \propto C^{b} \) with \( a \approx b \approx 0.5 \), i.e.\ scale parameters and tokens equally, about 20 tokens per parameter.
+
+    Chinchilla (70B parameters, 1.4T tokens) beat Gopher (280B, 300B tokens) at the same compute, and is cheaper to serve.
+\end{paper}
+
+\begin{theorem}{Compute-optimal allocation under a parametric loss}{chinchilla}
+    Let \( L(N, D) = E + AN^{-\alpha} + BD^{-\beta} \).
+
+    Minimising subject to \( 6ND = C \) gives
+    \begin{equation*}
+        N_{\text{opt}} = G\pbrac{\frac{C}{6}}^{\frac{\beta}{\alpha + \beta}}, \qquad D_{\text{opt}} = G^{-1}\pbrac{\frac{C}{6}}^{\frac{\alpha}{\alpha + \beta}}, \qquad G = \pbrac{\frac{\alpha A}{\beta B}}^{\frac{1}{\alpha + \beta}} .
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    Substitute \( D = C/(6N) \): minimise \( f(N) = AN^{-\alpha} + B(6N/C)^{\beta} \).
+
+    \( f'(N) = -\alpha AN^{-\alpha - 1} + \beta B(6/C)^{\beta}N^{\beta - 1} = 0 \) gives \( N^{\alpha + \beta} = \frac{\alpha A}{\beta B}(C/6)^{\beta} \).
+
+    Take the \( (\alpha + \beta) \)-th root, and \( D_{\text{opt}} = C/(6N_{\text{opt}}) \).
+
+    \( f \) is convex in \( \log N \), so this is the minimum.
+\end{proof}
+The fitted values \( E = 1.69 \), \( \alpha = 0.34 \), \( \beta = 0.28 \) give exponents \( 0.45 \) and \( 0.55 \).
+
+\( E \) is the irreducible loss (the entropy of text); the other two terms are the finite-model and finite-data penalties.
+
+\begin{remarkbox}[Beyond Chinchilla]
+    Chinchilla-optimal minimises \emph{training} compute.
+
+    Models that will serve many queries are deliberately ``over-trained'' (far more than 20 tokens per parameter) because a smaller model is cheaper at inference.
+
+    Test-time compute adds a further axis \psecref{sec:test-time}.
+\end{remarkbox}
+
+\section{Sparse mixture of experts}\label{sec:moe}
+
+\begin{definition}{Mixture-of-experts layer}{moe}
+    Replace the MLP by \( E \) expert MLPs \( \set{f_i} \) and a router \( p(\bx) = \softmax(W_r\bx) \in \Delta^{E} \).
+
+    With top-\( k \) routing,
+    \(
+        \by = \sum_{i \in \mathrm{TopK}(p(\bx))}p_i(\bx)f_i(\bx)
+    \).
+    Parameters grow with \( E \); FLOPs per token grow only with \( k \).
+
+    This is a sparse \intro{mixture of experts}\origin{shazeer2017moe}.
+\end{definition}
+
+\begin{paper}{Switch Transformers (2021)}{fedus2022switch}
+    Use \( k = 1 \): each token goes to a single expert, which halves router computation and communication and simplifies the layer.
+    \begin{itemize}
+        \item \textbf{Capacity.} Each expert processes at most \( \text{capacity factor} \times \text{tokens}/E \) tokens per batch; overflow tokens skip the layer through the residual connection.
+        \item \textbf{Load balancing.} Add \( \calL_{\text{aux}} = \alpha E\sum_{i=1}^{E}f_iP_i \), where \( f_i \) is the fraction of tokens dispatched to expert \( i \) and \( P_i \) the mean router probability for \( i \) (\( \alpha = 10^{-2} \)).
+        \item \textbf{Stability.} Compute the router in float32 (``selective precision''), shrink the initialisation, and use expert dropout when fine-tuning.
+        \item Up to 7\( \times \) faster pre-training than T5 at equal FLOPs per token; trillion-parameter models.
+    \end{itemize}
+\end{paper}
+
+\begin{proposition}{The auxiliary loss is minimised by uniform routing}{moe-aux}
+    Under uniform routing, \( f_i = P_i = 1/E \) and \( \calL_{\text{aux}} = \alpha \).
+
+    If routing concentrates on one expert (\( f_1 = P_1 = 1 \)), \( \calL_{\text{aux}} = \alpha E \).
+\end{proposition}
+\begin{proof}
+    Direct substitution: \( \alpha E\cdot E\cdot\frac{1}{E^2} = \alpha \) and \( \alpha E\cdot1\cdot1 \).
+
+    \( f_i \) is not differentiable (it counts an \( \argmax \)), so the gradient flows through \( P_i \), pushing probability away from over-used experts.
+\end{proof}
+
+\begin{remarkbox}[A 2026 frontier MoE: Kimi K3]
+    Moonshot's open-weight Kimi K3 \citep{moonshot2026kimik3} is reported as a 2.8T-parameter MoE with 104B parameters active per token: 896 routed experts with 16 selected per token plus 2 shared experts, a hybrid of linear-time delta attention and gated multi-head latent attention layers, a 1M-token context, and quantisation-aware training (MXFP4 weights) from the SFT stage onward.
+
+    Read it as the scaling ideas of this chapter at full size: sparse experts for parameters per FLOP, linear attention for long context \psecref{sec:linear-attn}, and low-bit weights for serving \psecref{sec:quant}.
+\end{remarkbox}
+
+\section{Distributed training}\label{sec:distributed}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Parallelism & what is split & communication \\
+        \midrule
+        Data (DP / DDP) & the batch; model replicated & all-reduce of gradients \\
+        ZeRO / FSDP & optimiser states, gradients, parameters & reduce-scatter, all-gather \\
+        Tensor (TP) & each weight matrix & all-reduce inside every layer \\
+        Pipeline (PP) & layers into stages & point-to-point activations \\
+        Sequence (SP) & activations along the sequence & reduce-scatter / all-gather \\
+        Expert (EP) & experts across devices & all-to-all token routing \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\paragraph{Collectives.} With \( N_d \) devices and a tensor of size \( \Psi \): \emph{reduce-scatter} leaves each device with the sum of one shard; \emph{all-gather} gives every device every shard; \emph{all-reduce} \( = \) reduce-scatter \( + \) all-gather.
+
+In a ring implementation each device sends \( \Psi(N_d - 1)/N_d \) per collective, so an all-reduce moves about \( 2\Psi \) per device independent of \( N_d \).
+
+\subsection{ZeRO and FSDP: sharding the model states}
+
+\begin{proposition}{Memory of mixed-precision Adam}{adam-mem}
+    Per parameter: fp16 weight (2 B) \( + \) fp16 gradient (2 B) \( + \) fp32 master weight, momentum and variance (\( K = 12 \) B), i.e.\ \( 16\Psi \) bytes for \( \Psi \) parameters, before activations.
+\end{proposition}
+
+\begin{paper}{ZeRO: Memory Optimizations Toward Training Trillion Parameter Models (2020)}{rajbhandari2020zero}
+    Data parallelism replicates all \( 16\Psi \) bytes on every device.
+
+    \intro{ZeRO}\origin{rajbhandari2020zero} partitions them across the \( N_d \) data-parallel devices instead:
+    \begin{center}
+        \small
+        \begin{tabular}{@{}llll@{}}
+            \toprule
+            Stage & partitioned & memory per device & \( \Psi = 7.5 \)B, \( N_d = 64 \) \\
+            \midrule
+            DP baseline & nothing & \( (2 + 2 + K)\Psi \) & 120 GB \\
+            1 (\( P_{os} \)) & optimiser states & \( 4\Psi + K\Psi/N_d \) & 31.4 GB \\
+            2 (\( P_{os+g} \)) & \( + \) gradients & \( 2\Psi + (2 + K)\Psi/N_d \) & 16.6 GB \\
+            3 (\( P_{os+g+p} \)) & \( + \) parameters & \( (4 + K)\Psi/N_d \) & 1.9 GB \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    Stages 1--2 communicate as much as DP (gradient reduce-scatter, parameter all-gather); stage 3 adds an all-gather of parameters before use, about \( 1.5\times \) DP's volume.
+
+    ZeRO-R also partitions activations, uses fixed-size buffers and defragments memory.
+\end{paper}
+
+\begin{paper}{ZeRO-Infinity: Breaking the GPU Memory Wall (2021)}{rajbhandari2021zeroinfinity}
+    Offload partitioned states not only to CPU memory but to NVMe, overlapping transfers with compute.
+
+    \emph{Bandwidth-centric partitioning} splits every parameter across all devices so that the gather uses all PCIe links in parallel; \emph{memory-centric tiling} breaks huge operators into sequential tiles so a single layer need not fit in GPU memory.
+
+    Scales to tens of trillions of parameters on 512 GPUs and fine-tunes a trillion-parameter model on a single DGX-2 node.
+\end{paper}
+
+\begin{paper}{PyTorch FSDP: Experiences on Scaling Fully Sharded Data Parallel (2023)}{zhao2023fsdp}
+    PyTorch's native ZeRO-3-style data parallelism.
+
+    The model is wrapped into units, each flattened into one \texttt{FlatParameter} and sharded across devices.
+
+    Forward: all-gather a unit's parameters, compute, free the gathered copy.
+
+    Backward: all-gather again, compute gradients, reduce-scatter them so each device keeps the gradient of its shard, then step the optimiser on the shard.
+
+    \emph{Hybrid sharding} shards within a node and replicates across nodes to keep the expensive collectives on fast links; prefetching overlaps the next all-gather with current compute.
+\end{paper}
+
+\subsection{Tensor parallelism (Megatron-LM)}
+
+\begin{proposition}{Column-then-row splitting of the MLP}{megatron-mlp}
+    For the MLP \( Z = \mathrm{GeLU}(XA)B \), split \( A = [A_1, A_2] \) by columns and \( B = \begin{bsmallmatrix} B_1 \\ B_2 \end{bsmallmatrix} \) by rows across two devices.
+
+    Then
+    \(
+        Z = \mathrm{GeLU}(XA_1)B_1 + \mathrm{GeLU}(XA_2)B_2
+    \),
+    so each device computes its term independently and a single all-reduce sums them.
+\end{proposition}
+\begin{proof}
+    \( XA = [XA_1, XA_2] \) and GeLU acts elementwise, so \( \mathrm{GeLU}(XA) = [\mathrm{GeLU}(XA_1), \mathrm{GeLU}(XA_2)] \); then block multiplication by the row-split \( B \).
+
+    Splitting \( A \) by rows instead would need \( \mathrm{GeLU}(X_1A_1 + X_2A_2) \neq \mathrm{GeLU}(X_1A_1) + \mathrm{GeLU}(X_2A_2) \), forcing a synchronisation before the non-linearity.
+\end{proof}
+
+\begin{paper}{Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism (2019)}{shoeybi2019megatron}
+    Apply the same pattern to attention: split heads across devices (column-parallel \( Q, K, V \) projections, since heads are independent) and make the output projection row-parallel.
+
+    Two conjugate operators bracket each block: \( f \) is the identity forward and an all-reduce backward; \( g \) is an all-reduce forward and the identity backward.
+
+    So each transformer layer needs two all-reduces in the forward and two in the backward pass.
+
+    Trained an 8.3B GPT-2 on 512 GPUs at 76\% scaling efficiency, with no compiler or framework changes.
+\end{paper}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.35cm and 0.7cm, every node/.style={font=\scriptsize}]
+        \node (x) {\( X \)};
+        \node[block, fill=orange!12, above right=0.15cm and 0.8cm of x] (a1) {\( \mathrm{GeLU}(XA_1) \)};
+        \node[block, fill=cyan!12, below right=0.15cm and 0.8cm of x] (a2) {\( \mathrm{GeLU}(XA_2) \)};
+        \node[block, fill=orange!12, right=of a1] (b1) {\( \cdot\,B_1 \)};
+        \node[block, fill=cyan!12, right=of a2] (b2) {\( \cdot\,B_2 \)};
+        \node[circle, draw, right=2.9cm of x, xshift=1.8cm] (s) {\( \Sigma \)};
+        \node[right=0.5cm of s] (z) {\( Z \)};
+        \draw[flow] (x) -- node[above left]{\( f \)} (a1); \draw[flow] (x) -- (a2); \draw[flow] (a1) -- (b1); \draw[flow] (a2) -- (b2);
+        \draw[flow] (b1) -- (s); \draw[flow] (b2) -- (s); \draw[flow] (s) -- node[above]{\( g \)} (z);
+        \node[below=0.15cm of a2, font=\tiny, gray] {device 2}; \node[above=0.15cm of a1, font=\tiny, gray] {device 1};
+    \end{tikzpicture}
+\end{center}
+
+\subsection{Pipeline parallelism and 3D parallelism}
+
+Split the layers into \( p \) stages on different devices and the batch into \( m \) micro-batches.
+
+Stages idle while the pipeline fills and drains: the \emph{bubble}.
+
+\begin{proposition}{Pipeline bubble}{bubble}
+    With forward and backward times \( t_f, t_b \) per micro-batch per stage, a synchronous schedule (GPipe or 1F1B) takes \( (m + p - 1)(t_f + t_b) \) for \( m(t_f + t_b) \) of useful work, a bubble fraction of \( (p - 1)/m \) relative to the ideal.
+
+    Interleaving \( v \) model chunks per device reduces it to \( (p - 1)/(vm) \).
+\end{proposition}
+\begin{proof}
+    The last micro-batch enters stage 1 after \( m - 1 \) slots and needs \( p \) more slots to traverse the stages, forwards and backwards: \( p - 1 \) extra slots in each direction compared with perfect overlap.
+
+    With \( v \) chunks per device each slot is \( v \) times shorter while the number of fill/drain slots is unchanged.
+\end{proof}
+The 1F1B schedule (one forward, one backward, alternating) has the same bubble as GPipe but keeps at most \( p \) micro-batches of activations in flight instead of \( m \).
+
+\begin{paper}{Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM (2021)}{narayanan2021megatron}
+    \textbf{PTD-P}: combine pipeline (across nodes), tensor (within a node, over NVLink) and data parallelism.
+
+    Rules of thumb: keep tensor parallelism inside a node; use pipeline parallelism to scale across nodes; use the interleaved schedule; scatter/gather to avoid redundant cross-node traffic.
+
+    A 1-trillion-parameter GPT trained at 502 petaFLOP/s on 3072 A100s (52\% of peak).
+\end{paper}
+
+\subsection{Sequence parallelism and selective recomputation}
+
+\begin{paper}{Reducing Activation Recomputation in Large Transformer Models (2022)}{korthikanti2022reducing}
+    Activation memory per transformer layer (16-bit, sequence length \( s \), micro-batch \( b \), hidden \( h \), heads \( a \)) is
+    \begin{equation*}
+        sbh\pbrac{34 + \frac{5as}{h}} \text{ bytes} .
+    \end{equation*}
+    \begin{itemize}
+        \item Tensor parallelism of degree \( t \) divides the attention and MLP parts but not layer norms and dropout: \( sbh\pbrac{10 + \frac{24}{t} + \frac{5as}{ht}} \).
+        \item \textbf{Sequence parallelism} splits those remaining regions along the sequence dimension (they are independent per token), turning TP's all-reduces into reduce-scatter \( + \) all-gather at the same cost: \( \frac{sbh}{t}\pbrac{34 + \frac{5as}{h}} \).
+        \item \textbf{Selective recomputation} recomputes only the attention core (\( QK^\top \), softmax, dropout, \( \times V \)), which holds the large \( 5as^2b \) term but is cheap to recompute: \( 34\frac{sbh}{t} \).
+    \end{itemize}
+    Together: 5\( \times \) less activation memory and 90\% less recomputation overhead than full checkpointing.
+\end{paper}
+Full activation checkpointing (store only layer inputs, recompute everything in backward) costs one extra forward pass, about 33\% more compute.
+
+\begin{summary}
+    \begin{itemize}
+        \item \( C \approx 6ND \); losses follow power laws in \( N, D, C \).
+        \item Kaplan: \( N_{\text{opt}} \propto C^{0.73} \); Chinchilla (schedules matched to length): \( N, D \propto C^{0.5} \), about 20 tokens per parameter; derivation by Lagrange on \( E + AN^{-\alpha} + BD^{-\beta} \).
+        \item MoE: router \( + \) top-\( k \) experts; Switch uses \( k = 1 \), capacity factor, aux loss \( \alpha E\sum f_iP_i \) (minimum \( \alpha \) at uniform routing).
+        \item Adam in mixed precision: \( 16\Psi \) bytes; ZeRO stages 1/2/3 shard optimiser states / gradients / parameters; FSDP is ZeRO-3 in PyTorch; ZeRO-Infinity offloads to CPU and NVMe.
+        \item Megatron TP: column-split then row-split, one all-reduce per MLP (GeLU elementwise); heads split in attention.
+        \item Pipeline bubble \( (p - 1)/m \), interleaved \( (p - 1)/(vm) \); 1F1B bounds activation memory.
+        \item Activations \( sbh(34 + 5as/h) \); sequence parallelism \( + \) selective recomputation \( \to 34sbh/t \).
+    \end{itemize}
+\end{summary}

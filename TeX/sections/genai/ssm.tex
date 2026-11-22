@@ -169,6 +169,100 @@ Extensions: Graph Mamba (SSMs over evolving graphs).
     \end{tabular}
 \end{center}
 
+\section{From the assignment: diagonal SSMs in practice}\label{sec:ssm-assign}
+\assignref{A3}{3.1--3.3}
+
+\subsection{ZOH for diagonal \texorpdfstring{\( A \)}{A}}
+
+For diagonal \( A \) every matrix function in \ppropref{prop:discretise} is elementwise.
+
+With \( z_n = \Delta A_n \in \mathbb{C} \),
+\begin{equation*}
+    \bar{A}_n = e^{z_n}, \qquad \bar{B}_n = \varphi_1(z_n)\,\Delta B_n, \qquad \varphi_1(z) = \frac{e^z - 1}{z} .
+\end{equation*}
+\begin{itemize}
+    \item \textbf{Limit \( A \to 0 \).} \( \varphi_1(z) \to 1 \), so \( \bar{B} \to \Delta B \): plain Euler accumulation of the input.
+    \item \textbf{Stable evaluation.} \( e^z - 1 \) cancels catastrophically for small \( \abs{z} \), and \( \varphi_1 \) is \( 0/0 \) at \( z = 0 \).
+
+    For \( \abs{z} < 10^{-3} \) use the series \( 1 + z/2 + z^2/6 + z^3/24 \) (truncation error about \( \abs{z}^4/120 \)); otherwise evaluate directly (or call \texttt{expm1}).
+    \item \textbf{Check.} For \( A = \diag(-1, \dots, -16) \) and \( \Delta = 0.01 \), \( \max_n\bar{A}_{nn} = e^{-0.01} \approx 0.99005 \).
+\end{itemize}
+
+\paragraph{S4D initialisation.} \intro{S4D-Lin}\origin{gu2022s4d}: \( A_n = -\tfrac12 + \mathrm{i}\pi n \), \( B_n = 1 \), and \( \Delta = \mathrm{softplus}(\Delta_{\text{raw}}) \) log-uniform on \( [10^{-3}, 10^{-1}] \) per channel.
+
+Because \( \mathrm{Re}A_n = -\tfrac12 \) for all \( n \), \( \abs{\bar{A}_n} = e^{-\Delta/2} \leq e^{-5 \times 10^{-4}} \approx 0.9995 \): every state of a channel decays at the same rate, and the imaginary parts set the oscillation frequencies.
+
+\paragraph{Memory horizon.} The kernel \( \bar{K}_t = \sum_nC_n\bar{A}_n^t\bar{B}_n \) (computed as \( e^{t\Delta A_n} \) for accuracy) decays like \( e^{-\Delta t/2} \).
+
+It drops below a tolerance \( \delta \) after about \( t \approx (2/\Delta)\ln(1/\delta) \) samples, i.e.\ \( t/16 \) ms at 16 kHz: small \( \Delta \) means long memory.
+
+\subsection{Three ways to run the same layer}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        & time & depth & memory \\
+        \midrule
+        sequential recurrence & \( \bigoh{LN} \) & \( L \) & \( \bigoh{N} \) \\
+        parallel scan (Hillis--Steele) & \( \bigoh{LN\log L} \) & \( \lceil\log_2L\rceil \) & \( \bigoh{LN} \) per round \\
+        FFT convolution (LTI only) & \( \bigoh{L\log L} \) per channel & \( \bigoh{\log L} \) & \( \bigoh{L} \) after building \( \bar{K} \) \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{algorithm}[H]
+    \caption{Hillis--Steele inclusive scan of \( h_t = a_th_{t-1} + b_t \)}
+    \For{\( r = 0, \dots, \lceil\log_2L\rceil - 1 \)}{
+        \( s \gets 2^r \)\;
+        \ForAll{\( t \geq s \) in parallel}{
+            \( (a_t, b_t) \gets (a_{t-s}a_t,\ a_tb_{t-s} + b_t) \) \tcp*{combine with the element \( s \) steps back}
+        }
+    }
+    \Return \( h_t = b_t \) for all \( t \)\;
+\end{algorithm}
+The only Python loop is over the \( \lceil\log_2L\rceil \) rounds (14 at \( L = 16000 \)), never over \( t \).
+
+All three must agree to float64 rounding.
+
+The scan keeps \( L \times H \times N \) complex states in every round, whereas the FFT path contracts the \( L \times H \times N \) kernel terms to an \( L \times H \) kernel once, so its peak memory is lower.
+
+\paragraph{Against attention.} The \( L \times L \) score matrix of \( h \) heads costs \( 4hL^2 \) bytes in fp32 (4.1 GB for \( h = 4 \), \( L = 16000 \)), so attention memory has log--log slope 2 against the SSM's 1.
+
+\subsection{Selection destroys the convolution but not the scan}
+
+\begin{proposition}{Time-varying SSMs are not convolutions}{selective-noconv}
+    If \( \bar{A}, \bar{B}, C \) are fixed, the weight from input \( s \) to output \( t \) is \( \bar{K}_{t-s} \), a function of the lag only (a Toeplitz operator).
+
+    If they depend on the input, the weight is
+    \(
+        C_t\pbrac{\prod_{r=s+1}^{t}\bar{A}_r}\bar{B}_s
+    \),
+    which depends on \( s \) and \( t \) separately, so there is no single kernel to transform with an FFT.
+\end{proposition}
+\begin{proof}
+    Unroll \( h_t = \bar{A}_th_{t-1} + \bar{B}_tx_t \) from \( h_{-1} = 0 \).
+\end{proof}
+The scan of \ppropref{prop:scan} needs only associativity, not equal elements, so it carries over with
+\(
+    e_t = \pbrac{e^{\Delta_tA},\ \Delta_t\varphi_1(\Delta_tA)\,B_tx_t}
+\).
+
+\paragraph{Selection mechanism (S6 / Mamba).} \( \Delta_t = \mathrm{softplus}(W_\Delta x_t + \Delta_{\text{raw}}) \) with a low-rank \( W_\Delta \); \( B_t = W_Bx_t \), \( C_t = W_Cx_t \) shared across channels.
+\begin{itemize}
+    \item Large \( \Delta_t \): \( \bar{A} \to 0 \), the state is overwritten by the current input (``write / reset'').
+    \item Small \( \Delta_t \): \( \bar{A} \to 1 \), \( \bar{B} \to 0 \), the state is held and the input ignored (``skip'').
+    \item This is the continuous analogue of an LSTM forget gate \citep{gu2023mamba}.
+
+    Initialise the up-projection of \( W_\Delta \) at zero so that the selective layer starts as the LTI layer.
+\end{itemize}
+
+\paragraph{Reading \( \Delta_t \).} On a spoken keyword, \( \Delta_t \) should react in speech and stay flat in silence.
+
+Compare spreads as well as means: a first-layer \( \Delta_t \) that follows the signed waveform swings symmetrically, so a mean ratio near 1 can coexist with a much larger standard deviation in speech.
+
+Only a flat \( \Delta_t \) means that selection is inactive.
+
 \begin{summary}
     \begin{itemize}
         \item \( \dot{\bx} = A\bx + Bu \), \( y = C\bx \); bilinear / ZOH discretisation \( \to \bar{A}, \bar{B}, \bar{C} \).
@@ -177,3 +271,6 @@ Extensions: Graph Mamba (SSMs over evolving graphs).
         \item Recurrence is an associative scan (affine-map composition) \( \Rightarrow \) S5 and Mamba; Mamba makes \( \Delta, B, C \) input-dependent for selectivity.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~8 (Gaussian filtering) and Ch.~29 (state-space models).}
+

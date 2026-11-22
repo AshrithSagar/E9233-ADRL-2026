@@ -202,6 +202,70 @@ This two-stage recipe is \kl{latent diffusion} when the second stage is a diffus
 
 Fix the encoder to a noising Markov chain, give every latent the data dimension, and the ELBO becomes a sum of Gaussian regressions: a diffusion model.
 
+\section{From the assignment: annealing, active units and spherical codebooks}\label{sec:vae-assign}
+\assignref{A1}{2.1--2.3}
+
+\subsection{Cyclical \texorpdfstring{\( \beta \)}{beta} annealing and active units}
+
+With a Gaussian decoder of variance \( \sigma_x^2 \) and a diagonal Gaussian posterior, the per-sample \( \beta \)-VAE loss is
+\begin{equation*}
+    \calL_\beta = \frac{\norm{\bx - \hat{\bx}}^2}{2\sigma_x^2} + \beta\sum_{j=1}^{d}\underbrace{\half\pbrac{\mu_j^2 + \sigma_j^2 - 1 - \log\sigma_j^2}}_{\mathrm{KL}_j} .
+\end{equation*}
+
+\intro{cyclical annealing}\origin{fu2019cyclical} repeats a ramp: \( \beta \) rises linearly from 0 to 1 over a cycle, then drops back to 0 (e.g.\ 5 cycles of 10 epochs).
+
+\begin{intuition}
+    At \( \beta = 0 \) the model is a plain autoencoder and the encoder is free to write information into \( \bz \).
+
+    As \( \beta \) grows, the KL squeezes out the dimensions that do not pay for themselves in reconstruction.
+
+    Restarting at 0 lets the encoder re-open latent capacity with the decoder already trained, which counteracts posterior collapse.
+\end{intuition}
+
+A latent dimension is \intro[active latent dimension]{active} if its average KL over the data exceeds a threshold, \( \E_\bx\mathrm{KL}_j(\bx) > 0.1 \) nats \citep{burda2016iwae}.
+
+Plotting the number of active dimensions against \( \beta \) shows capacity collapsing as \( \beta \to 1 \) and recovering after each reset.
+
+\paragraph{Latent traversals.} To test what one dimension encodes, fix every other coordinate at its empirical mean, sweep the chosen one over \( \bar{\mu}_d + k\sigma_d \), \( k = -3, \dots, 3 \), and decode.
+
+Use posterior means rather than samples to rank dimensions by variance, since a sample adds posterior noise \( \sigma_j^2 \) to every dimension.
+
+A disentangled dimension changes one generative factor monotonically; in practice a \( \beta = 1 \) VAE is usually entangled.
+
+\subsection{Spherical VQ-VAE with an EMA codebook}
+
+Assign by cosine similarity: project the encoder output to the unit sphere, \( \bu = \bz_e/\norm{\bz_e} \), and pick \( m^* = \argmax_m\inner{\bu}{\be_m} \) with \( \norm{\be_m} = 1 \).
+
+For unit vectors this equals Euclidean assignment, since \( \norm{\bu - \be}^2 = 2 - 2\inner{\bu}{\be} \).
+
+\begin{proposition}{Optimal unit-norm code for a cluster}{sphere-centroid}
+    For a fixed cluster \( C_m \) of unit vectors with sum \( \bS_m = \sum_{\bu \in C_m}\bu \neq \zero \),
+    \(
+        \argmin_{\norm{\be} = 1}\sum_{\bu \in C_m}\norm{\bu - \be}^2 = \bS_m/\norm{\bS_m}
+    \).
+\end{proposition}
+\begin{proof}
+    \( \sum_{\bu}\norm{\bu - \be}^2 = 2\abs{C_m} - 2\inner{\bS_m}{\be} \), so minimise \( -\inner{\bS_m}{\be} \) over the unit sphere.
+
+    By Cauchy--Schwarz \plemref{lem:cs}, \( \inner{\bS_m}{\be} \leq \norm{\bS_m} \), with equality iff \( \be = \bS_m/\norm{\bS_m} \).
+\end{proof}
+
+The mini-batch version keeps exponential moving averages of the sufficient statistics and re-projects after every step (\( n_m \): batch count of code \( m \); \( \gamma \approx 0.99 \)):
+\begin{equation*}
+    N_m \gets \gamma N_m + (1 - \gamma)n_m, \qquad \mathbf{s}_m \gets \gamma\mathbf{s}_m + (1 - \gamma)\bS_m, \qquad \boxed{\be_m \gets \mathbf{s}_m/\norm{\mathbf{s}_m}} .
+\end{equation*}
+
+The Euclidean EMA codebook \citep{oord2017vqvae,razavi2019vqvae2} uses \( \be_m = \mathbf{s}_m/N_m \) instead, which is the running cluster mean and would drift off the sphere.
+
+\begin{itemize}
+    \item The codebook gets no gradient and needs no codebook loss: it is a non-trainable buffer updated only by the EMA (online \( k \)-means on the sphere).
+    \item The encoder still needs a gradient through the hard \( \argmax \): a straight-through copy on the encoder path, or a temperature-softmax relaxation during training.
+
+    The commitment term \( \beta\norm{\bu - \sg[\be_{m^*}]}^2 = 2\beta(1 - \cos) \) keeps encoder outputs near their codes.
+    \item \textbf{Dead-code restarts}: a code whose EMA usage \( N_m \) falls below a threshold is re-initialised to a random (normalised) encoder output from the current batch, with its statistics reset.
+    \item \textbf{Collapse check}: the maximum off-diagonal entry of the codebook's cosine-similarity matrix should stay well below 1.
+\end{itemize}
+
 \begin{summary}
     \begin{itemize}
         \item VAE = amortised EM: encoder \( q_\phi(\bz \mid \bx) \), decoder \( p_\theta(\bx \mid \bz) \), prior \( \Normal(\zero, \bI) \), maximise ELBO = reconstruction \( - \) KL.
@@ -211,3 +275,6 @@ Fix the encoder to a noising Markov chain, give every latent the data dimension,
         \item VQ-VAE: codebook quantisation, straight-through gradients, two-stage sampling.
     \end{itemize}
 \end{summary}
+
+\furtherreading{Murphy, \emph{PML: An Introduction} \citep{murphy2022pml1}, Ch.~20 (dimensionality reduction, autoencoders); Murphy, \emph{PML: Advanced Topics} \citep{murphy2023pml2}, Ch.~21 (variational autoencoders).}
+
