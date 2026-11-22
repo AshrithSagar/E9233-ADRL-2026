@@ -88,6 +88,31 @@ Families that can be reparametrised: location--scale families (affine maps of st
 
 Discrete latents cannot (hence VQ-VAE's straight-through estimator).
 
+\begin{center}
+    \begin{tikzpicture}[node distance=0.5cm and 0.9cm, every node/.style={font=\scriptsize}]
+        \begin{scope}
+            \node[block] (x) {\( \bx \)};
+            \node[block, right=of x] (enc) {\( \bmu_\phi, \bsigma_\phi \)};
+            \node[rv, right=of enc, fill=red!12] (z) {\( \bz \)};
+            \node[block, right=of z] (L) {\( \calL \)};
+            \draw[flow] (x) -- (enc); \draw[flow] (enc) -- node[above]{sample} (z); \draw[flow] (z) -- (L);
+            \draw[flow, red!70!black, dashed] (L.south) to[bend left=30] node[below, pos=0.5]{\( \times \) no gradient path through sampling} (enc.south);
+            \node[above=0.2cm of z] {\( \bz \sim \Normal(\bmu, \bsigma^2) \)};
+        \end{scope}
+        \begin{scope}[yshift=-3.3cm]
+            \node[block] (x2) {\( \bx \)};
+            \node[block, right=of x2] (enc2) {\( \bmu_\phi, \bsigma_\phi \)};
+            \node[block, right=of enc2, fill=blue!8] (z2) {\( \bz = \bmu + \bsigma \odot \beps \)};
+            \node[block, right=of z2] (L2) {\( \calL \)};
+            \node[rv, above=0.35cm of z2, fill=red!12, minimum size=1.6em] (eps) {\( \beps \)};
+            \node[right=0.1cm of eps] {\( \sim \Normal(\zero, \bI) \)};
+            \draw[flow] (x2) -- (enc2); \draw[flow] (enc2) -- (z2); \draw[flow] (z2) -- (L2); \draw[flow] (eps) -- (z2);
+            \draw[flow, blue!60!black, dashed] (L2.south) to[bend left=25] node[below]{gradients flow through deterministic nodes} (enc2.south);
+        \end{scope}
+    \end{tikzpicture}
+    \figcap{The reparametrisation trick moves the randomness into an input node \( \beps \), so \( \bz \) becomes a deterministic, differentiable function of \( \phi \) \pthmref{thm:reparam}.}
+\end{center}
+
 \section{The objective in closed form}
 \profref{GenAI}{59--65}
 
@@ -95,7 +120,7 @@ Discrete latents cannot (hence VQ-VAE's straight-through estimator).
 With decoder \( p_\theta(\bx \mid \bz) = \Normal(\hat{\bx}_\theta(\bz), c\bI) \) and \( M \) reparametrised samples \( \bz_j = \bmu_\phi(\bx) + \bsigma_\phi(\bx) \odot \beps_j \):
 \begin{align*}
     \E_{q_\phi}\log p_\theta(\bx \mid \bz) &\approx -\frac{1}{2cM}\sum_{j=1}^{M}\norm{\bx - \hat{\bx}_\theta(\bz_j)}^2 + \text{const} \quad \text{(MSE)}, \\
-    \KL{q_\phi(\bz \mid \bx)}{\Normal(\zero, \bI)} &= \half\sum_{k}\pbrac{\mu_k^2 + \sigma_k^2 - \log\sigma_k^2 - 1} \quad \text{(\ppropref{prop:kl-props})} .
+    \KL{q_\phi(\bz \mid \bx)}{\Normal(\zero, \bI)} &= \half\sum_{k}\pbrac{\mu_k^2 + \sigma_k^2 - \log\sigma_k^2 - 1} \quad \text{\ppropref{prop:kl-props}} .
 \end{align*}
 Independent Bernoulli pixels instead give binary cross-entropy.
 
@@ -156,6 +181,20 @@ Low \( \beta \): sharp reconstructions, high resolution between datapoints, but 
 High \( \beta \): smoother latent space, better generation and disentanglement, blurrier, closer to collapse.
 
 \textbf{Richer priors} (VampPrior \citep{tomczak2018vampprior}: \( p(\bz) = \frac{1}{K}\sum_k q_\phi(\bz \mid \mathbf{u}_k) \) with learnt pseudo-inputs) make the prior multimodal instead of \( \Normal(\zero, \bI) \).
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.62\linewidth, height=4.6cm, axis lines=left, xmode=log, xlabel={\( \beta \) (log scale)}, xmin=0.01, xmax=100, ymin=0, ymax=1.05, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,0.6)}, anchor=west}, samples=100, domain=0.01:100]
+            \addplot[thick, blue!70!black] {1/(1+x)}; \addlegendentry{\( a^* \): how much \( \bz \) follows \( \bx \)}
+            \addplot[thick, red!70!black] {x/(1+x)}; \addlegendentry{\( \sigma^{2*} \): posterior noise}
+            \draw[dashed, gray] (axis cs:1,0) -- (axis cs:1,1.05);
+            \node[font=\scriptsize, anchor=west] at (axis cs:1.1,0.93) {\( \beta = 1 \): true posterior};
+            \node[font=\scriptsize] at (axis cs:0.05,0.6) {autoencoder};
+            \node[font=\scriptsize] at (axis cs:20,0.6) {collapse};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The exactly solvable linear-Gaussian \( \beta \)-VAE of \pprobref{prob:beta-linear} with \( s^2 = 1 \): increasing \( \beta \) slides the encoder from a deterministic autoencoder to posterior collapse.}
+\end{center}
 
 \section{Vector-quantised VAE}\label{sec:vqvae}
 \profref{GenAI}{70--72}

@@ -144,6 +144,32 @@ NF4 is information-theoretically optimal for normal data in the sense that each 
 \end{paper}
 In the assignment-scale experiment, NF4 cut the frozen weights 6.4\( \times \) at a 1.6\% bpb cost, and LoRA on the NF4 base nearly matched LoRA on the fp32 base: full-precision adapters recover the quantisation loss.
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.72\linewidth, height=4.4cm, axis lines=left, xlabel={weight (in units of the block's standard deviation)}, ytick=\empty, xmin=-2.6, xmax=2.6, ymin=0, ymax=0.45, domain=-2.6:2.6, samples=120, tick label style={font=\scriptsize}]
+            \addplot[thick, blue!70!black] {exp(-x^2/2)/sqrt(2*pi)};
+            \draw[red!70!black] (axis cs:-1.8480,0) -- (axis cs:-1.8480,0.0723);
+            \draw[red!70!black] (axis cs:-1.2866,0) -- (axis cs:-1.2866,0.1744);
+            \draw[red!70!black] (axis cs:-0.9704,0) -- (axis cs:-0.9704,0.2491);
+            \draw[red!70!black] (axis cs:-0.7298,0) -- (axis cs:-0.7298,0.3056);
+            \draw[red!70!black] (axis cs:-0.5256,0) -- (axis cs:-0.5256,0.3474);
+            \draw[red!70!black] (axis cs:-0.3415,0) -- (axis cs:-0.3415,0.3763);
+            \draw[red!70!black] (axis cs:-0.1682,0) -- (axis cs:-0.1682,0.3933);
+            \draw[red!70!black] (axis cs:0.0000,0) -- (axis cs:0.0000,0.3989);
+            \draw[red!70!black] (axis cs:0.1471,0) -- (axis cs:0.1471,0.3946);
+            \draw[red!70!black] (axis cs:0.2973,0) -- (axis cs:0.2973,0.3817);
+            \draw[red!70!black] (axis cs:0.4548,0) -- (axis cs:0.4548,0.3597);
+            \draw[red!70!black] (axis cs:0.6244,0) -- (axis cs:0.6244,0.3282);
+            \draw[red!70!black] (axis cs:0.8144,0) -- (axis cs:0.8144,0.2863);
+            \draw[red!70!black] (axis cs:1.0397,0) -- (axis cs:1.0397,0.2323);
+            \draw[red!70!black] (axis cs:1.3361,0) -- (axis cs:1.3361,0.1634);
+            \draw[red!70!black] (axis cs:1.8480,0) -- (axis cs:1.8480,0.0723);
+            \foreach \c in {-1.848,-1.232,-0.616,0,0.616,1.232,1.848} {\edef\temp{\noexpand\draw[gray, densely dotted] (axis cs:\c,0) -- (axis cs:\c,0.42);}\temp}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The 16 NF4 levels (red) sit at normal quantiles: dense near zero where most weights are, sparse in the tails, with an exact zero. Uniform 4-bit levels (dotted, shown at a coarser spacing) waste resolution where few weights live.}
+\end{center}
+
 \section{GPTQ: second-order post-training quantisation}\label{sec:gptq}
 
 \begin{paper}{GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers (2022)}{frantar2023gptq}

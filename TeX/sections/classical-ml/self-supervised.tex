@@ -88,6 +88,20 @@ For an anchor \( \bx \), a positive \( \bx^+ \) (an augmented view: crop, rotati
 \end{center}
 SimCLR uses the other images in the batch as negatives; CLIP \citep{radford2021clip} uses image--text pairs.
 
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \draw[thick, gray] (0,0) circle (2);
+        \fill[blue!70!black] (40:2) circle (2pt) node[above right]{anchor \( f(\bx) \)};
+        \fill[blue!40] (55:2) circle (2pt) node[above]{positive \( f(\bx^+) \)};
+        \draw[flow, blue!60!black] (55:2.35) to[bend left=20] (44:2.3);
+        \foreach \a in {150, 200, 260, 310} {\fill[red!70!black] (\a:2) circle (2pt);}
+        \draw[flow, red!60!black] (150:2) -- (160:2.6); \draw[flow, red!60!black] (200:2) -- (205:2.6); \draw[flow, red!60!black] (310:2) -- (300:2.6);
+        \node[red!70!black] at (230:2.6) {negatives \( f(\bx_j^-) \)};
+        \node[align=left, anchor=west] at (2.8,0.2) {InfoNCE on the unit sphere: \\ pull the positive pair together, \\ push negatives apart; \\ \( \mathrm{softmax} \) over \( \inner{f(\bx)}{f(\cdot)}/\tau \)};
+    \end{tikzpicture}
+    \figcap{Contrastive learning shapes the embedding geometry: semantically matching views cluster, everything else spreads out uniformly over the sphere.}
+\end{center}
+
 \section{Joint-embedding predictive architectures}
 \profref{Math-ML}{146}
 

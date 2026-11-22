@@ -166,6 +166,20 @@ Fitting \( q_\theta \) to \( p \):
     Parametrise \( T \) by a network and you get \kl{variational divergence minimisation} \psecref{chap:dgm} and all GANs.
 \end{intuition}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.6\linewidth, height=5cm, axis lines=middle, xmin=0, xmax=3.2, ymin=-1.4, ymax=2.6, xlabel={\( u \)}, xtick={1}, ytick={-1}, yticklabels={\( -f^*(t) \)}, tick label style={font=\scriptsize}, samples=100]
+            \addplot[thick, blue!70!black, domain=0.02:3.1] {x*ln(x)} node[pos=0.95, above left, font=\scriptsize]{\( f(u) = u\log u \)};
+            \addplot[thick, red!70!black, domain=0:3.1] {x - 1} node[pos=0.72, below right, font=\scriptsize]{slope \( t = 1 \)};
+            \addplot[dashed, gray, domain=0:3.1] {x - 2.2};
+            \fill[red!70!black] (axis cs:1,0) circle (1.6pt);
+            \node[font=\scriptsize, anchor=north west] at (axis cs:1.05,-0.05) {\( u^* = e^{t - 1} \)};
+            \fill[red!70!black] (axis cs:0,-1) circle (1.6pt);
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{\( f^*(t) = \sup_u\set{tu - f(u)} \): slide a line of slope \( t \) up until it touches \( f \) (the dashed line is too low). Its intercept is \( -f^*(t) \); for \( u\log u \) and \( t = 1 \), \( f^*(1) = e^0 = 1 \).}
+\end{center}
+
 \section{Optimal transport and the Wasserstein distance}
 \profref{GenAI}{29--33}
 
@@ -296,6 +310,23 @@ After a \( \mathbf{g} \)-update the column sums are exact and the row sums only 
 
 Use a permutation-invariant encoder, \( \bz = \rho(\max_i\phi(\bx_i)) \) (PointNet \citep{qi2017pointnet}; any symmetric pooling works), and a set-to-set reconstruction loss such as the Sinkhorn distance or the Chamfer distance.
 
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \xs/\name/\vals in {0/{small \( \varepsilon \)}/{90,5,0,0,0, 5,85,8,0,0, 0,8,80,9,0, 0,0,10,82,6, 0,0,0,6,92}, 5/{large \( \varepsilon \)}/{30,25,18,12,8, 24,24,20,16,12, 18,20,22,20,18, 12,16,20,24,24, 8,12,18,25,30}} {
+            \begin{scope}[xshift=\xs cm]
+                \foreach \v [count=\k from 0] in \vals {
+                    \pgfmathtruncatemacro{\i}{int(\k/5)} \pgfmathtruncatemacro{\j}{mod(\k,5)}
+                    \fill[blue!\v!white] (\j*0.55,-\i*0.55) rectangle ++(0.55,-0.55);
+                }
+                \draw[gray] (0,0) grid[step=0.55] (2.75,-2.75);
+                \node at (1.375,0.35) {\name};
+            \end{scope}
+        }
+        \node[align=center] at (3.9,-1.4) {\( \leftarrow \) \( \varepsilon \) \( \rightarrow \)};
+    \end{tikzpicture}
+    \figcap{Entropic transport plans between two 5-point clouds. Small \( \varepsilon \): nearly a permutation (exact OT). Large \( \varepsilon \): mass spread out, tending to the independent coupling \( \ba\bb^\top \).}
+\end{center}
+
 \subsection{Sliced Wasserstein distance}
 
 \begin{theorem}{OT on the line is sorting}{ot-1d}
@@ -332,6 +363,26 @@ Cost \( \bigoh{LB\log B} \).
 \paragraph{Wasserstein autoencoders.} A \intro{WAE}\origin{tolstikhin2018wae} replaces the VAE's per-sample KL by a penalty \( \lambda\,\mathcal{D}(Q_Z, P_Z) \) between the \emph{aggregate} posterior \( Q_Z = \E_\bx q(\bz \mid \bx) \) and the prior, estimated from a batch of codes and a batch of prior samples (MMD, an adversary, or SW).
 
 Matching the aggregate rather than each \( q(\bz \mid \bx) \) leaves individual codes free to be distinct, which avoids the overlap that causes VAE blur.
+
+\begin{center}
+    \begin{tikzpicture}[scale=0.9, every node/.style={font=\scriptsize}]
+        \draw[thick, gray, ->] (-0.4,-0.2) -- (4.6,2.3) node[right]{direction \( \btheta \)};
+        \foreach \x/\y in {0.5,1.6/ 1.0,2.3/ 0.3,2.8/ 1.4,1.2} {
+            \fill[blue!60!black] (\x,\y) circle (1.8pt);
+            \pgfmathsetmacro{\p}{(\x*2+\y)/5}
+            \draw[blue!40, dashed] (\x,\y) -- ({2*\p},{\p});
+            \fill[blue!60!black] ({2*\p},{\p}) circle (1.2pt);
+        }
+        \foreach \x/\y in {2.8,-0.4/ 3.5,0.3/ 3.1,-1.0/ 4.0,-0.5} {
+            \fill[red!70!black] (\x,\y) circle (1.8pt);
+            \pgfmathsetmacro{\p}{(\x*2+\y)/5}
+            \draw[red!40, dashed] (\x,\y) -- ({2*\p},{\p});
+            \fill[red!70!black] ({2*\p},{\p}) circle (1.2pt);
+        }
+        \node[align=left, anchor=west] at (5.2,0.4) {1. project both clouds on \( \btheta \) \\ 2. sort each projection \\ 3. match \( i \)-th to \( i \)-th: 1D OT \pthmref{thm:ot-1d} \\ 4. average over random \( \btheta \)};
+    \end{tikzpicture}
+    \figcap{The sliced Wasserstein distance replaces one hard high-dimensional OT problem by many 1D problems solved by sorting.}
+\end{center}
 
 \section{Mutual information}
 

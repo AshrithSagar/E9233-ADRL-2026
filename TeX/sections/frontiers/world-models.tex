@@ -64,6 +64,24 @@
     Two-hot regression spreads a target over its two nearest bins and trains with cross-entropy, so gradient size does not depend on the target's magnitude.
 \end{remarkbox}
 
+\begin{center}
+    \begin{tikzpicture}[node distance=0.5cm and 1.2cm, every node/.style={font=\scriptsize}]
+        \foreach \t/\x/\n in {{t-1}/0/A, {t}/3.2/B, {t+1}/6.4/C} {
+            \node[rv, fill=blue!10] (h\n) at (\x,0) {\( \bh_{\t} \)};
+            \node[rv, fill=orange!15] (z\n) at (\x,-1.4) {\( \bz_{\t} \)};
+            \node[obs] (x\n) at (\x,-2.8) {\( x_{\t} \)};
+            \node (r\n) at (\x+1.1,-1.4) {\( \hat{r}, \hat{c} \)};
+            \draw[flow] (h\n) -- (z\n); \draw[flow, dashed] (x\n) -- node[left]{\tiny enc} (z\n); \draw[->, gray] (z\n) -- (r\n); \draw[->, gray] (h\n) -- (r\n);
+        }
+        \draw[flow] (hA) -- node[above]{\( f_\phi \)} (hB); \draw[flow] (hB) -- node[above]{\( f_\phi \)} (hC);
+        \draw[flow] (zA) -- (hB); \draw[flow] (zB) -- (hC);
+        \node (a0) at (1.6,0.9) {\( a_{t-1} \)}; \node (a1) at (4.8,0.9) {\( a_t \)};
+        \draw[->] (a0) -- (hB); \draw[->] (a1) -- (hC);
+        \node[align=left, anchor=west] at (8.2,-1.2) {training: encoder \( q(\bz_t \mid \bh_t, x_t) \) (dashed) \\ imagination: prior \( p(\hat{\bz}_t \mid \bh_t) \) only, \\ no observations needed};
+    \end{tikzpicture}
+    \figcap{DreamerV3's RSSM unrolled: a deterministic recurrent state \( \bh_t \) plus a discrete stochastic latent \( \bz_t \). The actor and critic are trained on imagined rollouts of the prior.}
+\end{center}
+
 \section{I-JEPA: predicting in representation space}
 
 \begin{paper}{Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture (I-JEPA, 2023)}{assran2023ijepa}
@@ -88,6 +106,22 @@ This is the JEPA principle of \psecref{chap:ssl}: an energy on pairs \( (x, y) \
         I-JEPA & embeddings of masked blocks & EMA target \( + \) predictor \\
         \bottomrule
     \end{tabular}
+\end{center}
+
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \i in {0,...,7} \foreach \j in {0,...,7} \fill[gray!8] (\j*0.4,-\i*0.4) rectangle ++(0.38,-0.38);
+        \fill[blue!30] (0,-0.8) rectangle (2.4,-3.2);
+        \foreach \x/\y/\w/\h in {0.4/-1.2/0.8/0.8, 1.6/-2.0/0.8/0.8, 2.4/-0.4/0.8/0.8} {\fill[gray!8] (\x,\y) rectangle ++(\w,-\h); \draw[orange!80!black, very thick] (\x,\y) rectangle ++(\w,-\h);}
+        \draw[orange!80!black, very thick] (2.4,-0.4) rectangle ++(0.8,-0.8);
+        \node at (1.6,0.35) {one image, \( 8 \times 8 \) patches};
+        \node[block, fill=blue!10] (ce) at (5.4,-0.6) {context encoder \( f_\theta \) \\ \tiny (blue patches only)};
+        \node[block, fill=orange!12] (te) at (5.4,-2.9) {target encoder \( \bar{f}_\theta \) \\ \tiny EMA, full image};
+        \node[block] (pr) at (10.2,-0.6) {predictor \( g_\phi \) \\ \tiny + target positions};
+        \node[block, fill=red!8] (loss) at (10.2,-2.9) {\( \ell_2 \) in embedding space};
+        \draw[flow] (ce) -- (pr); \draw[flow] (pr) -- (loss); \draw[flow] (te) -- node[above]{\tiny stop-grad} (loss);
+    \end{tikzpicture}
+    \figcap{I-JEPA: from a large context block (blue), predict the target encoder's embeddings of several target blocks (orange outlines, removed from the context). No pixels are reconstructed and no augmentations are needed.}
 \end{center}
 
 \section{Genie: generative interactive environments}

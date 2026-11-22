@@ -65,6 +65,36 @@ Why it matters: if \( A \) is diagonal and \( k \) is small (low-rank update), i
 
 Proof: multiply the partial sum by \( (\bI - A) \); the sum telescopes to \( \bI - A^L \).
 
+\begin{center}
+    \begin{tikzpicture}[scale=0.82, every node/.style={font=\scriptsize}]
+        \begin{scope}
+            \draw[thick, blue!60!black] (0,0) circle (1);
+            \draw[->, red!70!black, thick] (0,0) -- (1,0); \draw[->, green!50!black, thick] (0,0) -- (0,1);
+            \node at (0,-1.6) {unit circle};
+        \end{scope}
+        \draw[flow] (1.5,0) -- node[above]{\( V^\top \)} (2.9,0);
+        \begin{scope}[xshift=4.4cm]
+            \draw[thick, blue!60!black] (0,0) circle (1);
+            \draw[->, red!70!black, thick] (0,0) -- (0.71,0.71); \draw[->, green!50!black, thick] (0,0) -- (-0.71,0.71);
+            \node at (0,-1.6) {rotate};
+        \end{scope}
+        \draw[flow] (5.9,0) -- node[above]{\( \Sigma \)} (7.3,0);
+        \begin{scope}[xshift=9.3cm]
+            \draw[thick, blue!60!black] (0,0) ellipse (1.8 and 0.6);
+            \draw[->, red!70!black, thick] (0,0) -- (1.27,0.42); \draw[->, green!50!black, thick] (0,0) -- (-1.27,0.42);
+            \node at (0,-1.6) {scale by \( \sigma_1, \sigma_2 \)};
+        \end{scope}
+        \draw[flow] (11.4,0) -- node[above]{\( U \)} (12.8,0);
+        \begin{scope}[xshift=14.8cm]
+            \draw[thick, blue!60!black, rotate=35] (0,0) ellipse (1.8 and 0.6);
+            \draw[dashed, gray, rotate=35] (-1.8,0) -- (1.8,0); \draw[dashed, gray, rotate=35] (0,-0.6) -- (0,0.6);
+            \node[rotate=35] at (1.0,1.05) {\( \sigma_1\bu_1 \)};
+            \node at (0,-1.6) {rotate: \( A\bx \)};
+        \end{scope}
+    \end{tikzpicture}
+    \figcap{Every matrix maps the unit circle to an ellipse: rotate (\( V^\top \)), scale the axes by the singular values, rotate again (\( U \)). \( \norm{A}_2 = \sigma_1 \) is the longest semi-axis.}
+\end{center}
+
 \section{Matrix calculus}
 
 For scalar \( f: \R^d \to \R \), the gradient \( \nabla f \in \R^d \) has entries \( \partial f/\partial x_i \); for \( \mathbf{f}: \R^n \to \R^m \) the \intro{Jacobian} is \( J_{\mathbf{f}} \in \R^{m \times n} \), \( (J_{\mathbf{f}})_{ij} = \partial f_i/\partial x_j \).

@@ -97,6 +97,8 @@
 \NewTcbTheorem[number within=chapter]{problem}{Problem}{thmbox, colback=red!3!white, colframe=red!45!black}{prob}
 \newcommand{\bloom}[2]{\leavevmode{\footnotesize\sffamily\color{red!50!black}[#1\,\textbullet\,#2]}\par}
 \newenvironment{solution}{\par\noindent\textbf{Solution.}\ \ignorespaces}{\hfill\( \square \)\par\medskip}
+%% Short italic caption under an unnumbered figure
+\newcommand{\figcap}[1]{\par\smallskip{\small\itshape #1}}
 %% Further-reading pointer placed after a chapter summary
 \newcommand{\furtherreading}[1]{\begin{remarkbox}[Further reading]#1\end{remarkbox}}
 \renewcommand*{\backref}[1]{}
@@ -112,6 +114,7 @@
 \newcommand{\peqref}[1]{(\hyperref[#1]{Eq.~\ref*{#1}})}
 \newcommand{\pdefref}[1]{(\hyperref[#1]{Def.~\ref*{#1}})}
 \newcommand{\pthmref}[1]{(\hyperref[#1]{Thm.~\ref*{#1}})}
+\newcommand{\pprobref}[1]{(\hyperref[#1]{Prob.~\ref*{#1}})}
 \newcommand{\plemref}[1]{(\hyperref[#1]{Lem.~\ref*{#1}})}
 \newcommand{\ppropref}[1]{(\hyperref[#1]{Prop.~\ref*{#1}})}
 \newcommand{\pcorref}[1]{(\hyperref[#1]{Cor.~\ref*{#1}})}

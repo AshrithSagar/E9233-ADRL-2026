@@ -31,6 +31,16 @@
     \end{itemize}
 \end{paper}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.6\linewidth, height=4.4cm, axis lines=left, xlabel={\( t \)}, ylabel={density of sampled \( t \)}, xmin=0, xmax=1, ymin=0, ymax=1.9, domain=0.005:0.995, samples=150, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,0.5)}, anchor=west}]
+            \addplot[thick, gray, dashed] {1}; \addlegendentry{uniform}
+            \addplot[thick, red!70!black] {exp(-(ln(x/(1-x)))^2/2)/(sqrt(2*pi)*x*(1-x))}; \addlegendentry{logit-normal \( (0, 1) \)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{SD3 samples training times from a logit-normal, concentrating effort on the middle of the path where the velocity target is hardest to predict.}
+\end{center}
+
 \section{Diffusion for language: masked diffusion}
 
 \begin{paper}{Large Language Diffusion Models (LLaDA, 2025)}{nie2025llada}
@@ -73,6 +83,20 @@
     \Return \( \bx \)\;
 \end{algorithm}
 For instruction tuning, only response tokens are masked and the prompt is always visible; the number of steps \( K \) trades quality for speed.
+
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \r/\t/\toks in {0/{1}/{M,M,M,M,M,M}, 1/{0.67}/{M,cat,M,M,the,M}, 2/{0.33}/{The,cat,M,on,the,M}, 3/{0}/{The,cat,sat,on,the,mat}} {
+            \node[anchor=east] at (-0.2,-\r*0.65) {\( t = \t \)};
+            \foreach \w [count=\k from 0] in \toks {
+                \def\Mtok{M}\ifx\w\Mtok \node[draw, fill=gray!30, minimum width=1.0cm, minimum height=0.5cm] at (\k*1.1,-\r*0.65) {\texttt{[M]}};
+                \else \node[draw, fill=blue!12, minimum width=1.0cm, minimum height=0.5cm] at (\k*1.1,-\r*0.65) {\w}; \fi
+            }
+        }
+        \draw[flow] (6.8,0) -- node[right, align=left]{generation: \\ predict all masks, \\ keep the most \\ confident, re-mask \\ the rest} (6.8,-1.95);
+    \end{tikzpicture}
+    \figcap{Masked diffusion (LLaDA) generates by iterative unmasking in any order, using a bidirectional transformer. The forward process masks each token independently with probability \( t \).}
+\end{center}
 
 \section{Diffusion on graphs}
 

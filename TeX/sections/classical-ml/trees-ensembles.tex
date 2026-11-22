@@ -51,6 +51,20 @@ With \( p_{mk} \) the fraction of class \( k \) in \( R_m \):
     \Return node\( (j^*, t^*) \) with children \Grow{\( R_L \), depth\( {}+1 \)}, \Grow{\( R_R \), depth\( {}+1 \)}\;
 \end{algorithm}
 
+\begin{center}
+    \begin{tikzpicture}[scale=0.8, every node/.style={font=\scriptsize}]
+        \draw[->] (0,0) -- (5.4,0) node[right]{\( x^{(1)} \)}; \draw[->] (0,0) -- (0,4.4) node[above]{\( x^{(2)} \)};
+        \fill[blue!12] (0,0) rectangle (2.5,4); \fill[red!12] (2.5,0) rectangle (5,1.8); \fill[green!12] (2.5,1.8) rectangle (5,4);
+        \draw[thick] (2.5,0) -- (2.5,4); \draw[thick] (2.5,1.8) -- (5,1.8);
+        \node[below] at (2.5,0) {2.5}; \node[right] at (5,1.8) {\( x^{(2)} = 1.8 \)};
+        \node at (1.25,2) {\( R_1 \): \( \hat{y} = c_1 \)}; \node at (3.75,0.9) {\( R_2 \): \( c_2 \)}; \node at (3.75,2.9) {\( R_3 \): \( c_3 \)};
+        \foreach \x/\y in {0.6,0.8/ 1.2,3.2/ 1.9,1.6/ 0.8,2.5} \fill[blue!70!black] (\x,\y) circle (1.6pt);
+        \foreach \x/\y in {3.2,0.6/ 4.3,1.2/ 3.8,0.4} \fill[red!70!black] (\x,\y) circle (1.6pt);
+        \foreach \x/\y in {3.0,2.6/ 4.4,3.5/ 3.6,3.1} \fill[green!50!black] (\x,\y) circle (1.6pt);
+    \end{tikzpicture}
+    \figcap{A depth-2 tree as a partition of input space into axis-aligned boxes, each with a constant prediction. Greedy splits make trees high-variance (small data changes move boundaries), which bagging averages away.}
+\end{center}
+
 \section{Bagging and random forests}
 \profref{Math-ML}{127--130}
 

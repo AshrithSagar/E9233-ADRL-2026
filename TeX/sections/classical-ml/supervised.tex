@@ -159,6 +159,18 @@ Without the \( C\sum\xi_i \) penalty, \( \xi_i \to \infty \) trivially satisfies
     Substitute.
 \end{proof}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.66\linewidth, height=5cm, axis lines=middle, xmin=-2.2, xmax=2.6, ymin=0, ymax=3.6, xlabel={margin \( m = y\,h(\bx) \)}, ylabel={loss}, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}, samples=150, every axis x label/.style={at={(current axis.right of origin)}, anchor=north east, yshift=-6pt}]
+            \addplot[thick, black, const plot, domain=-2.2:2.6] coordinates {(-2.2,1) (0,1) (0,0) (2.6,0)}; \addlegendentry{0--1}
+            \addplot[thick, blue!70!black, domain=-2.2:2.6] {max(0,1-x)}; \addlegendentry{hinge (SVM)}
+            \addplot[thick, red!70!black, domain=-2.2:2.6] {ln(1+exp(-x))/ln(2)}; \addlegendentry{logistic}
+            \addplot[thick, green!50!black, domain=-1.2:2.6] {exp(-x)}; \addlegendentry{exponential (AdaBoost)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Convex surrogates of the 0--1 loss as functions of the margin. Exponential loss punishes badly misclassified points hardest (sensitive to label noise); hinge loss is exactly zero beyond margin 1 (only support vectors matter).}
+\end{center}
+
 \section{Kernels}
 
 Replace \( \bx \) by features \( \phi(\bx) \).
@@ -178,6 +190,26 @@ Necessity was shown in \pdefref{def:psd}; sufficiency is the deep direction.
     Evaluating \( k \) costs \( \bigoh{d} \), the explicit features \( \bigoh{d^2} \) (or \( \bigoh{d^p} \) for degree \( p \)).
     Other kernels: Gaussian / RBF \( \exp(-\norm{\bx - \bx'}^2/2\sigma^2) \) (infinite-dimensional \( \phi \)); sigmoid \( \tanh(a\bx^\top\bx' + c) \) (not always PSD).
 \end{example}
+
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \begin{scope}
+            \draw[->] (-2.3,0) -- (2.3,0) node[right]{\( x \)};
+            \foreach \x in {-1.9,-1.5,1.6,2.0} \fill[red!70!black] (\x,0) circle (2pt);
+            \foreach \x in {-0.6,-0.2,0.3,0.8} \fill[blue!70!black] (\x,0) circle (2pt);
+            \node at (0,-0.6) {not linearly separable in \( \R \)};
+        \end{scope}
+        \draw[flow] (2.8,0.6) -- node[above]{\( \phi(x) = (x, x^2) \)} (4.4,0.6);
+        \begin{scope}[xshift=7cm]
+            \draw[->] (-2.3,0) -- (2.3,0) node[right]{\( x \)}; \draw[->] (0,-0.2) -- (0,4.3) node[above]{\( x^2 \)};
+            \draw[gray, domain=-2.05:2.05, samples=40] plot (\x, \x*\x);
+            \foreach \x in {-1.9,-1.5,1.6,2.0} \fill[red!70!black] (\x,{\x*\x}) circle (2pt);
+            \foreach \x in {-0.6,-0.2,0.3,0.8} \fill[blue!70!black] (\x,{\x*\x}) circle (2pt);
+            \draw[thick, dashed] (-2.3,1.6) -- (2.3,1.6) node[right]{separating line \( x^2 = c \)};
+        \end{scope}
+    \end{tikzpicture}
+    \figcap{A feature map makes the classes linearly separable. The kernel \( k(x, x') = \inner{\phi(x)}{\phi(x')} \) lets the SVM dual use this space without ever computing \( \phi \).}
+\end{center}
 
 \begin{summary}
     \begin{itemize}

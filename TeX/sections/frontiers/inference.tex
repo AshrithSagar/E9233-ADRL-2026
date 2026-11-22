@@ -63,6 +63,24 @@ FlashAttention changes nothing mathematically: same output, same \( \bigoh{N^2} 
 
 It wins because attention is memory-bound.
 
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \i in {0,...,3} \foreach \j in {0,...,3} {
+            \pgfmathsetmacro{\c}{\j > \i ? 0 : 1}
+            \ifdim \c pt > 0.5pt \fill[blue!12] (\j*0.7,-\i*0.7) rectangle ++(0.7,-0.7); \fi
+        }
+        \fill[orange!50] (0.7,-1.4) rectangle ++(0.7,-0.7);
+        \draw[gray] (0,0) grid[step=0.7] (2.8,-2.8);
+        \node at (1.4,0.35) {key / value blocks \( K_j, V_j \)};
+        \node[rotate=90] at (-0.4,-1.4) {query blocks \( Q_i \)};
+        \draw[flow, orange!80!black] (2.1,-1.75) -- (3.8,-1.75);
+        \node[block, fill=orange!15, anchor=west, align=left] (sram) at (3.9,-1.75) {on-chip SRAM: \( Q_i, K_j, V_j \) \\ update running \( (m_i, \ell_i, \bo_i) \) \\ (online softmax)};
+        \node[block, fill=gray!10, above=0.6cm of sram, align=left] (hbm) {HBM: write only \( \bo_i \) and \( (m_i, \ell_i) \) \\ never the \( N \times N \) matrix};
+        \draw[flow] (sram) -- (hbm);
+    \end{tikzpicture}
+    \figcap{FlashAttention processes attention tile by tile (blue: tiles needed under a causal mask; orange: the tile in SRAM now). Lemma~\ref{lem:online-softmax} merges each tile's partial softmax into the running result exactly.}
+\end{center}
+
 \section{PagedAttention and vLLM}
 
 \begin{paper}{Efficient Memory Management for LLM Serving with PagedAttention (vLLM, 2023)}{kwon2023vllm}
@@ -162,6 +180,28 @@ Applied position by position along the accepted prefix, the whole generated sequ
     \item Variants: draft-free self-speculation with extra decoding heads (Medusa), early-exit drafts, and tree-structured drafts verified with a tree attention mask.
 \end{itemize}
 
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \x/\lab in {0/{\( x_1 \)}, 1/{\( x_2 \)}, 2/{\( x_3 \)}, 3/{\( x_4 \)}} \node[draw, fill=gray!15, minimum width=0.8cm, minimum height=0.55cm] at (\x*0.85,0) {\lab};
+        \node at (1.3,0.6) {draft \( M_q \): \( \gamma = 4 \) cheap sequential calls};
+        \node[draw, fill=blue!15, minimum height=0.55cm, inner sep=3pt] (tgt) at (5.9,0) {target \( M_p \): one parallel pass};
+        \draw[flow] (3.05,0) -- (tgt.west); \draw[flow] (tgt.east) -- (8.25,0);
+        \foreach \x/\c/\lab in {0/green!25/{\checkmark}, 1/green!25/{\checkmark}, 2/red!25/{\( \times \)}, 3/gray!8/{}} \node[draw, fill=\c, minimum width=0.8cm, minimum height=0.55cm] at (\x*0.85+8.7,0) {\lab};
+        \node[draw, fill=yellow!40, minimum width=0.8cm, minimum height=0.55cm] at (2*0.85+8.7,-0.75) {\( x_3' \)};
+        \node at (10.0,0.6) {accept 2, resample 1: 3 tokens};
+    \end{tikzpicture}
+
+    \medskip
+    \begin{tikzpicture}
+        \begin{axis}[width=0.62\linewidth, height=4.4cm, axis lines=left, xlabel={draft length \( \gamma \)}, ylabel={speed-up}, xmin=1, xmax=12, ymin=1, ymax=4.6, domain=1:12, samples=12, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}]
+            \addplot[thick, red!70!black, mark=*, mark size=1pt] {(1-0.9^(x+1))/(0.1*(0.05*x+1))}; \addlegendentry{\( \alpha = 0.9 \)}
+            \addplot[thick, blue!70!black, mark=*, mark size=1pt] {(1-0.8^(x+1))/(0.2*(0.05*x+1))}; \addlegendentry{\( \alpha = 0.8 \)}
+            \addplot[thick, teal, mark=*, mark size=1pt] {(1-0.6^(x+1))/(0.4*(0.05*x+1))}; \addlegendentry{\( \alpha = 0.6 \)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Speculative decoding. Top: one step. Bottom: speed-up \( \frac{1 - \alpha^{\gamma + 1}}{(1 - \alpha)(\gamma c + 1)} \) at draft cost \( c = 0.05 \): gains saturate at \( 1/(1 - \alpha) \) tokens per step, so draft quality \( \alpha \) caps the benefit \ppropref{prop:spec-speed}; the output distribution is exact for any draft \pthmref{thm:spec-exact}.}
+\end{center}
+
 \section{Attention sinks and streaming}\label{sec:sinks}
 
 \begin{paper}{Efficient Streaming Language Models with Attention Sinks (2023)}{xiao2024sinks}
@@ -178,6 +218,28 @@ Applied position by position along the accepted prefix, the whole generated sequ
     Pre-training with a dedicated learnable sink token makes one token sufficient.
 \end{paper}
 StreamingLLM does not extend the context: tokens outside the window are forgotten; it only keeps the model stable while streaming.
+
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \begin{scope}
+            \foreach \i in {0,...,7} \foreach \j in {0,...,7} {
+                \pgfmathsetmacro{\v}{\j > \i ? -1 : (\j == 0 ? 85 : (\j == \i ? 35 : 8))}
+                \ifdim \v pt > -0.5pt \fill[red!\v!white] (\j*0.42,-\i*0.42) rectangle ++(0.42,-0.42); \fi
+            }
+            \draw[gray!60] (0,0) grid[step=0.42] (3.36,-3.36);
+            \node at (1.68,0.35) {attention weights (layer \( > 2 \))};
+            \node[red!70!black, anchor=north] at (0.21,-3.45) {sink};
+        \end{scope}
+        \begin{scope}[xshift=5cm, yshift=-1.4cm]
+            \foreach \x in {0,...,3} \fill[red!40] (\x*0.42,0) rectangle ++(0.4,0.5);
+            \foreach \x in {4,...,9} \fill[gray!15] (\x*0.42,0) rectangle ++(0.4,0.5);
+            \foreach \x in {10,...,15} \fill[blue!35] (\x*0.42,0) rectangle ++(0.4,0.5);
+            \node at (0.84,0.8) {4 sinks}; \node at (2.94,0.8) {evicted}; \node at (5.46,0.8) {rolling window};
+            \node at (3.36,-0.35) {StreamingLLM KV cache: fixed size, stable perplexity};
+        \end{scope}
+    \end{tikzpicture}
+    \figcap{Left: in trained LLMs many heads put most of their mass on the first token. Right: keeping those sink tokens in the cache keeps the softmax normaliser stable when older tokens are evicted.}
+\end{center}
 
 \section{Linear attention}\label{sec:linear-attn}
 

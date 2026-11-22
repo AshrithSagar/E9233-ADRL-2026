@@ -335,6 +335,20 @@ Discrete example (loaded die with probabilities \( p_1, \dots, p_m \)): build cu
     Item (2) is exactly how the DDPM posterior \( q(\bx_{t-1} \mid \bx_t, \bx_0) \) is computed \pthmref{thm:ddpm-posterior}: \( \bx_{t-1} \mid \bx_0 \) is the prior, \( \bx_t \mid \bx_{t-1} \) is the linear-Gaussian likelihood.
 \end{examtip}
 
+\begin{center}
+    \begin{tikzpicture}[scale=0.85, every node/.style={font=\scriptsize}]
+        \draw[->] (-2.8,0) -- (2.8,0) node[right]{\( x_1 \)};
+        \draw[->] (0,-2.4) -- (0,2.6) node[above]{\( x_2 \)};
+        \foreach \s in {0.5,1,1.5} \draw[blue!60!black, rotate=35] (0,0) ellipse ({1.6*\s} and {0.7*\s});
+        \draw[dashed, red!70!black, thick] (1.2,-2.3) -- (1.2,2.5) node[above]{\( x_1 = a \)};
+        \draw[red!70!black, thick, domain=-1.6:2.4, samples=60, smooth, variable=\y] plot ({1.2 + 0.9*exp(-((\y-0.62)^2)/(2*0.32))}, {\y});
+        \fill[red!70!black] (1.2,0.62) circle (1.4pt);
+        \node[red!70!black, anchor=west] at (2.15,0.62) {\( p(x_2 \mid x_1 = a) \): mean \( \mu_2 + \frac{\Sigma_{21}}{\Sigma_{11}}(a - \mu_1) \)};
+        \node[red!70!black, anchor=west] at (2.15,0.15) {variance \( \Sigma_{22} - \Sigma_{21}^2/\Sigma_{11} \) (smaller, independent of \( a \))};
+    \end{tikzpicture}
+    \figcap{Conditioning a correlated Gaussian slices it: the conditional mean moves linearly with \( a \) along the regression line; the conditional variance shrinks by the explained part.}
+\end{center}
+
 \section{Common distributions}
 
 \begin{center}
@@ -419,6 +433,19 @@ Mixtures \( p(\bx) = \sum_k\pi_k p_k(\bx) \) (\( \pi_k \geq 0 \), \( \sum\pi_k =
     Convergence: \( \log\bar{\alpha}_t = \sum_s\log\alpha_s \leq -\sum_s(1 - \alpha_s) \to -\infty \) (as \( \log a \leq a - 1 \)).
 \end{proof}
 This is the DDPM \kl{forward process} \psecref{sec:ddpm-forward}.
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.7\linewidth, height=4.6cm, axis lines=left, xlabel={\( x \)}, ylabel={density}, ytick=\empty, domain=-3.5:4.5, samples=150, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}, tick label style={font=\scriptsize}]
+            \addplot[thick, orange!80!black] {exp(-(x-3*sqrt(0.7))^2/(2*0.3))/sqrt(2*pi*0.3)}; \addlegendentry{\( t = 1 \)}
+            \addplot[thick, teal] {exp(-(x-3*0.7^1.5)^2/(2*(1-0.343)))/sqrt(2*pi*(1-0.343))}; \addlegendentry{\( t = 3 \)}
+            \addplot[thick, blue!70!black] {exp(-(x-3*0.7^4)^2/(2*(1-0.7^8)))/sqrt(2*pi*(1-0.7^8))}; \addlegendentry{\( t = 8 \)}
+            \addplot[thick, dashed, black] {exp(-x^2/2)/sqrt(2*pi)}; \addlegendentry{\( \Normal(0, 1) \)}
+            \draw[red!70!black, thick, -{Stealth}] (axis cs:3,0) -- (axis cs:3,0.9) node[above, font=\scriptsize]{\( x_0 = 3 \)};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The chain \( x_t = \sqrt{\alpha}x_{t-1} + \sqrt{1 - \alpha}\,\epsilon_t \) (\( \alpha = 0.7 \)) started at \( x_0 = 3 \): mean \( 3\alpha^{t/2} \to 0 \), variance \( 1 - \alpha^t \to 1 \). This is exactly the DDPM forward process.}
+\end{center}
 
 \section{Stochastic processes}
 

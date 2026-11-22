@@ -217,6 +217,18 @@ RL with verifiable rewards (RLVR: maths, code with tests) needs no learnt reward
     \item Gradient: \( \nabla\calL_{\mathrm{DPO}} = -\beta\E\bbrac{\sigma(\hat{r}_\theta(y_l) - \hat{r}_\theta(y_w))\pbrac{\nabla\log\pi_\theta(y_w) - \nabla\log\pi_\theta(y_l)}} \): raise the winner, lower the loser, weighted by how wrong the implicit reward currently is.
 \end{itemize}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.62\linewidth, height=4.6cm, axis lines=left, xlabel={reward gap \( \Delta = r(y_1) - r(y_2) \)}, ylabel={\( \pi^*(y_1) \)}, xmin=-3, xmax=3, ymin=0, ymax=1, domain=-3:3, samples=120, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,0.5)}, anchor=west}]
+            \addplot[thick, red!70!black] {1/(1+exp(-x/0.2))}; \addlegendentry{\( \beta = 0.2 \)}
+            \addplot[thick, blue!70!black] {1/(1+exp(-x/1))}; \addlegendentry{\( \beta = 1 \)}
+            \addplot[thick, teal] {1/(1+exp(-x/5))}; \addlegendentry{\( \beta = 5 \)}
+            \addplot[gray, densely dotted] {0.5};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{KL-regularised optimum for two responses with a uniform reference: \( \pi^*(y_1) = \sigma(\Delta/\beta) \). Small \( \beta \) turns tiny (possibly spurious) reward gaps into near-deterministic choices; large \( \beta \) stays at the reference \pprobref{prob:beta-role}.}
+\end{center}
+
 \section{Group relative policy optimisation}\label{sec:grpo}
 
 \intro{GRPO} \citep{shao2024grpo} (DeepSeek) drops the critic.
@@ -243,6 +255,23 @@ Three networks (policy, reference, reward model or verifier) instead of four.
         DPO & -- (implicit) & -- & \checkmark & offline preferences \\
         \bottomrule
     \end{tabular}
+\end{center}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.25cm and 0.8cm, every node/.style={font=\scriptsize}]
+        \node[block] (x) {prompt \( x \)};
+        \node[block, right=1.2cm of x, fill=blue!8] (pi) {\( \pi_\theta \)};
+        \foreach \i/\r/\a/\c in {1/1/{+1.29}/green!12, 2/0/{-0.77}/red!8, 3/1/{+1.29}/green!12, 4/0/{-0.77}/red!8, 5/0/{-0.77}/red!8, 6/1/{+1.29}/green!12, 7/0/{-0.77}/red!8, 8/0/{-0.77}/red!8} {
+            \node[block, minimum width=1.2cm, minimum height=1.3em, right=2.4cm of pi, yshift={(4.5-\i)*0.6cm}, fill=\c] (y\i) {\( y_\i \)};
+            \node[right=0.3cm of y\i] (r\i) {\( r = \r \)};
+            \node[right=0.3cm of r\i] {\( \hat{A} = \a \)};
+            \draw[->, gray] (pi.east) -- (y\i.west);
+        }
+        \draw[flow] (x) -- (pi);
+        \node[align=center] at (7.4,3.2) {verifier \( \to \) rewards \( \to \) normalise within the group: \( \hat{A}_i = (r_i - \bar{r})/\mathrm{std}(r) \)};
+        \node[align=center] at (7.4,-3.0) {no critic: the group mean (\( 3/8 \)) is the baseline};
+    \end{tikzpicture}
+    \figcap{One GRPO group with binary verifier rewards (\( G = 8 \), 3 correct): correct samples get \( \hat{A} \approx \sqrt{(1 - p)/p} = 1.29 \), incorrect ones \( -\sqrt{p/(1 - p)} = -0.77 \) \ppropref{prop:grpo-groups}.}
 \end{center}
 
 \section{From the assignment: the full RLHF and RLVR pipeline}\label{sec:align-assign}

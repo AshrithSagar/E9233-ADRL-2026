@@ -88,6 +88,18 @@ Hence the classifier must be re-optimised as the generator changes: an adversari
     JSD \( \geq 0 \) with equality iff \( p_X = p_\theta \).
 \end{proof}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.7\linewidth, height=4.6cm, axis lines=left, xlabel={\( \bx \)}, ymin=0, ymax=1.05, domain=-4:5, samples=160, ytick={0,0.5,1}, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}]
+            \addplot[thick, blue!70!black] {2*(0.5*exp(-(x-(-1.5))^2/(2*0.4))/sqrt(2*pi*0.4) + 0.5*exp(-(x-(2))^2/(2*0.5))/sqrt(2*pi*0.5))}; \addlegendentry{\( p_X \) (data)}
+            \addplot[thick, orange!80!black] {2*exp(-(x-(0.8))^2/(2*0.8))/sqrt(2*pi*0.8)}; \addlegendentry{\( p_\theta \) (generator)}
+            \addplot[thick, red!70!black, dashed] {(0.5*exp(-(x-(-1.5))^2/(2*0.4))/sqrt(2*pi*0.4) + 0.5*exp(-(x-(2))^2/(2*0.5))/sqrt(2*pi*0.5))/((0.5*exp(-(x-(-1.5))^2/(2*0.4))/sqrt(2*pi*0.4) + 0.5*exp(-(x-(2))^2/(2*0.5))/sqrt(2*pi*0.5)) + exp(-(x-(0.8))^2/(2*0.8))/sqrt(2*pi*0.8))}; \addlegendentry{\( D^* = \frac{p_X}{p_X + p_\theta} \)}
+            \addplot[gray, densely dotted, domain=-4:5] {0.5};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The optimal discriminator is a density ratio: near 1 where only data live, near 0 where only fakes live, \( \half \) where they match. Its gradient tells the generator where to move mass \ppropref{prop:opt-disc}.}
+\end{center}
+
 \section{Training in practice}
 \profref{GenAI}{18--21}
 
@@ -120,6 +132,18 @@ Hence the classifier must be re-optimised as the generator changes: an adversari
 \paragraph{Failure modes.} Instability (the game can cycle, \pexref{ex:bilinear}); \emph{mode collapse} (the generator maps many \( \bz \) to a few modes that currently fool \( D \)); vanishing gradients when \( D \) becomes perfect (next section).
 
 \paragraph{Inference.} \( \bx_{\text{new}} = g_{\theta^*}(\bz_{\text{test}}) \), \( \bz_{\text{test}} \sim \Normal(\zero, \bI) \): a novel sample not in \( D \).
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.6\linewidth, height=4.6cm, axis lines=left, xlabel={\( D(g(\bz)) \)}, ylabel={generator loss}, xmin=0, xmax=1, ymin=-3.2, ymax=4, domain=0.02:0.98, samples=120, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(0.98,0.98)}, anchor=north east}]
+            \addplot[thick, blue!70!black] {ln(1-x)}; \addlegendentry{saturating \( \log(1 - D) \)}
+            \addplot[thick, red!70!black] {-ln(x)}; \addlegendentry{non-saturating \( -\log D \)}
+            \draw[<->, gray] (axis cs:0.05,-0.4) -- (axis cs:0.05,-1.6);
+            \node[font=\scriptsize, anchor=west, align=left] at (axis cs:0.07,-1.9) {early training (\( D \approx 0 \)): \\ blue is flat, red is steep};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Both losses are minimised by fooling \( D \), but the saturating one has almost no slope when the generator is bad, exactly when it needs a signal \ppropref{prop:nonsat}.}
+\end{center}
 
 \section{Architectures and conditional GANs}
 \profref{GenAI}{25--27}

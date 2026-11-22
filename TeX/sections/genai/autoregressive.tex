@@ -88,6 +88,23 @@ During generation a \intro{KV cache} stores past keys and values, so each new to
 
 Linear attention reorders \( Q(K^\top V) \) to avoid the \( T \times T \) matrix; FlashAttention \citep{dao2022flash} computes exact attention with GPU-memory-aware tiling.
 
+\begin{center}
+    \begin{tikzpicture}[scale=0.62, every node/.style={font=\scriptsize}]
+        \begin{scope}
+            \foreach \i in {0,...,5} \foreach \j in {0,...,5} {
+                \pgfmathsetmacro{\v}{\j <= \i ? 15 + 12*mod(\i*7 + \j*3, 5) : 0}
+                \ifdim \v pt > 0pt \fill[blue!\v!white] (\j,-\i) rectangle ++(1,-1); \else \fill[gray!30] (\j,-\i) rectangle ++(1,-1); \node[gray] at (\j+0.5,-\i-0.5) {\( -\infty \)}; \fi
+            }
+            \draw[gray] (0,0) grid (6,-6);
+            \node at (3,0.7) {keys (positions \( 1..T \))};
+            \node[rotate=90] at (-0.8,-3) {queries};
+            \node at (3,-6.8) {\( M_{ij} = -\infty \) for \( j > i \)};
+        \end{scope}
+        \node[align=left, anchor=west] at (7.2,-3) {after the softmax, row \( i \) is a distribution \\ over positions \( \leq i \) only, so output \( i \) \\ cannot see the future: one forward pass \\ computes all \( T \) next-token predictions \ppropref{prop:causal}};
+    \end{tikzpicture}
+    \figcap{The causal mask makes self-attention autoregressive.}
+\end{center}
+
 \section{The transformer}
 \profref{GenAI}{117--124}
 
@@ -207,6 +224,20 @@ Split a head vector \( \bq \in \R^{d_h} \) into \( d_h/2 \) complex numbers \( \
     \item \textbf{Numerics.} The identity is exact, so a numerical check is limited only by rounding of the angles \( m\theta_j \) (about \( 10^{-14} \) in float64, \( 10^{-5} \) in float32).
     \item \textbf{Frequencies.} Small \( j \) rotates fast (local position), large \( j \) slowly (long range); the geometric spacing mirrors sinusoidal encodings.
 \end{itemize}
+
+\begin{center}
+    \begin{tikzpicture}[scale=1.1, every node/.style={font=\scriptsize}]
+        \draw[->] (-0.3,0) -- (2.4,0); \draw[->] (0,-0.3) -- (0,2.2);
+        \draw[gray, dashed] (0,0) -- (10:2); \draw[gray, dashed] (0,0) -- (35:1.6);
+        \draw[flow, blue!60!black] (0,0) -- (10+40:2) node[above]{\( \mathrm{RoPE}(\bq, m) \)};
+        \draw[flow, red!70!black] (0,0) -- (35+20:1.6) node[right]{\( \mathrm{RoPE}(\bk, n) \)};
+        \draw[blue!60!black, ->] (10:1.0) arc (10:50:1.0) node[midway, right]{\( m\theta \)};
+        \draw[red!70!black, ->] (35:0.6) arc (35:55:0.6);
+        \node[gray] at (10:2.25) {\( \bq \)}; \node[gray] at (35:1.85) {\( \bk \)};
+        \node[align=left, anchor=west] at (2.8,1) {each coordinate pair is rotated by an angle \\ proportional to its position; the angle \emph{between} \\ query and key changes by \( (m - n)\theta \), so the score \\ depends only on the offset \pthmref{thm:rope-relative}};
+    \end{tikzpicture}
+    \figcap{RoPE in one 2D frequency band.}
+\end{center}
 
 \subsection{Byte-level language models and bits per byte}
 

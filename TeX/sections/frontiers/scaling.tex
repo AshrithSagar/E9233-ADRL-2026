@@ -78,6 +78,22 @@ The fitted values \( E = 1.69 \), \( \alpha = 0.34 \), \( \beta = 0.28 \) give e
     Test-time compute adds a further axis \psecref{sec:test-time}.
 \end{remarkbox}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.7\linewidth, height=5cm, axis lines=left, xmode=log, xlabel={parameters \( N \)}, ylabel={predicted loss}, xmin=1e7, xmax=1e12, ymin=1.8, ymax=4.2, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}]
+            \addplot[thick, blue!70!black, domain=7:12, samples=80, variable=\t] ({10^\t}, {1.69 + 406.4*10^(-0.34*\t) + 410.7*10^(-0.28*(19 - 0.778 - \t))});
+            \addlegendentry{\( C = 10^{19} \)}
+            \addplot[thick, teal, domain=7:12, samples=80, variable=\t] ({10^\t}, {1.69 + 406.4*10^(-0.34*\t) + 410.7*10^(-0.28*(21 - 0.778 - \t))});
+            \addlegendentry{\( C = 10^{21} \)}
+            \addplot[thick, red!70!black, domain=7:12, samples=80, variable=\t] ({10^\t}, {1.69 + 406.4*10^(-0.34*\t) + 410.7*10^(-0.28*(23 - 0.778 - \t))});
+            \addlegendentry{\( C = 10^{23} \)}
+            \addplot[only marks, mark=*, mark size=1.6pt, black] coordinates {(2.24e8,2.99) (1.78e9,2.33) (1.41e10,2.01)};
+            \addlegendentry{compute-optimal \( N \)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{IsoFLOP curves from Chinchilla's fit \( L = 1.69 + 406.4N^{-0.34} + 410.7D^{-0.28} \) with \( D = C/(6N) \). For each budget there is a best model size: smaller models see too few parameters, larger ones too few tokens. The optima grow by about \( 8\times \) per \( 100\times \) compute \pthmref{thm:chinchilla}.}
+\end{center}
+
 \section{Sparse mixture of experts}\label{sec:moe}
 
 \begin{definition}{Mixture-of-experts layer}{moe}
@@ -118,6 +134,24 @@ The fitted values \( E = 1.69 \), \( \alpha = 0.34 \), \( \beta = 0.28 \) give e
 
     Read it as the scaling ideas of this chapter at full size: sparse experts for parameters per FLOP, linear attention for long context \psecref{sec:linear-attn}, and low-bit weights for serving \psecref{sec:quant}.
 \end{remarkbox}
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.3cm and 0.8cm, every node/.style={font=\scriptsize}]
+        \node[block] (x) {token \( \bx \)};
+        \node[block, right=of x, fill=gray!10] (r) {router \\ \( \softmax(W_r\bx) \)};
+        \foreach \i/\h in {1/0.15, 2/0.6, 3/0.1, 4/0.15} {\fill[orange!60] ($(r.east)+(0.3+0.32*\i,-0.5)$) rectangle ++(0.22,\h*1.6);}
+        \foreach \i/\c in {1/gray!10, 2/orange!25, 3/gray!10, 4/gray!10} {
+            \node[block, fill=\c, minimum width=1.6cm] (e\i) at ($(r.east)+(4.4,{(2.5-\i)*0.75})$) {expert \( f_\i \)};
+        }
+        \draw[flow, thick, orange!80!black] ($(r.east)+(1.9,0)$) -- (e2.west);
+        \foreach \i in {1,3,4} \draw[->, gray!50, dashed] ($(r.east)+(1.9,0)$) -- (e\i.west);
+        \node[block, right=1.2cm of e2, yshift=-0.35cm] (y) {\( \by = p_2(\bx)f_2(\bx) \)};
+        \draw[flow] (e2.east) -- (y.west);
+        \draw[flow] (x) -- (r);
+        \node[below=1.6cm of r, align=center] {top-1 routing: one expert per token \\ parameters \( \propto E \), FLOPs per token \( \propto k = 1 \)};
+    \end{tikzpicture}
+    \figcap{A Switch (top-1) MoE layer. The load-balancing loss keeps the router's choices spread across experts \ppropref{prop:moe-aux}.}
+\end{center}
 
 \section{Distributed training}\label{sec:distributed}
 
@@ -189,6 +223,17 @@ In a ring implementation each device sends \( \Psi(N_d - 1)/N_d \) per collectiv
     \emph{Hybrid sharding} shards within a node and replicates across nodes to keep the expensive collectives on fast links; prefetching overlaps the next all-gather with current compute.
 \end{paper}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[ybar stacked, bar width=18pt, width=0.66\linewidth, height=5cm, ymin=0, ymax=130, ylabel={GB per GPU}, symbolic x coords={DP, ZeRO-1, ZeRO-2, ZeRO-3}, xtick=data, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}, nodes near coords={}, enlarge x limits=0.2]
+            \addplot[fill=blue!50] coordinates {(DP,15) (ZeRO-1,15) (ZeRO-2,15) (ZeRO-3,0.23)}; \addlegendentry{fp16 parameters}
+            \addplot[fill=teal!50] coordinates {(DP,15) (ZeRO-1,15) (ZeRO-2,0.23) (ZeRO-3,0.23)}; \addlegendentry{fp16 gradients}
+            \addplot[fill=orange!60] coordinates {(DP,90) (ZeRO-1,1.41) (ZeRO-2,1.41) (ZeRO-3,1.41)}; \addlegendentry{fp32 Adam states}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Model-state memory per GPU for a 7.5B model on 64 GPUs: \( 120 \to 31.4 \to 16.6 \to 1.9 \) GB. Optimiser states dominate, so sharding them first (stage 1) gives most of the saving.}
+\end{center}
+
 \subsection{Tensor parallelism (Megatron-LM)}
 
 \begin{proposition}{Column-then-row splitting of the MLP}{megatron-mlp}
@@ -256,6 +301,47 @@ The 1F1B schedule (one forward, one backward, alternating) has the same bubble a
 
     A 1-trillion-parameter GPT trained at 502 petaFLOP/s on 3072 A100s (52\% of peak).
 \end{paper}
+
+\begin{center}
+    \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \s in {0,...,3} {\draw[gray!40] (0,{-\s*0.55}) rectangle (8.66,{-\s*0.55-0.5}); \node[anchor=east] at (-0.1,{-\s*0.55-0.25}) {stage \the\numexpr\s+1\relax};}
+        \fill[blue!25] (0.0,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (0.3,-0.25) {F1};
+        \fill[red!25] (6.2,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (6.5,-0.25) {B1};
+        \fill[blue!37] (0.62,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (0.9199999999999999,-0.25) {F2};
+        \fill[red!37] (6.82,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (7.12,-0.25) {B2};
+        \fill[blue!49] (1.24,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (1.54,-0.25) {F3};
+        \fill[red!49] (7.4399999999999995,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (7.739999999999999,-0.25) {B3};
+        \fill[blue!61] (1.8599999999999999,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.1599999999999997,-0.25) {F4};
+        \fill[red!61] (8.06,0.0) rectangle ++(0.6,-0.5); \node[font=\tiny] at (8.360000000000001,-0.25) {B4};
+        \fill[blue!25] (0.62,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (0.9199999999999999,-0.8) {F1};
+        \fill[red!25] (5.58,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (5.88,-0.8) {B1};
+        \fill[blue!37] (1.24,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (1.54,-0.8) {F2};
+        \fill[red!37] (6.2,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (6.5,-0.8) {B2};
+        \fill[blue!49] (1.8599999999999999,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.1599999999999997,-0.8) {F3};
+        \fill[red!49] (6.82,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (7.12,-0.8) {B3};
+        \fill[blue!61] (2.48,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.78,-0.8) {F4};
+        \fill[red!61] (7.4399999999999995,-0.55) rectangle ++(0.6,-0.5); \node[font=\tiny] at (7.739999999999999,-0.8) {B4};
+        \fill[blue!25] (1.24,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (1.54,-1.35) {F1};
+        \fill[red!25] (4.96,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (5.26,-1.35) {B1};
+        \fill[blue!37] (1.8599999999999999,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.1599999999999997,-1.35) {F2};
+        \fill[red!37] (5.58,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (5.88,-1.35) {B2};
+        \fill[blue!49] (2.48,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.78,-1.35) {F3};
+        \fill[red!49] (6.2,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (6.5,-1.35) {B3};
+        \fill[blue!61] (3.1,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (3.4,-1.35) {F4};
+        \fill[red!61] (6.82,-1.1) rectangle ++(0.6,-0.5); \node[font=\tiny] at (7.12,-1.35) {B4};
+        \fill[blue!25] (1.8599999999999999,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.1599999999999997,-1.9000000000000001) {F1};
+        \fill[red!25] (4.34,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (4.64,-1.9000000000000001) {B1};
+        \fill[blue!37] (2.48,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (2.78,-1.9000000000000001) {F2};
+        \fill[red!37] (4.96,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (5.26,-1.9000000000000001) {B2};
+        \fill[blue!49] (3.1,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (3.4,-1.9000000000000001) {F3};
+        \fill[red!49] (5.58,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (5.88,-1.9000000000000001) {B3};
+        \fill[blue!61] (3.7199999999999998,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (4.02,-1.9000000000000001) {F4};
+        \fill[red!61] (6.2,-1.6500000000000001) rectangle ++(0.6,-0.5); \node[font=\tiny] at (6.5,-1.9000000000000001) {B4};
+        \draw[->] (0,-2.4) -- (9.0,-2.4) node[right]{time};
+        \node[align=left, anchor=west] at (9.2,-1.0) {white cells are the bubble: \\ \( p - 1 = 3 \) idle slots per stage \\ in each direction, \\ fraction \( (p - 1)/m = 3/4 \) here};
+    \end{tikzpicture}
+    \figcap{A GPipe schedule with \( p = 4 \) stages and \( m = 4 \) micro-batches: forwards (blue) fill the pipeline, backwards (red) drain it. More micro-batches or interleaved stages shrink the idle fraction \ppropref{prop:bubble}.}
+\end{center}
 
 \subsection{Sequence parallelism and selective recomputation}
 

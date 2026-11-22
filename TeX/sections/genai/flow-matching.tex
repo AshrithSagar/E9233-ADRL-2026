@@ -90,6 +90,19 @@ Monotone \( \alpha_t \uparrow \), \( \beta_t \downarrow \) are not required but 
     \small Trajectories \( X_t = \psi_t(X_0) \) follow \( \bu_t \); their time-marginals form the probability path \( p_t \).
 \end{center}
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.7\linewidth, height=6cm, axis lines=left, xlabel={\( x \)}, ytick=\empty, xmin=-3.3, xmax=3.3, ymin=0, ymax=5.6, domain=-3.3:3.3, samples=160, tick label style={font=\scriptsize}, clip=false]
+            \addplot[thick, blue!40!black, fill=blue!6, fill opacity=0.6] {0.0 + 0.8*(0.5*exp(-(x-2*0)^2/(2*(0^2*0.04+(1-0)^2)))/sqrt(2*pi*(0^2*0.04+(1-0)^2)) + 0.5*exp(-(x+2*0)^2/(2*(0^2*0.04+(1-0)^2)))/sqrt(2*pi*(0^2*0.04+(1-0)^2)))}; \node[font=\scriptsize, anchor=east] at (axis cs:-3.3,0.12) {\( t = 0 \)};
+            \addplot[thick, blue!52!black, fill=blue!9, fill opacity=0.6] {0.9 + 0.8*(0.5*exp(-(x-2*0.25)^2/(2*(0.25^2*0.04+(1-0.25)^2)))/sqrt(2*pi*(0.25^2*0.04+(1-0.25)^2)) + 0.5*exp(-(x+2*0.25)^2/(2*(0.25^2*0.04+(1-0.25)^2)))/sqrt(2*pi*(0.25^2*0.04+(1-0.25)^2)))}; \node[font=\scriptsize, anchor=east] at (axis cs:-3.3,1.02) {\( t = 0.25 \)};
+            \addplot[thick, blue!64!black, fill=blue!12, fill opacity=0.6] {1.8 + 0.8*(0.5*exp(-(x-2*0.5)^2/(2*(0.5^2*0.04+(1-0.5)^2)))/sqrt(2*pi*(0.5^2*0.04+(1-0.5)^2)) + 0.5*exp(-(x+2*0.5)^2/(2*(0.5^2*0.04+(1-0.5)^2)))/sqrt(2*pi*(0.5^2*0.04+(1-0.5)^2)))}; \node[font=\scriptsize, anchor=east] at (axis cs:-3.3,1.92) {\( t = 0.5 \)};
+            \addplot[thick, blue!76!black, fill=blue!15, fill opacity=0.6] {2.7 + 0.8*(0.5*exp(-(x-2*0.75)^2/(2*(0.75^2*0.04+(1-0.75)^2)))/sqrt(2*pi*(0.75^2*0.04+(1-0.75)^2)) + 0.5*exp(-(x+2*0.75)^2/(2*(0.75^2*0.04+(1-0.75)^2)))/sqrt(2*pi*(0.75^2*0.04+(1-0.75)^2)))}; \node[font=\scriptsize, anchor=east] at (axis cs:-3.3,2.8200000000000003) {\( t = 0.75 \)};
+            \addplot[thick, blue!88!black, fill=blue!18, fill opacity=0.6] {3.6 + 0.8*(0.5*exp(-(x-2*0.95)^2/(2*(0.95^2*0.04+(1-0.95)^2)))/sqrt(2*pi*(0.95^2*0.04+(1-0.95)^2)) + 0.5*exp(-(x+2*0.95)^2/(2*(0.95^2*0.04+(1-0.95)^2)))/sqrt(2*pi*(0.95^2*0.04+(1-0.95)^2)))}; \node[font=\scriptsize, anchor=east] at (axis cs:-3.3,3.72) {\( t = 0.95 \)};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The marginal probability path of the linear interpolant \( X_t = tZ + (1 - t)\epsilon \) for data \( \half\Normal(\pm2, 0.2^2) \): \( p_t = \half\Normal(\pm2t, 0.04t^2 + (1 - t)^2) \) morphs noise into data. Flow matching learns the velocity that moves mass along this path.}
+\end{center}
+
 \section{Conditional vector fields}
 
 \begin{definition}{Conditional vector field}{cond-vf}
@@ -283,7 +296,7 @@ First-order Euler is usually sufficient; higher-order solvers help little.
     \item In lecture: DDIM is the most general view, with DDPM and FM as special cases.
 \end{itemize}
 
-\section{From the assignment: solvers, diffusion as a flow, reflow and editing}\label{sec:fm-assign}
+\section{From the assignment: solvers, reflow and editing}\label{sec:fm-assign}
 \assignref{A2}{4.1--4.4}
 
 Notation as above: noise \( \beps \sim \pinit \) at \( t = 0 \), data \( \bz \) at \( t = 1 \), linear path \( \bx_t = t\bz + (1 - t)\beps \).
@@ -353,6 +366,25 @@ Let \( \tau = 1 - t \) be diffusion time (\( \tau = 1 \) noise, \( \tau = 0 \) d
 
     Each reflow round never increases the transport cost \( \E\,c(\hat{\bz} - \beps) \) for any convex \( c \) \citep{liu2023rectified}.
 \end{intuition}
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.66\linewidth, height=5cm, axis lines=left, xlabel={\( t \)}, ylabel={\( x_t \)}, xmin=0, xmax=1, ymin=-2.4, ymax=2.6, tick label style={font=\scriptsize}]
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(-2)};
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(-1.2)};
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(-0.5)};
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(0)};
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(0.5)};
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(1.2)};
+            \addplot[thick, blue!70!black, domain=0:1, samples=40] {1.5*x + sqrt(x^2*0.16 + (1-x)^2)*(2)};
+            \addplot[thick, red!60!black, dashed] coordinates {(0,-1.6) (1,2.0)};
+            \addplot[thick, red!60!black, dashed] coordinates {(0,1.8) (1,1.1)};
+            \addplot[thick, red!60!black, dashed] coordinates {(0,0.4) (1,1.4)};
+            \node[font=\scriptsize, red!60!black, anchor=west] at (axis cs:0.02,-2.1) {dashed: conditional straight lines (independent pairs) cross};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{1D flow from \( \Normal(0, 1) \) to \( \Normal(1.5, 0.4^2) \). The learned (marginal) ODE trajectories \( x_t = 1.5t + \sqrt{0.16t^2 + (1 - t)^2}\,x_0 \) never cross but are not straight, so one Euler step is inexact \pprobref{prob:fm-gauss}. Reflow retrains on their endpoints, making the paths straight.}
+\end{center}
 
 \subsection{Inversion and guided editing with a flow}
 

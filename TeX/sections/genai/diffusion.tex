@@ -75,6 +75,18 @@ Consequences: any latent can be sampled directly from \( \bx_0 \) without hoppin
 
 Entropy increases along the chain: information about \( \bx_0 \) is compressed not by reducing dimension but by adding noise.
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.72\linewidth, height=4.6cm, axis lines=left, xlabel={\( x \)}, ytick=\empty, ylabel={\( q(x_t) \)}, domain=-3.5:3.5, samples=200, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}]
+            \addplot[thick, blue!70!black] {0.5*exp(-(x-2*sqrt(0.99))^2/(2*(0.99*0.09+1-0.99)))/sqrt(2*pi*(0.99*0.09+1-0.99)) + 0.5*exp(-(x+2*sqrt(0.99))^2/(2*(0.99*0.09+1-0.99)))/sqrt(2*pi*(0.99*0.09+1-0.99))}; \addlegendentry{\( \bar{\alpha}_t = 0.99 \)}
+            \addplot[thick, teal] {0.5*exp(-(x-2*sqrt(0.6))^2/(2*(0.6*0.09+1-0.6)))/sqrt(2*pi*(0.6*0.09+1-0.6)) + 0.5*exp(-(x+2*sqrt(0.6))^2/(2*(0.6*0.09+1-0.6)))/sqrt(2*pi*(0.6*0.09+1-0.6))}; \addlegendentry{\( \bar{\alpha}_t = 0.6 \)}
+            \addplot[thick, orange!80!black] {0.5*exp(-(x-2*sqrt(0.2))^2/(2*(0.2*0.09+1-0.2)))/sqrt(2*pi*(0.2*0.09+1-0.2)) + 0.5*exp(-(x+2*sqrt(0.2))^2/(2*(0.2*0.09+1-0.2)))/sqrt(2*pi*(0.2*0.09+1-0.2))}; \addlegendentry{\( \bar{\alpha}_t = 0.2 \)}
+            \addplot[thick, red!70!black, dashed] {0.5*exp(-(x-2*sqrt(0.01))^2/(2*(0.01*0.09+1-0.01)))/sqrt(2*pi*(0.01*0.09+1-0.01)) + 0.5*exp(-(x+2*sqrt(0.01))^2/(2*(0.01*0.09+1-0.01)))/sqrt(2*pi*(0.01*0.09+1-0.01))}; \addlegendentry{\( \bar{\alpha}_t = 0.01 \)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Forward diffusion of bimodal data \( \half\Normal(\pm2, 0.3^2) \): \( q(x_t) = \half\Normal(\pm2\sqrt{\bar{\alpha}_t}, 0.09\bar{\alpha}_t + 1 - \bar{\alpha}_t) \). The modes shrink towards 0 and blur into \( \Normal(0, 1) \). The reverse model must undo this, one small step at a time.}
+\end{center}
+
 \section{The reverse (decoding) model}
 \profref{GenAI}{77}
 
@@ -298,6 +310,18 @@ Bayes' rule in score form:
 
         \( \lambda > 1 \) extrapolates: sharper, more prompt-faithful, less diverse.
 \end{itemize}
+
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.7\linewidth, height=4.6cm, axis lines=left, xlabel={\( x \)}, ytick=\empty, domain=-3:3, samples=160, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}, xtick={0,1}]
+            \addplot[thick, gray, dashed] {exp(-(x-(0))^2/(2*1))/sqrt(2*pi*1)}; \addlegendentry{\( p(x) \)}
+            \addplot[thick, blue!70!black] {exp(-(x-(1))^2/(2*0.25))/sqrt(2*pi*0.25)}; \addlegendentry{\( w = 0 \): \( p(x \mid y) \)}
+            \addplot[thick, teal] {exp(-(x-(1.1428571428571428))^2/(2*0.14285714285714285))/sqrt(2*pi*0.14285714285714285)}; \addlegendentry{\( w = 1 \)}
+            \addplot[thick, red!70!black] {exp(-(x-(1.2307692307692308))^2/(2*0.07692307692307693))/sqrt(2*pi*0.07692307692307693)}; \addlegendentry{\( w = 3 \)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Classifier-free guidance on a Gaussian \pprobref{prob:cfg-gauss}, with \( \mu = 1 \), \( \sigma^2 = 0.25 \), \( s^2 = 1 \): the guided distribution narrows (variance \( 1/4 \to 1/7 \to 1/13 \)) and its mean overshoots the class mean (\( 1 \to 1.14 \to 1.23 \)).}
+\end{center}
 
 \section{Latent diffusion}\label{sec:ldm}
 \profref{GenAI}{105--106}

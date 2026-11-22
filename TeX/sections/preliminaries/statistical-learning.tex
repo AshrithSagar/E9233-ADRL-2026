@@ -115,6 +115,19 @@ For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx]
 
 Either way, the optimal predictor is a functional of \( p_{Y \mid X} \): \textbf{density estimation is the core problem}.
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.66\linewidth, height=4.4cm, axis lines=left, xlabel={\( x \)}, ytick=\empty, xtick={1.20}, xticklabels={\( x^* \)}, domain=-3:5, samples=160, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(0.98,0.98)}, anchor=north east}]
+            \addplot[thick, blue!70!black] {0.6*exp(-x^2/2)/sqrt(2*pi)}; \addlegendentry{\( p(0)p(x \mid 0) \)}
+            \addplot[thick, red!70!black] {0.4*exp(-(x-2)^2/2)/sqrt(2*pi)}; \addlegendentry{\( p(1)p(x \mid 1) \)}
+            \addplot[fill=red!25, draw=none, domain=-3:1.20] {0.4*exp(-(x-2)^2/2)/sqrt(2*pi)} \closedcycle;
+            \addplot[fill=blue!25, draw=none, domain=1.20:5] {0.6*exp(-x^2/2)/sqrt(2*pi)} \closedcycle;
+            \draw[dashed] (axis cs:1.20,0) -- (axis cs:1.20,0.2);
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The Bayes classifier predicts the class with the larger joint density; the boundary is where they cross. The shaded areas are the Bayes error: no classifier can do better \pthmref{thm:bayes-classifier}.}
+\end{center}
+
 \section{Generalisation: bias--variance}\label{sec:bias-variance}
 \profref{Math-ML}{64--70}
 
@@ -191,6 +204,26 @@ Either way, the optimal predictor is a functional of \( p_{Y \mid X} \): \textbf
         \theta_{\mathrm{MAP}} = \frac{s + \alpha - 1}{n + \alpha + \beta - 2}
     \). For \( \alpha = \beta = 2 \): \( \theta_{\mathrm{MAP}} = 5/6 \). The prior washes out as \( n \to \infty \).
 \end{example}
+
+\begin{center}
+    \begin{tikzpicture}[scale=0.8, every node/.style={font=\scriptsize}]
+        \foreach \xs/\name in {0/{\( \ell_2 \) (ridge, Gaussian prior)}, 6/{\( \ell_1 \) (lasso, Laplace prior)}} {
+            \begin{scope}[xshift=\xs cm]
+                \draw[->] (-1.6,0) -- (3.6,0) node[right]{\( w_1 \)}; \draw[->] (0,-1.6) -- (0,3.4) node[above]{\( w_2 \)};
+                \foreach \r in {0.6,1.2,1.85} \draw[gray!70, rotate around={25:(2.4,1.9)}] (2.4,1.9) ellipse ({\r*1.2} and {\r*0.7});
+                \fill (2.4,1.9) circle (1.3pt) node[above right]{\( \hat{\bw}_{\mathrm{MLE}} \)};
+                \node at (1,-2.1) {\name};
+            \end{scope}
+        }
+        \fill[blue!20, opacity=0.7] (0,0) circle (1); \draw[blue!60!black, thick] (0,0) circle (1);
+        \fill[red!70!black] (0.62,0.78) circle (1.6pt) node[above left]{\( \hat{\bw} \)};
+        \begin{scope}[xshift=6cm]
+            \fill[blue!20, opacity=0.7] (1.2,0) -- (0,1.2) -- (-1.2,0) -- (0,-1.2) -- cycle; \draw[blue!60!black, thick] (1.2,0) -- (0,1.2) -- (-1.2,0) -- (0,-1.2) -- cycle;
+            \fill[red!70!black] (0,1.2) circle (1.6pt) node[left]{\( \hat{\bw} \): \( w_1 = 0 \)};
+        \end{scope}
+    \end{tikzpicture}
+    \figcap{Regularised ERM as a constrained problem: the solution is where the loss contours first touch the norm ball. The corners of the \( \ell_1 \) ball make exact zeros (sparsity) likely; the round \( \ell_2 \) ball only shrinks.}
+\end{center}
 
 \section{Non-parametric density estimation}
 \profref{Math-ML}{49--54}

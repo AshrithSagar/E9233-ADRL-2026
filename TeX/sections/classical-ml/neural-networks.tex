@@ -51,6 +51,23 @@
 \end{proof}
 The theorem says nothing about how many units are needed (possibly exponentially many) or whether GD finds them; depth gives efficiency and useful inductive biases.
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[name=a1, width=0.48\linewidth, height=4.4cm, axis lines=middle, xmin=-3.2, xmax=3.2, ymin=-1.2, ymax=2.2, title={\scriptsize activations \( \sigma(a) \)}, tick label style={font=\tiny}, samples=120, domain=-3.2:3.2, legend style={font=\tiny, draw=none, at={(0.02,0.98)}, anchor=north west}]
+            \addplot[thick, blue!70!black] {1/(1+exp(-x))}; \addlegendentry{sigmoid}
+            \addplot[thick, red!70!black] {tanh(x)}; \addlegendentry{tanh}
+            \addplot[thick, green!50!black] {max(0,x)}; \addlegendentry{ReLU}
+            \addplot[thick, orange!80!black, dashed] {x/(1+exp(-1.702*x))}; \addlegendentry{GELU}
+        \end{axis}
+        \begin{axis}[at={(a1.east)}, anchor=west, xshift=0.6cm, width=0.48\linewidth, height=4.4cm, axis lines=middle, xmin=-3.2, xmax=3.2, ymin=-0.1, ymax=1.2, title={\scriptsize derivatives \( \sigma'(a) \)}, tick label style={font=\tiny}, samples=120, domain=-3.2:3.2]
+            \addplot[thick, blue!70!black] {exp(-x)/(1+exp(-x))^2};
+            \addplot[thick, red!70!black] {1-tanh(x)^2};
+            \addplot[thick, green!50!black, const plot] coordinates {(-3.2,0) (0,0) (0,1) (3.2,1)};
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{Sigmoid derivatives never exceed \( 1/4 \) and vanish for large \( \abs{a} \) (saturation); a product of many such factors is the vanishing-gradient problem. ReLU passes gradient 1 on its active side.}
+\end{center}
+
 \section{Backpropagation}
 \profref{Math-ML}{93--98}
 
@@ -88,6 +105,24 @@ Define the \emph{error} \( \delta^l_j = \partial\calL/\partial z^l_j \).
 Cost: one backward pass costs about as much as one forward pass (reverse-mode automatic differentiation), regardless of the number of parameters.
 
 The error ``propagates backwards through the weights'', hence the name \intro{backpropagation}\origin{rumelhart1986backprop}.
+
+\begin{center}
+    \begin{tikzpicture}[node distance=0.4cm and 1.1cm, every node/.style={font=\scriptsize}]
+        \node[block] (x) {\( \bx \)};
+        \node[block, right=of x, fill=blue!8] (a1) {\( \ba_1 = W_1\bx \)};
+        \node[block, right=of a1, fill=blue!8] (h1) {\( \bh_1 = \sigma(\ba_1) \)};
+        \node[block, right=of h1, fill=blue!8] (a2) {\( a_2 = \bw_2^\top\bh_1 \)};
+        \node[block, right=of a2, fill=orange!12] (L) {\( \calL(a_2, y) \)};
+        \draw[flow] (x) -- (a1); \draw[flow] (a1) -- (h1); \draw[flow] (h1) -- (a2); \draw[flow] (a2) -- (L);
+        \draw[flow, red!70!black, bend left=35] (L.south) to node[below]{\( \delta_2 = \partial\calL/\partial a_2 \)} (a2.south);
+        \draw[flow, red!70!black, bend left=35] (a2.south) to node[below]{\( \bdelta_{h} = \bw_2\delta_2 \)} (h1.south);
+        \draw[flow, red!70!black, bend left=35] (h1.south) to node[below]{\( \bdelta_1 = \sigma'(\ba_1) \odot \bdelta_h \)} (a1.south);
+        \node[red!70!black, below=1.3cm of a1] {\( \nabla_{W_1}\calL = \bdelta_1\bx^\top \)};
+        \node[red!70!black, below=1.3cm of a2] {\( \nabla_{\bw_2}\calL = \delta_2\bh_1 \)};
+        \node[blue!60!black, above=0.25cm of h1] {forward: compute and cache activations};
+    \end{tikzpicture}
+    \figcap{Backpropagation: one forward pass caches activations; one backward pass multiplies local Jacobians from the loss down. Each weight gradient is (error at the output of the layer) \( \times \) (input to the layer).}
+\end{center}
 
 \section{Convolutional neural networks}
 \profref{Math-ML}{99--102}

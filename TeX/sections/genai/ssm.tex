@@ -196,6 +196,17 @@ Because \( \mathrm{Re}A_n = -\tfrac12 \) for all \( n \), \( \abs{\bar{A}_n} = e
 
 It drops below a tolerance \( \delta \) after about \( t \approx (2/\Delta)\ln(1/\delta) \) samples, i.e.\ \( t/16 \) ms at 16 kHz: small \( \Delta \) means long memory.
 
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width=0.72\linewidth, height=4.6cm, axis lines=left, xlabel={lag \( t \) (samples)}, ylabel={\( \bar{K}_t \)}, xmin=0, xmax=300, domain=0:300, samples=400, tick label style={font=\scriptsize}, legend style={font=\scriptsize, draw=none, at={(1.02,1)}, anchor=north west}]
+            \addplot[thick, red!70!black] {exp(-0.05*x/2)*cos(deg(pi*3*0.05*x))}; \addlegendentry{\( \Delta = 0.05 \)}
+            \addplot[thick, blue!70!black] {exp(-0.01*x/2)*cos(deg(pi*3*0.01*x))}; \addlegendentry{\( \Delta = 0.01 \)}
+            \addplot[gray, dashed] {exp(-0.01*x/2)}; \addlegendentry{envelope \( e^{-\Delta t/2} \)}
+        \end{axis}
+    \end{tikzpicture}
+    \figcap{The convolution kernel of one S4D-Lin state (\( A = -\tfrac12 + 3\pi\mathrm{i} \)) for two step sizes: the real part sets the decay, the imaginary part the oscillation frequency, and \( \Delta \) rescales both. Small \( \Delta \) means long memory.}
+\end{center}
+
 \subsection{Three ways to run the same layer}
 
 \begin{center}
