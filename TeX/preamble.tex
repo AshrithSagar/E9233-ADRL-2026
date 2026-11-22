@@ -92,6 +92,11 @@
 \newcommand{\assignref}[2]{\leavevmode\hfill{\normalfont\footnotesize\color{magenta!60!black}[#1~\S#2]}}
 %% Paper digest box for the frontier chapters: \begin{paper}{Title}{key} ... \end{paper}
 \newtcolorbox{paper}[2]{enhanced, breakable, before upper={\setlength{\parskip}{0.45em}}, boxrule=0.6pt, arc=1.5pt, colback=teal!3!white, colframe=teal!55!black, fonttitle=\bfseries, title={#1 \hfill{\normalfont\small\hypersetup{citecolor=white}\citep{#2}}}}
+
+%% Solved exam problems: \begin{problem}{Title}{label} \bloom{Analyse}{What-if} ... \end{problem} then \begin{solution} ... \end{solution}
+\NewTcbTheorem[number within=chapter]{problem}{Problem}{thmbox, colback=red!3!white, colframe=red!45!black}{prob}
+\newcommand{\bloom}[2]{\leavevmode{\footnotesize\sffamily\color{red!50!black}[#1\,\textbullet\,#2]}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution.}\ \ignorespaces}{\hfill\( \square \)\par\medskip}
 %% Further-reading pointer placed after a chapter summary
 \newcommand{\furtherreading}[1]{\begin{remarkbox}[Further reading]#1\end{remarkbox}}
 \renewcommand*{\backref}[1]{}

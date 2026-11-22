@@ -1,0 +1,48 @@
+%% solved.tex
+
+\chapter{Solved exam problems}\label{chap:solved}
+
+\begin{intuition}[How these problems are built]
+    The course tests understanding of the mathematics, not recall.
+
+    Most questions follow one of five patterns, and every problem below is tagged with its pattern and its level in Bloom's taxonomy.
+    \begin{itemize}
+        \item \textbf{Derive}: prove or compute a result from the definitions (an optimum, a bound, a closed form).
+        \item \textbf{What-if (\( \Delta \))}: change one ingredient (an assumption, a hyperparameter, a component) and re-derive what changes and what does not.
+        \item \textbf{Sensitivity}: how strongly does one quantity depend on another?
+
+        Answer with a derivative, a ratio or a limit, not an adjective.
+        \item \textbf{Compare}: put two methods side by side and justify which is better for what.
+        \item \textbf{Design}: build something new from the pieces (a loss, a schedule, a guidance rule) and justify it.
+    \end{itemize}
+\end{intuition}
+
+\begin{center}
+    \small
+    \begin{tabular}{@{}lp{11.6cm}@{}}
+        \toprule
+        Bloom level & What it asks of you here \\
+        \midrule
+        Apply & Run a known result on new numbers or a new special case. \\
+        Analyse & Take a model apart: which term causes which behaviour, which assumption is used where, what a derivative or limit reveals. \\
+        Evaluate & Judge between alternatives with an argument: trade-offs, failure modes, when one method beats another. \\
+        Create & Construct a new objective, schedule or algorithm and derive its properties. \\
+        \bottomrule
+    \end{tabular}
+\end{center}
+
+\begin{examtip}[A template for what-if and sensitivity questions]
+    \begin{enumerate}
+        \item Write the quantity in closed form, or as an optimum with its first-order condition.
+        \item Locate where the changed ingredient enters.
+        \item Recompute, or differentiate with respect to it; take the two limits (\( \to 0 \), \( \to \infty \)) to anchor intuition.
+        \item State what is \emph{invariant} (same minimiser, same marginals, same distribution) as well as what moves.
+        \item Close with one sentence of interpretation: what a practitioner should do differently.
+    \end{enumerate}
+\end{examtip}
+
+Try each problem before reading its solution; the references inside solutions point to the full theorems.
+
+\input{sections/exam/solved/foundations.tex}
+\input{sections/exam/solved/generative.tex}
+\input{sections/exam/solved/sequences.tex}

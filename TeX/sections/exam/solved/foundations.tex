@@ -1,0 +1,301 @@
+%% solved/foundations.tex
+
+\section{Probability, information and optimisation}
+
+\begin{problem}{KL between Gaussians, and what it is sensitive to}{kl-gauss}
+    \bloom{Apply / Analyse}{Derive, Sensitivity}
+    (a) Derive \( \KL{\Normal(\mu_1, \sigma_1^2)}{\Normal(\mu_2, \sigma_2^2)} \).
+
+    (b) How sensitive is it to the mean gap, and how does that sensitivity depend on \( \sigma_2 \)?
+
+    (c) Let \( \sigma_1 = \sigma_2 = \sigma \to 0 \) with fixed \( \mu_1 \neq \mu_2 \).
+
+    Compare KL with \( W_2 \).
+\end{problem}
+\begin{solution}
+    (a) \( \log\frac{p}{q} = \log\frac{\sigma_2}{\sigma_1} - \frac{(x - \mu_1)^2}{2\sigma_1^2} + \frac{(x - \mu_2)^2}{2\sigma_2^2} \).
+
+    Take \( \E_p \): \( \E_p(x - \mu_1)^2 = \sigma_1^2 \) and \( \E_p(x - \mu_2)^2 = \sigma_1^2 + (\mu_1 - \mu_2)^2 \), so
+    \begin{equation*}
+        \KL{p}{q} = \log\frac{\sigma_2}{\sigma_1} + \frac{\sigma_1^2 + (\mu_1 - \mu_2)^2}{2\sigma_2^2} - \frac12 .
+    \end{equation*}
+
+    (b) \( \partial\,\mathrm{KL}/\partial\mu_1 = (\mu_1 - \mu_2)/\sigma_2^2 \): quadratic in the gap, with curvature \( 1/\sigma_2^2 \).
+
+    A narrow target makes mean errors very expensive; a wide target forgives them.
+
+    In the variance, \( \sigma_1 \mapsto \sigma_1^2/(2\sigma_2^2) - \log\sigma_1 \) is minimised at \( \sigma_1 = \sigma_2 \) and blows up as \( \sigma_1 \to 0 \) only logarithmically, but as \( \sigma_2 \to 0 \) (with \( \sigma_1 \) fixed) like \( 1/\sigma_2^2 \): covering mass that the target lacks is punished hardest.
+
+    That is the mass-covering behaviour of forward KL.
+
+    (c) KL \( = (\mu_1 - \mu_2)^2/(2\sigma^2) \to \infty \), while \( W_2^2 = (\mu_1 - \mu_2)^2 + (\sigma_1 - \sigma_2)^2 = (\mu_1 - \mu_2)^2 \) stays finite.
+
+    As supports concentrate, KL loses all information about \emph{how far} apart the distributions are, which is exactly why WGANs switch to optimal transport \ppropref{prop:disjoint}.
+\end{solution}
+
+\begin{problem}{Forward KL fits moments}{fwd-kl-moments}
+    \bloom{Analyse / Evaluate}{Derive, Compare}
+    Fit a Gaussian \( q = \Normal(\mu, \sigma^2) \) to an arbitrary density \( p \) with finite variance.
+
+    (a) Show that minimising \( \KL{p}{q} \) gives \( \mu = \E_px \), \( \sigma^2 = \mathrm{Var}_px \).
+
+    (b) For \( p = \half\Normal(-3, 1) + \half\Normal(3, 1) \), give the forward-KL fit and describe the reverse-KL fit.
+
+    Which is better for generating samples?
+\end{problem}
+\begin{solution}
+    (a) \( \KL{p}{q} = -H(p) - \E_p\log q \), and \( -\E_p\log q = \half\log(2\pi\sigma^2) + \E_p(x - \mu)^2/(2\sigma^2) \).
+
+    \( \partial_\mu = 0 \Rightarrow \mu = \E_px \).
+
+    Then \( \E_p(x - \mu)^2 = \mathrm{Var}_p \), and \( \partial_\sigma \) of \( \log\sigma + \mathrm{Var}_p/(2\sigma^2) \) gives \( \sigma^2 = \mathrm{Var}_p \).
+
+    (b) Mean 0, variance \( 1 + 9 = 10 \): \( \Normal(0, 10) \), which puts its highest density at \( x = 0 \), where \( p \) is nearly zero.
+
+    Reverse KL \( \E_q\log(q/p) \) is infinite-ish wherever \( q \) puts mass that \( p \) lacks, so its minimisers sit on one mode, \( \approx\Normal(\pm3, 1) \).
+
+    For sampling, the reverse fit gives realistic samples but misses a mode; the forward fit covers both modes but generates many implausible points.
+
+    GANs behave like the former (mode collapse), likelihood models like the latter (blur).
+\end{solution}
+
+\begin{problem}{Scaling an \( f \)-divergence}{f-scale}
+    \bloom{Analyse}{What-if}
+    Take Pearson \( \chi^2 \), \( f(u) = (u - 1)^2 \).
+
+    (a) Derive \( f^* \) and the optimal critic \( T^* \).
+
+    (b) What changes in the VDM objective, the optimal critic and the optimal generator if \( f \) is replaced by \( cf \) (\( c > 0 \))?
+
+    If it is replaced by \( f(u) + a(u - 1) \)?
+\end{problem}
+\begin{solution}
+    (a) \( f^*(t) = \sup_u\set{tu - (u - 1)^2} \); \( t = 2(u - 1) \Rightarrow u^* = 1 + t/2 \), so \( f^*(t) = t + t^2/4 \) on \( \R \).
+
+    The optimal critic is \( T^* = f'(p/q) = 2(p/q - 1) \) \pthmref{thm:vdm-bound}.
+
+    (b) \( (cf)^*(t) = \sup_u\set{tu - cf(u)} = cf^*(t/c) \), and \( D_{cf} = cD_f \).
+
+    The objective is multiplied by \( c \) after the substitution \( T = cT' \): the optimal critic scales by \( c \), the optimal generator is unchanged (same minimiser), and gradient magnitudes scale by \( c \) (an effective learning-rate change).
+
+    Adding \( a(u - 1) \) leaves \( D_f \) unchanged, shifts the conjugate argument, \( (f + a(u - 1))^*(t) = f^*(t - a) + a \), and shifts the optimal critic by \( a \).
+
+    Nothing about the generator changes.
+\end{solution}
+
+\begin{problem}{Ridge regression: how much does \( \lambda \) buy?}{ridge}
+    \bloom{Analyse / Evaluate}{Derive, Sensitivity}
+    1D model \( y_i = wx_i + \varepsilon_i \), fixed \( x_i \), \( \varepsilon_i \sim \Normal(0, \sigma^2) \), \( S = \sum_ix_i^2 \).
+
+    Ridge: \( \hat{w}_\lambda = \argmin\sum_i(y_i - wx_i)^2 + \lambda w^2 \).
+
+    (a) Find the bias, variance and MSE of \( \hat{w}_\lambda \).
+
+    (b) Find the \( \lambda \) that minimises MSE, and interpret it as MAP.
+
+    (c) What happens to the optimal \( \lambda \) and to its benefit as \( n \to \infty \)?
+\end{problem}
+\begin{solution}
+    (a) \( \hat{w}_\lambda = \frac{\sum x_iy_i}{S + \lambda} \), with mean \( \frac{wS}{S + \lambda} \) and variance \( \frac{\sigma^2S}{(S + \lambda)^2} \).
+
+    Bias \( = -\frac{w\lambda}{S + \lambda} \), and
+    \begin{equation*}
+        \mathrm{MSE}(\lambda) = \frac{w^2\lambda^2 + \sigma^2S}{(S + \lambda)^2} .
+    \end{equation*}
+
+    (b) Setting the derivative to zero: \( w^2\lambda(S + \lambda) = w^2\lambda^2 + \sigma^2S \Rightarrow \boxed{\lambda^* = \sigma^2/w^2} \).
+
+    A Gaussian prior \( w \sim \Normal(0, \tau^2) \) gives MAP with \( \lambda = \sigma^2/\tau^2 \) \ppropref{prop:reg-map}, so the optimal ridge is MAP with a prior whose scale equals the true \( \abs{w} \): noise-to-signal ratio.
+
+    (c) \( \lambda^* \) does not depend on \( n \), but \( S \) grows like \( n \), so \( \lambda^*/S \to 0 \): the shrinkage factor \( S/(S + \lambda) \to 1 \) and the MSE gain over OLS (\( \sigma^2/S \)) vanishes at rate \( \bigoh{1/n^2} \).
+
+    Regularisation matters when data are scarce relative to noise.
+\end{solution}
+
+\begin{problem}{Gradient descent on a quadratic}{gd-quad}
+    \bloom{Apply / Analyse}{Derive, What-if}
+    \( f(\bx) = \half\bx^\top A\bx \) with \( A = \diag(\lambda_1, \dots, \lambda_d) \), \( 0 < \mu = \lambda_{\min} \leq \lambda_{\max} = L \).
+
+    (a) For which step sizes does GD converge?
+
+    (b) Which step size is best, and what is the rate?
+
+    (c) What does rescaling one feature do?
+\end{problem}
+\begin{solution}
+    (a) \( x_i^{(k+1)} = (1 - \eta\lambda_i)x_i^{(k)} \), so \( x_i^{(k)} = (1 - \eta\lambda_i)^kx_i^{(0)} \).
+
+    Convergence for all starts iff \( \abs{1 - \eta\lambda_i} < 1 \) for all \( i \), i.e.\ \( 0 < \eta < 2/L \).
+
+    At \( \eta > 2/L \) the stiffest coordinate oscillates with growing amplitude.
+
+    (b) Minimise \( \max_i\abs{1 - \eta\lambda_i} = \max(\abs{1 - \eta\mu}, \abs{1 - \eta L}) \); equalise the two: \( \eta^* = \frac{2}{L + \mu} \), rate \( \frac{L - \mu}{L + \mu} = \frac{\kappa - 1}{\kappa + 1} \) per step, \( \kappa = L/\mu \).
+
+    (c) Replacing \( x_j \) by \( sx_j \) changes \( \lambda_j \) to \( \lambda_j/s^2 \), so it changes \( \kappa \): badly scaled features slow GD, which is why we normalise inputs and why preconditioners (Adam, second-order methods) help.
+\end{solution}
+
+\begin{problem}{The optimal baseline}{opt-baseline}
+    \bloom{Analyse / Create}{Derive}
+    For a scalar parameter, the policy-gradient estimator is \( \hat{g} = s(R - b) \) with score \( s = \partial_\theta\log\pi_\theta(a) \).
+
+    (a) Show \( \E\hat{g} \) does not depend on \( b \).
+
+    (b) Find the variance-minimising constant \( b^* \).
+
+    (c) When is \( b^* = \E R \)?
+\end{problem}
+\begin{solution}
+    (a) \( \E[s] = \sum_a\pi\,\partial_\theta\log\pi = \partial_\theta\sum_a\pi = 0 \), so \( \E[sb] = 0 \) \ppropref{prop:pg-variance}.
+
+    (b) \( \mathrm{Var}\,\hat{g} = \E[s^2(R - b)^2] - (\E\hat{g})^2 \), and the second term does not depend on \( b \).
+
+    \( \partial_b \): \( -2\E[s^2(R - b)] = 0 \Rightarrow \boxed{b^* = \E[s^2R]/\E[s^2]} \), a score-weighted average reward.
+
+    (c) When \( s^2 \) and \( R \) are uncorrelated.
+
+    The usual choice \( b = V(s) \approx \E R \) is the practical approximation, and the group mean in GRPO estimates the same thing.
+\end{solution}
+
+\section{Classical models}
+
+\begin{problem}{Which data points can move an SVM?}{svm-move}
+    \bloom{Analyse}{What-if}
+    A hard-margin SVM has been trained.
+
+    Which of these change the solution, and why?
+
+    (a) Moving a point that is not a support vector, without crossing the margin.
+
+    (b) Duplicating a support vector.
+
+    (c) Adding a correctly classified point outside the margin.
+
+    (d) Scaling every feature by 10.
+
+    (e) Scaling only one feature.
+\end{problem}
+\begin{solution}
+    By KKT \pthmref{thm:svm-dual}, \( \bw = \sum_i\mu_iy_i\bx_i \) with \( \mu_i > 0 \) only for active constraints \( y_i(\bw^\top\bx_i + b) = 1 \) (complementary slackness).
+
+    (a) No change: its \( \mu_i = 0 \) and its constraint stays inactive, so the old solution still satisfies KKT.
+
+    (b) No change to \( \bw, b \): the same constraint appears twice; the multipliers split between the copies.
+
+    (c) No change, for the same reason as (a).
+
+    (d) \( \bw \mapsto \bw/10 \), the geometric margin \( \mapsto 10\times \), and predictions are unchanged: the problem is equivariant to uniform scaling.
+
+    (e) The geometry changes, so the separating hyperplane, the margin and possibly the set of support vectors change.
+
+    Margin-based methods are not invariant to feature scaling, so standardise inputs first.
+\end{solution}
+
+\begin{problem}{Vanishing gradients and the LSTM fix}{rnn-delta}
+    \bloom{Analyse / Evaluate}{Derive, What-if}
+    \( \bh_t = \tanh(W\bh_{t-1} + U\bx_t) \).
+
+    (a) Bound \( \norm{\partial\bh_t/\partial\bh_k} \).
+
+    (b) What changes with \( \tanh \to \) identity and orthogonal \( W \)?
+
+    (c) What does the LSTM cell state change?
+\end{problem}
+\begin{solution}
+    (a) \( \partial\bh_j/\partial\bh_{j-1} = \diag(1 - \bh_j^2)W \), so \( \norm{\partial\bh_t/\partial\bh_k} \leq \prod_{j=k+1}^{t}\norm{\diag(1 - \bh_j^2)}\norm{W} \leq \norm{W}^{t-k} \) \pthmref{thm:vanishing}.
+
+    If \( \norm{W} < 1 \) the gradient decays geometrically; saturation (\( \abs{h} \to 1 \)) makes it smaller still.
+
+    If the spectral radius exceeds 1 it can explode.
+
+    (b) Then \( \partial\bh_t/\partial\bh_k = W^{t-k} \) is orthogonal, with norm exactly 1: no vanishing or explosion, but no non-linearity either (a linear RNN, essentially an SSM).
+
+    (c) \( \mathbf{c}_t = \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t \) gives \( \partial\mathbf{c}_t/\partial\mathbf{c}_{t-1} = \diag(\mathbf{f}_t) \) (along the direct path).
+
+    With forget gates near 1, gradients pass through additively, and the network \emph{learns} how long to remember: the same idea as a selective SSM's \( \Delta_t \).
+\end{solution}
+
+\begin{problem}{AdaBoost: the step size and the reweighting}{adaboost-delta}
+    \bloom{Apply / Analyse}{Derive, Sensitivity, What-if}
+    Weighted error \( \epsilon \) of the new weak learner; \( \alpha = \half\log\frac{1 - \epsilon}{\epsilon} \).
+
+    (a) Show that after reweighting, the new learner has weighted error exactly \( \half \).
+
+    (b) What if \( \epsilon = \half \)?
+
+    \( \epsilon > \half \)?
+
+    (c) Where is \( \alpha \) most sensitive to \( \epsilon \)?
+\end{problem}
+\begin{solution}
+    (a) Misclassified points are multiplied by \( e^{\alpha} = \sqrt{(1 - \epsilon)/\epsilon} \), correct ones by \( e^{-\alpha} \).
+
+    New masses: \( \epsilon e^\alpha = \sqrt{\epsilon(1 - \epsilon)} \) and \( (1 - \epsilon)e^{-\alpha} = \sqrt{\epsilon(1 - \epsilon)} \): equal, so the learner is no better than chance on the new weights, and the next learner is forced to be different.
+
+    (b) \( \epsilon = \half \Rightarrow \alpha = 0 \): a coin flip adds nothing.
+
+    \( \epsilon > \half \Rightarrow \alpha < 0 \): AdaBoost uses the flipped classifier, which has error \( 1 - \epsilon < \half \).
+
+    (c) \( d\alpha/d\epsilon = -\frac{1}{2\epsilon(1 - \epsilon)} \), smallest in magnitude at \( \epsilon = \half \) and unbounded as \( \epsilon \to 0 \): a near-perfect learner gets a huge vote, which is why AdaBoost is sensitive to label noise (a mislabelled point keeps its weight growing).
+\end{solution}
+
+\begin{problem}{Bagging: trees vs correlation}{bagging-sens}
+    \bloom{Analyse / Evaluate}{Sensitivity}
+    \( B \) predictors, each with variance \( \sigma^2 \) and pairwise correlation \( \rho \).
+
+    Variance of the average is \( \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2 \) \ppropref{prop:ensemble-var}.
+
+    Which lever matters more, \( B \) or \( \rho \)?
+
+    Quantify with \( \sigma^2 = 1 \), \( \rho = 0.5 \), \( B = 10 \).
+\end{problem}
+\begin{solution}
+    Variance \( = 0.5 + 0.05 = 0.55 \).
+
+    Sensitivities: \( \partial/\partial B = -(1 - \rho)\sigma^2/B^2 = -0.005 \) per extra tree; \( \partial/\partial\rho = \sigma^2(1 - 1/B) = 0.9 \).
+
+    Going to \( B = \infty \) only reaches \( 0.5 \); halving \( \rho \) to \( 0.25 \) gives \( 0.325 \).
+
+    Once \( B \) is moderate, the floor \( \rho\sigma^2 \) dominates, so decorrelating the trees (random feature subsets in random forests) is the effective lever.
+
+    Bias is untouched by either.
+\end{solution}
+
+\begin{problem}{From EM to \( k \)-means}{em-kmeans}
+    \bloom{Analyse}{What-if, Derive}
+    A GMM with equal weights and shared isotropic covariance \( \sigma^2\bI \), held fixed.
+
+    Show that EM becomes \( k \)-means as \( \sigma^2 \to 0 \).
+
+    What is lost?
+\end{problem}
+\begin{solution}
+    E-step: \( \gamma_{ik} = \frac{\exp(-\norm{\bx_i - \bmu_k}^2/2\sigma^2)}{\sum_j\exp(-\norm{\bx_i - \bmu_j}^2/2\sigma^2)} \), a softmax with temperature \( 2\sigma^2 \).
+
+    As \( \sigma^2 \to 0 \) it tends to the indicator of the nearest centre (ties aside): hard assignment.
+
+    M-step: \( \bmu_k = \sum_i\gamma_{ik}\bx_i/\sum_i\gamma_{ik} \) becomes the mean of the assigned points.
+
+    These are exactly Lloyd's two steps \pthmref{thm:em-gmm}.
+
+    Lost: uncertainty about assignments (points between clusters contribute to both), cluster-specific shapes and weights, and a likelihood to compare models.
+\end{solution}
+
+\begin{problem}{InfoNCE: what the batch size caps}{infonce-N}
+    \bloom{Analyse / Evaluate}{What-if}
+    With \( N \) samples per batch (one positive, \( N - 1 \) negatives), \( I(X; Y) \geq \log N - \calL_{\mathrm{InfoNCE}} \).
+
+    (a) Why can this bound never certify more than \( \log N \) nats?
+
+    (b) What does this imply for choosing \( N \)?
+
+    (c) What changes if negatives are correlated with the positive (e.g.\ same class)?
+\end{problem}
+\begin{solution}
+    (a) \( \calL_{\mathrm{InfoNCE}} \geq 0 \) (it is a cross-entropy over \( N \) classes), so the bound is at most \( \log N \).
+
+    (b) Representations carrying more than \( \log N \) nats of mutual information cannot be distinguished by the loss, so contrastive methods use large batches or memory banks (SimCLR, MoCo); the bound is loose and biased low for large true MI.
+
+    (c) ``False negatives'' are pushed apart even though they share content: the learned features suppress the shared semantics.
+
+    JEPA-style methods \psecref{chap:ssl} avoid negatives altogether.
+\end{solution}

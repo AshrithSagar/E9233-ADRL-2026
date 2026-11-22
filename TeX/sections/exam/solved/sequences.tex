@@ -1,0 +1,389 @@
+%% solved/sequences.tex
+
+\section{Transformers}
+
+\begin{problem}{Why divide by \( \sqrt{d_k} \)?}{sqrt-dk}
+    \bloom{Analyse}{Derive, What-if}
+    Let \( \bq, \bk \in \R^{d_k} \) have i.i.d.\ entries with mean 0 and variance 1.
+
+    (a) Find the mean and variance of \( \bq^\top\bk \).
+
+    (b) What happens to softmax attention and its gradients without the scaling, as \( d_k \) grows?
+
+    (c) What if you divided by \( d_k \) instead?
+\end{problem}
+\begin{solution}
+    (a) \( \E\bq^\top\bk = \sum_i\E q_i\E k_i = 0 \); \( \mathrm{Var} = \sum_i\E q_i^2\E k_i^2 = d_k \).
+
+    (b) Logits have standard deviation \( \sqrt{d_k} \) (8 for \( d_k = 64 \)).
+
+    The softmax becomes nearly one-hot, and its Jacobian \( \diag(\bp) - \bp\bp^\top \to 0 \): gradients vanish and attention cannot learn to spread.
+
+    Scaling by \( \sqrt{d_k} \) restores unit variance for every head size.
+
+    (c) Logit variance \( 1/d_k \to 0 \): the softmax becomes nearly uniform (attention averages everything) until the weights grow large enough to compensate.
+
+    Too little scaling saturates; too much flattens.
+\end{solution}
+
+\begin{problem}{Temperature and entropy}{temp-entropy}
+    \bloom{Analyse}{Derive, Sensitivity}
+    \( p_\tau = \softmax(\bz/\tau) \).
+
+    Show that the entropy \( H(p_\tau) \) increases with \( \tau \), and find the rate.
+\end{problem}
+\begin{solution}
+    Let \( \beta = 1/\tau \), \( Z = \sum_ie^{\beta z_i} \).
+
+    Then \( H = \log Z - \beta\E_p[z] \).
+
+    \( \frac{\dd}{\dd\beta}\log Z = \E_p[z] \) and \( \frac{\dd}{\dd\beta}\E_p[z] = \mathrm{Var}_p(z) \) (log-partition derivatives), so \( \frac{\dd H}{\dd\beta} = -\beta\,\mathrm{Var}_p(z) \).
+
+    Hence \( \frac{\dd H}{\dd\tau} = \frac{\dd H}{\dd\beta}\cdot\pbrac{-\frac{1}{\tau^2}} = \frac{\mathrm{Var}_{p_\tau}(z)}{\tau^3} \geq 0 \).
+
+    Entropy is most sensitive to \( \tau \) when the logits under \( p_\tau \) are spread (uncertain choices); at a confident step (one dominant logit, small variance) temperature barely matters.
+
+    \( \tau \to 0 \) gives greedy decoding, \( \tau \to \infty \) the uniform distribution.
+\end{solution}
+
+\begin{problem}{What if we break the transformer's assumptions?}{tf-what-if}
+    \bloom{Analyse / Evaluate}{What-if}
+    Predict the effect of each change.
+
+    (a) Train without the causal mask, test with it.
+
+    (b) Remove positional information entirely.
+
+    (c) Apply RoPE to the values as well.
+
+    (d) Use grouped-query attention with 8 KV heads instead of 32.
+\end{problem}
+\begin{solution}
+    (a) During training each position sees its own target, so the model learns to copy it: training loss \( \to 0 \), and at test time (target hidden) it produces garbage.
+
+    The mask is what makes teacher forcing equal to the AR factorisation \ppropref{prop:causal}.
+
+    (b) Self-attention is permutation-equivariant, so without positions the model sees a bag of tokens.
+
+    A causal mask leaks some order (the number of visible tokens), but word order is largely lost.
+
+    (c) Scores still depend only on offsets \pthmref{thm:rope-relative}, but each output becomes a mix of values rotated by their \emph{absolute} positions, so the output depends on absolute position and the relative-position property of the layer is lost.
+
+    (d) The KV cache shrinks \( 4\times \) (\( 2Ln_{kv}d_h \) per token), so larger batches or contexts fit; quality drops slightly, since query heads in a group share keys and values.
+\end{solution}
+
+\begin{problem}{Bits per byte vs perplexity}{bpb-ppl}
+    \bloom{Apply}{Derive}
+    A token-level model reaches cross-entropy 2.2 nats per token on text averaging 4.0 bytes per token.
+
+    Give its perplexity and bits per byte.
+
+    Why is bpb the fairer comparison across tokenisers?
+\end{problem}
+\begin{solution}
+    Perplexity \( e^{2.2} \approx 9.0 \).
+
+    Bits per token \( 2.2/\ln2 \approx 3.17 \), so \( 3.17/4.0 \approx 0.79 \) bits per byte.
+
+    Perplexity per token depends on how much text a token covers: a tokeniser with longer tokens has higher per-token loss for the same model quality.
+
+    Normalising by bytes measures the cost of compressing the same text, independent of the tokeniser.
+\end{solution}
+
+\section{Alignment}
+
+\begin{problem}{The KL-regularised optimum and the role of \( \beta \)}{beta-role}
+    \bloom{Analyse / Evaluate}{Derive, Sensitivity}
+    Two responses with reward gap \( r(y_1) - r(y_2) = \Delta \), uniform reference.
+
+    (a) Find \( \pi^*(y_1) \) for the RLHF objective.
+
+    (b) Limits \( \beta \to 0 \), \( \beta \to \infty \).
+
+    (c) Sensitivity of \( \pi^*(y_1) \) to \( \Delta \).
+\end{problem}
+\begin{solution}
+    (a) \( \pi^* \propto\pi_{\text{ref}}e^{r/\beta} \) \pthmref{thm:dpo-opt}, so \( \pi^*(y_1) = \frac{e^{r_1/\beta}}{e^{r_1/\beta} + e^{r_2/\beta}} = \sigma(\Delta/\beta) \).
+
+    (b) \( \beta \to 0 \): \( \pi^*(y_1) \to \ind[\Delta > 0] \), pure reward maximisation (and pure exposure to reward-model errors).
+
+    \( \beta \to \infty \): \( \to \half = \pi_{\text{ref}} \), no learning.
+
+    (c) \( \partial\pi^*/\partial\Delta = \sigma(1 - \sigma)/\beta \), largest (\( 1/4\beta \)) at \( \Delta = 0 \).
+
+    With small \( \beta \), tiny reward differences, often noise in a learnt RM, swing the policy completely: \( \beta \) sets how much RM error is amplified.
+\end{solution}
+
+\begin{problem}{Reading the DPO gradient}{dpo-grad}
+    \bloom{Analyse}{Derive, What-if}
+    With implicit reward \( \hat{r}_\theta(y) = \beta\log\frac{\pi_\theta(y \mid x)}{\pi_{\text{ref}}(y \mid x)} \) and \( h = \hat{r}_\theta(y_w) - \hat{r}_\theta(y_l) \):
+
+    (a) Derive \( \nabla_\theta\calL_{\mathrm{DPO}} \).
+
+    (b) What happens to pairs already ranked correctly by a wide margin?
+
+    (c) What if the data contain a mislabelled pair?
+\end{problem}
+\begin{solution}
+    (a) \( \calL = -\log\sigma(h) \) and \( \frac{\dd}{\dd h}(-\log\sigma(h)) = -(1 - \sigma(h)) = -\sigma(-h) \).
+
+    Also \( \nabla h = \beta\pbrac{\nabla\log\pi_\theta(y_w) - \nabla\log\pi_\theta(y_l)} \), so
+    \begin{equation*}
+        \nabla\calL = -\beta\,\sigma(-h)\pbrac{\nabla\log\pi_\theta(y_w) - \nabla\log\pi_\theta(y_l)} .
+    \end{equation*}
+
+    (b) \( h \gg 0 \Rightarrow \sigma(-h) \approx 0 \): they stop contributing.
+
+    DPO focuses on pairs the implicit reward currently gets wrong, like a hard-example weighting.
+
+    (c) A flipped pair has \( h \ll 0 \) once the model learns the truth, so it receives the \emph{maximum} weight \( \sigma(-h) \to 1 \) forever: noise is amplified.
+
+    Fix: label smoothing, \( \calL = -(1 - \varepsilon)\log\sigma(h) - \varepsilon\log\sigma(-h) \), whose optimum keeps \( h \) finite (\( \sigma(h^*) = 1 - \varepsilon \)).
+\end{solution}
+
+\begin{problem}{PPO's clip: when does a sample stop pushing?}{ppo-clip}
+    \bloom{Analyse}{What-if}
+    For one sample with advantage \( \hat{A} \) and ratio \( \rho \), \( L = \min(\rho\hat{A}, \mathrm{clip}(\rho, 1 - \varepsilon, 1 + \varepsilon)\hat{A}) \).
+
+    (a) For which \( \rho \) is \( \partial L/\partial\rho = 0 \)?
+
+    (b) Limits \( \varepsilon \to 0 \), \( \varepsilon \to \infty \).
+
+    (c) Why does the min keep the unclipped term in the other direction?
+\end{problem}
+\begin{solution}
+    (a) \( \hat{A} > 0 \): zero gradient for \( \rho > 1 + \varepsilon \) (already made this action much more likely).
+
+    \( \hat{A} < 0 \): zero for \( \rho < 1 - \varepsilon \).
+
+    (b) \( \varepsilon \to 0 \): every sample's gradient vanishes as soon as \( \rho \neq 1 \), so only the first gradient step counts (one vanilla PG step per batch).
+
+    \( \varepsilon \to \infty \): the plain importance-sampled surrogate, which can take destructively large steps on reused data.
+
+    (c) The min makes \( L \) a pessimistic lower bound: if a step made a good action \emph{less} likely (\( \rho < 1 - \varepsilon \), \( \hat{A} > 0 \)), the gradient stays on to undo the mistake.
+
+    Only improvements are capped.
+\end{solution}
+
+\begin{problem}{Does GRPO's std normalisation change which prompts matter?}{grpo-std}
+    \bloom{Evaluate}{Sensitivity, Compare}
+    Binary rewards, group size \( G \), \( k = pG \) correct.
+
+    Compare the total advantage magnitude \( \sum_i\abs{\hat{A}_i} \) of a group (a proxy for its gradient weight) with and without dividing by the group std.
+\end{problem}
+\begin{solution}
+    Without std: correct get \( 1 - p \), incorrect \( -p \), so \( \sum\abs{\hat{A}} = G[p(1 - p) + (1 - p)p] = 2Gp(1 - p) \), peaked at \( p = \half \).
+
+    With std \( \sqrt{p(1 - p)} \): \( \sum\abs{\hat{A}} = 2G\sqrt{p(1 - p)} \).
+
+    The ratio of the two is \( 1/\sqrt{p(1 - p)} \), which grows as \( p \to 0 \) or \( 1 \): std normalisation up-weights nearly solved and nearly hopeless prompts relative to medium ones (a single lucky success gets advantage \( \approx\sqrt{G - 1} \)).
+
+    Removing it (as later variants propose) gives a cleaner difficulty weighting; groups with \( p \in \set{0, 1} \) contribute nothing either way.
+\end{solution}
+
+\section{State-space models}
+
+\begin{problem}{Discretisation and stability}{zoh-stability}
+    \bloom{Analyse / Evaluate}{Derive, Compare, What-if}
+    Scalar SSM \( \dot{h} = ah + bu \), \( a < 0 \), step \( \Delta \).
+
+    (a) Euler gives \( \bar{a} = 1 + \Delta a \), ZOH \( \bar{a} = e^{\Delta a} \), bilinear \( \bar{a} = \frac{1 + \Delta a/2}{1 - \Delta a/2} \).
+
+    Which are stable for every \( \Delta \)?
+
+    (b) The kernel's half-life in steps?
+
+    (c) What does doubling \( \Delta \) change?
+\end{problem}
+\begin{solution}
+    (a) Stability needs \( \abs{\bar{a}} < 1 \).
+
+    Euler: \( \abs{1 + \Delta a} < 1 \iff \Delta < 2/\abs{a} \), conditionally stable.
+
+    ZOH: \( e^{\Delta a} \in (0, 1) \) always.
+
+    Bilinear: \( \abs{1 - x} < \abs{1 + x} \) with \( x = \Delta\abs{a}/2 > 0 \), always, though \( \bar{a} < 0 \) (oscillation) when \( \Delta\abs{a} > 2 \).
+
+    (b) The kernel \( \bar{K}_k = c\,\bar{a}^k\bar{b} \) decays like \( e^{k\Delta a} \) (ZOH), so it halves after \( k_{1/2} = \ln2/(\Delta\abs{a}) \) steps.
+
+    (c) Half as many steps of memory, but the same memory in continuous time (\( k\Delta \) fixed): \( \Delta \) is the resolution at which the layer reads the signal.
+
+    Learning \( \Delta \) per channel, and making it input-dependent in Mamba, lets the model choose its time scale.
+\end{solution}
+
+\begin{problem}{How much does an SSM state remember?}{ssm-memory}
+    \bloom{Apply / Analyse}{Sensitivity}
+    With ZOH, \( \bar{a} = e^{-\Delta/2} \) (S4D-Lin real part) and \( \Delta \in [10^{-3}, 10^{-1}] \): (a) find the range of half-lives at 16 kHz; (b) which channels carry long-range information, and what would happen if all \( \Delta \) were set to \( 10^{-1} \)?
+\end{problem}
+\begin{solution}
+    (a) \( k_{1/2} = 2\ln2/\Delta \): from \( \approx 14 \) samples (\( \Delta = 0.1 \), under 1 ms) to \( \approx 1386 \) samples (\( \Delta = 10^{-3} \), about 87 ms).
+
+    (b) Small-\( \Delta \) channels.
+
+    With all \( \Delta = 0.1 \) every channel forgets within about a millisecond, so a single layer could not integrate over a phoneme; the log-uniform initialisation deliberately covers several time scales, as HiPPO does for the continuous-time memory.
+\end{solution}
+
+\section{Systems and scaling}
+
+\begin{problem}{LoRA parameter budget and rank}{lora-budget}
+    \bloom{Apply / Analyse}{Sensitivity}
+    \( d = 4096 \), 32 layers, LoRA rank \( r \) on \( W_q \) and \( W_v \).
+
+    (a) Trainable parameters vs full fine-tuning of those matrices at \( r = 8 \)?
+
+    (b) How does the update's expressivity grow with \( r \), and what bounds it?
+
+    (c) At fixed \( \alpha \), what does doubling \( r \) do to the effective step?
+\end{problem}
+\begin{solution}
+    (a) Per matrix \( r(d + d) = 65{,}536 \); \( \times 64 \) matrices \( = 4.19 \)M, versus \( 64d^2 \approx 1.07 \)B: a ratio of \( 2r/d = 1/256 \).
+
+    (b) \( \mathrm{rank}\,\Delta W \leq r \), so the update can change at most \( r \) directions of each layer's input--output map; parameters grow linearly in \( r \), and \( r = d/2 \) already matches full fine-tuning's parameter count.
+
+    (c) \( \norm{\Delta W} \propto(\alpha/r)\sqrt{r} = \alpha/\sqrt{r} \): about \( 1/\sqrt{2} \) times smaller, so higher ranks need a larger \( \alpha \) or learning rate to train at the same speed (rsLoRA).
+\end{solution}
+
+\begin{problem}{Spending a compute budget}{chinchilla-num}
+    \bloom{Apply / Evaluate}{Sensitivity}
+    (a) With \( C = 6ND \) and 20 tokens per parameter, find \( N, D \) for \( C = 10^{24} \) FLOPs.
+
+    (b) What changes for \( 10\times \) the compute?
+
+    (c) Under Kaplan's \( L \propto N^{-0.076} \), how much does doubling \( N \) reduce loss, and why do labs train ``over'' Chinchilla anyway?
+\end{problem}
+\begin{solution}
+    (a) \( C = 6N\cdot20N = 120N^2 \Rightarrow N = \sqrt{C/120} \approx 9.1 \times 10^{10} \) (91B), \( D \approx 1.8 \times 10^{12} \) tokens.
+
+    (b) Both grow by \( \sqrt{10} \approx 3.16 \): 289B parameters, 5.8T tokens \pthmref{thm:chinchilla}.
+
+    (c) \( 2^{-0.076} \approx 0.949 \): about 5\% lower loss per doubling, so returns are steady but slow.
+
+    Chinchilla minimises \emph{training} compute; a model served billions of times is cheaper overall if smaller and trained longer.
+\end{solution}
+
+\begin{problem}{Tuning speculative decoding}{spec-tune}
+    \bloom{Analyse / Evaluate}{Sensitivity, Design}
+    Acceptance rate \( \alpha \), draft length \( \gamma \), draft cost \( c \) relative to the target.
+
+    Speed-up \( S(\gamma) = \frac{1 - \alpha^{\gamma + 1}}{(1 - \alpha)(\gamma c + 1)} \) \ppropref{prop:spec-speed}.
+
+    (a) Evaluate \( S \) for \( \alpha = 0.8 \), \( c = 0.05 \), \( \gamma = 1, 4, 8 \).
+
+    (b) How do the best \( \gamma \) and speed-up change for \( c = 0.2 \), and for \( \alpha = 0.6 \)?
+
+    (c) Which lever matters most?
+\end{problem}
+\begin{solution}
+    (a) \( S(1) = 1.8/1.05 \approx 1.71 \), \( S(4) = 3.36/1.2 \approx 2.80 \), \( S(8) = 4.33/1.4 \approx 3.09 \) (the optimum for these values).
+
+    (b) \( c = 0.2 \): optimum \( \gamma = 4 \), \( S \approx 1.87 \).
+
+    \( \alpha = 0.6 \), \( c = 0.05 \): optimum \( \gamma = 4 \), \( S \approx 1.92 \).
+
+    (c) The tokens per step saturate at \( 1/(1 - \alpha) \), so \( \alpha \) caps the gain; \( c \) sets how early longer drafts stop paying.
+
+    A well-aligned draft (distilled from the target) matters more than a tiny one.
+
+    Correctness never depends on \( \alpha \) or \( c \) \pthmref{thm:spec-exact}.
+\end{solution}
+
+\begin{problem}{Memory and parallelism arithmetic}{zero-num}
+    \bloom{Apply}{Derive}
+    (a) A 7B model with mixed-precision Adam on 8 GPUs: memory per GPU for model states under DP and ZeRO-1/2/3?
+
+    (b) Pipeline with \( p = 8 \) stages and \( m = 32 \) micro-batches: bubble fraction, and with 2 interleaved chunks?
+\end{problem}
+\begin{solution}
+    (a) \( 16\Psi = 112 \) GB under DP.
+
+    ZeRO-1: \( 4\Psi + 12\Psi/8 = 28 + 10.5 = 38.5 \) GB.
+
+    ZeRO-2: \( 2\Psi + 14\Psi/8 = 14 + 12.25 = 26.25 \) GB.
+
+    ZeRO-3: \( 16\Psi/8 = 14 \) GB (activations extra).
+
+    (b) \( (p - 1)/m = 7/32 \approx 22\% \); interleaved \( 7/64 \approx 11\% \) \ppropref{prop:bubble}.
+
+    More micro-batches shrink the bubble but raise activation memory (bounded by 1F1B) and need a larger global batch.
+\end{solution}
+
+\section{Cross-cutting synthesis}
+
+\begin{problem}{One table to defend}{synth-table}
+    \bloom{Evaluate}{Compare}
+    For GAN, VAE, normalising flow, DDPM, flow matching and AR transformer: is the likelihood exact, bounded or unavailable?
+
+    How many network calls per sample?
+
+    Which divergence (or proxy) is minimised?
+
+    Justify each entry in one line.
+\end{problem}
+\begin{solution}
+    \begin{center}
+        \small
+        \begin{tabular}{@{}llll@{}}
+            \toprule
+            Model & likelihood & calls per sample & objective \\
+            \midrule
+            GAN & unavailable & 1 & JSD (or \( W_1 \), \( D_f \)) via a critic \\
+            VAE & lower bound (ELBO) & 1 & forward KL \( + \) posterior gap \\
+            Normalising flow & exact (change of variables) & 1 & forward KL (MLE) \\
+            DDPM & lower bound (ELBO) & \( \sim 10^3 \) (DDIM: 10--50) & weighted denoising MSE \\
+            Flow matching & exact via the ODE (costly) & \( \sim 10 \) & regression on \( \utar \) \\
+            AR transformer & exact (chain rule) & one per token & forward KL (next-token CE) \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    GAN: no density, only a sampler.
+
+    VAE: Jensen gap \( = \KL{q}{p(\bz \mid \bx)} \).
+
+    Flow: invertible map with tractable Jacobian.
+
+    DDPM: hierarchical VAE with fixed encoder.
+
+    FM: CNF likelihood needs the divergence integral \pthmref{thm:inst-cov}.
+
+    AR: product of conditionals.
+\end{solution}
+
+\begin{problem}{What if the diffusion noise were not Gaussian?}{nongauss-noise}
+    \bloom{Evaluate / Create}{What-if}
+    Replace the Gaussian forward kernels of DDPM by Laplace noise.
+
+    Which steps of the DDPM derivation break?
+
+    What survives, and what would you use instead?
+\end{problem}
+\begin{solution}
+    \textbf{Breaks:} (i) closed-form marginals \( q(\bx_t \mid \bx_0) \) (sums of Laplace variables are not Laplace), so no one-shot noising for training; (ii) a tractable Gaussian posterior \( q(\bx_{t-1} \mid \bx_t, \bx_0) \) (the completing-the-square step); (iii) KL between Gaussians as an MSE; (iv) Tweedie's identity in its simple form.
+
+    \textbf{Survives:} the ELBO decomposition itself \pthmref{thm:ddpm-elbo} (it only uses the Markov structure and Bayes), and the general idea of learning to invert a known corruption.
+
+    \textbf{Instead:} keep Gaussian noise (the convenient choice), or use corruptions whose marginals stay closed form for the data type: masking or categorical transitions for discrete data (LLaDA, DiGress \psecref{chap:diff-frontiers}), Brownian motion on manifolds (RFdiffusion's \( SO(3) \)), or flow matching, which needs only samplable couplings and a path, not a tractable posterior.
+\end{solution}
+
+\begin{problem}{The critic, everywhere}{critic-everywhere}
+    \bloom{Evaluate / Create}{Compare}
+    The word ``critic'' appears in WGAN, PPO and (implicitly) DPO.
+
+    Compare what each critic estimates, how it is trained, and what goes wrong if it is inaccurate.
+\end{problem}
+\begin{solution}
+    \textbf{WGAN critic} \( T_w \): the Kantorovich potential, a 1-Lipschitz function separating real from fake; trained by maximising \( \E_{p_X}T - \E_{p_\theta}T \).
+
+    Inaccurate \( \Rightarrow \) wrong transport direction, unstable generator updates.
+
+    \textbf{PPO critic} \( V_\phi(s) \): the expected return, used as a baseline for advantages; trained by regression on returns.
+
+    Inaccurate \( \Rightarrow \) biased advantages (GAE with \( \lambda < 1 \)) and high variance; GRPO replaces it by a group mean.
+
+    \textbf{DPO's implicit critic} \( \beta\log(\pi_\theta/\pi_{\text{ref}}) \): an implicit reward; trained through the policy itself by the Bradley--Terry likelihood.
+
+    Inaccurate \( \Rightarrow \) likelihood displacement, overfitting to preference noise.
+
+    Common thread: a learnt function supplies the training signal for another network (negative feedback).
+
+    Each method's stabilisers (gradient penalty, clipping and KL, the reference model) exist to stop the generator or policy from exploiting the critic's errors.
+\end{solution}

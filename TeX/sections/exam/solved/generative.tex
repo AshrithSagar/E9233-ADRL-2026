@@ -1,0 +1,366 @@
+%% solved/generative.tex
+
+\section{GANs and divergences}
+
+\begin{problem}{Saturating vs non-saturating generator loss}{nonsat-grad}
+    \bloom{Analyse / Evaluate}{Derive, Compare}
+    Let the discriminator output \( D = \sigma(a) \) on a fake sample, with logit \( a \).
+
+    (a) Compute \( \partial/\partial a \) of the saturating generator loss \( \log(1 - D) \) (minimised) and of the non-saturating loss \( -\log D \) (minimised).
+
+    (b) Which one gives a useful signal early in training, when fakes are easy to spot (\( a \ll 0 \))?
+
+    (c) Do both have the same fixed points?
+\end{problem}
+\begin{solution}
+    (a) \( \partial_a\log(1 - \sigma(a)) = -\sigma(a) \); \( \partial_a(-\log\sigma(a)) = -(1 - \sigma(a)) \).
+
+    (b) As \( a \to -\infty \), the first gradient \( \to 0 \) (the generator gets no signal precisely when it is worst), while the second \( \to -1 \): full-strength signal.
+
+    Conversely, near \( D \approx 1 \) the non-saturating gradient vanishes, but there the generator is already fooling \( D \).
+
+    (c) Yes: both push \( D(g(\bz)) \) up and share the equilibrium \( p_\theta = p_X \), \( D^* = \half \) \ppropref{prop:nonsat}.
+
+    They differ in the divergence followed away from equilibrium (the non-saturating loss corresponds to \( \KL{p_\theta}{p_X} - 2\,\JS{p_\theta}{p_X} \) at the optimal \( D \)), not in the target.
+\end{solution}
+
+\begin{problem}{What changes if the critic is \( K \)-Lipschitz?}{wgan-K}
+    \bloom{Analyse}{What-if}
+    (a) Compare \( \sup_{\norm{T}_L \leq K}\E_pT - \E_qT \) with \( W_1(p, q) \).
+
+    (b) Does the generator's optimum change?
+
+    (c) Weight clipping at \( \pm c \) enforces some unknown \( K(c) \).
+
+    Why is that acceptable, and why is it still a bad idea?
+\end{problem}
+\begin{solution}
+    (a) \( T \) is \( K \)-Lipschitz iff \( T/K \) is 1-Lipschitz, so the supremum is \( K\,W_1(p, q) \).
+
+    (b) No: scaling the objective by a positive constant leaves its minimiser in \( \theta \) unchanged; only gradient magnitudes scale (absorbed by the learning rate).
+
+    (c) Acceptable because only the Lipschitz \emph{class} matters, not \( K \).
+
+    Bad because clipping caps weights coordinate-wise, which biases the critic toward very simple functions (large \( c \): slow, unstable; small \( c \): vanishing gradients).
+
+    The gradient penalty targets the actual gradient norm on the path between real and fake data.
+\end{solution}
+
+\begin{problem}{Mode-seeking \( f \)-GAN}{fgan-mode}
+    \bloom{Evaluate / Create}{Design}
+    You want a GAN that never generates implausible samples, even at the cost of dropping modes.
+
+    Which \( f \) do you choose?
+
+    Give \( f^* \), the output activation and the optimal critic.
+\end{problem}
+\begin{solution}
+    Use reverse KL.
+
+    In the convention \( D_f(p_X \| p_\theta) = \int p_\theta f(p_X/p_\theta) \) of \pdefref{def:fdiv}, choose \( f(u) = -\log u \): then \( D_f = \E_{p_\theta}\log(p_\theta/p_X) \), which is infinite where \( p_\theta > 0 = p_X \) (implausible samples are forbidden) and indifferent to modes \( p_\theta \) ignores.
+
+    \( f^*(t) = \sup_u\set{tu + \log u} \): \( t + 1/u = 0 \Rightarrow u = -1/t \), so \( f^*(t) = -1 - \log(-t) \) on \( t < 0 \).
+
+    The activation must map \( \R \) to \( (-\infty, 0) \): \( g_f(v) = -e^{-v} \).
+
+    The optimal critic is \( T^* = f'(p_X/p_\theta) = -p_\theta/p_X \).
+\end{solution}
+
+\section{VAEs}
+
+\begin{problem}{A solvable \( \beta \)-VAE}{beta-linear}
+    \bloom{Analyse / Evaluate}{Derive, Sensitivity, What-if}
+    Prior \( z \sim \Normal(0, 1) \), decoder \( x \mid z \sim \Normal(z, s^2) \), encoder \( q(z \mid x) = \Normal(ax, \sigma^2) \).
+
+    Maximise the per-sample \( \beta \)-ELBO \( \E_q\log p(x \mid z) - \beta\,\KL{q}{p(z)} \) over \( a, \sigma^2 \).
+
+    (a) Find \( a^*(\beta) \) and \( \sigma^{2*}(\beta) \).
+
+    (b) Check \( \beta = 1 \) against the true posterior.
+
+    (c) Describe \( \beta \to 0 \) and \( \beta \to \infty \).
+
+    (d) How sensitive is the code to \( x \), and how does decoder noise \( s^2 \) affect collapse?
+\end{problem}
+\begin{solution}
+    (a) \( \E_q\log p(x \mid z) = -\frac{(1 - a)^2x^2 + \sigma^2}{2s^2} + c \), and \( \KL{q}{p} = \half(a^2x^2 + \sigma^2 - 1 - \log\sigma^2) \).
+
+    \( \partial_a \): \( \frac{(1 - a)x^2}{s^2} - \beta ax^2 = 0 \Rightarrow \boxed{a^* = \frac{1}{1 + \beta s^2}} \).
+
+    \( \partial_{\sigma^2} \): \( -\frac{1}{2s^2} - \frac{\beta}{2} + \frac{\beta}{2\sigma^2} = 0 \Rightarrow \boxed{\sigma^{2*} = \frac{\beta s^2}{1 + \beta s^2}} \).
+
+    (b) The true posterior of this linear Gaussian model is \( \Normal\pbrac{\frac{x}{1 + s^2}, \frac{s^2}{1 + s^2}} \) \pthmref{thm:gauss-cond}: exactly \( \beta = 1 \).
+
+    The ELBO is then tight \pthmref{thm:elbo}.
+
+    (c) \( \beta \to 0 \): \( a \to 1 \), \( \sigma^2 \to 0 \): a deterministic autoencoder (\( z = x \)).
+
+    \( \beta \to \infty \): \( a \to 0 \), \( \sigma^2 \to 1 \): \( q(z \mid x) = p(z) \) for every \( x \), i.e.\ posterior collapse \pdefref{def:collapse}.
+
+    (d) \( \partial\E[z \mid x]/\partial x = a^* = 1/(1 + \beta s^2) \): larger \( \beta \) or a noisier decoder makes the code less responsive to the input.
+
+    Since \( \beta \) and \( s^2 \) appear only as the product \( \beta s^2 \), assuming a larger decoder variance is equivalent to raising \( \beta \) (which is why the MSE weight and \( \beta \) must be tuned together).
+\end{solution}
+
+\begin{problem}{Reparametrisation vs score function: the variance gap}{reparam-var}
+    \bloom{Apply / Evaluate}{Derive, Compare}
+    Estimate \( \nabla_\mu\E_{z \sim \Normal(\mu, 1)}[z^2] = 2\mu \) from one sample.
+
+    Compute the variance of (a) the reparametrised estimator and (b) the score-function estimator.
+
+    (c) Which grows with \( \mu \), and why?
+\end{problem}
+\begin{solution}
+    (a) \( z = \mu + \epsilon \): \( \hat{g} = 2(\mu + \epsilon) \), variance \( 4 \).
+
+    (b) \( \hat{g} = z^2(z - \mu) = (\mu + \epsilon)^2\epsilon \).
+
+    Mean \( \E[(\mu^2 + 2\mu\epsilon + \epsilon^2)\epsilon] = 2\mu \).
+
+    Second moment: \( \E[(\mu + \epsilon)^4\epsilon^2] = \mu^4 + 6\mu^2\cdot3 + 15 \) (odd moments vanish; \( \E\epsilon^4 = 3 \), \( \E\epsilon^6 = 15 \)).
+
+    So the variance is \( \mu^4 + 14\mu^2 + 15 \).
+
+    (c) The score-function variance grows like \( \mu^4 \): it multiplies the raw value \( f(z) = z^2 \), large when \( \mu \) is large, by a zero-mean score.
+
+    The reparametrised estimator uses \( f'(z) \), the local slope, and is independent of \( \mu \) here.
+
+    A baseline \( f(z) - b \) helps the score-function estimator but does not close the gap.
+\end{solution}
+
+\section{Diffusion models}
+
+\begin{problem}{How many steps does a constant schedule need?}{const-beta}
+    \bloom{Apply / Analyse}{Derive, Sensitivity}
+    With constant \( \beta_t = \beta \), (a) find \( \bar{\alpha}_t \), (b) the smallest \( T \) with \( \bar{\alpha}_T \leq \delta \), and (c) evaluate for \( \beta = 0.02 \), \( \delta = 10^{-4} \).
+
+    (d) How does \( T \) scale with \( \beta \), and what is the trade-off?
+\end{problem}
+\begin{solution}
+    (a) \( \bar{\alpha}_t = (1 - \beta)^t \).
+
+    (b) \( T \geq \log\delta/\log(1 - \beta) \approx \frac{1}{\beta}\log\frac{1}{\delta} \).
+
+    (c) \( 9.21/0.0202 \approx 456 \) steps.
+
+    (d) \( T \propto 1/\beta \).
+
+    Large \( \beta \) reaches noise in fewer steps, but each reverse step must then undo a large jump, and the Gaussian reverse kernel is only accurate for small steps (the reverse of a small Gaussian step is nearly Gaussian).
+
+    This is why \( T \approx 1000 \) with small \( \beta \), and why few-step samplers need a deterministic ODE view (DDIM, flows) instead.
+\end{solution}
+
+\begin{problem}{The prior-matching term}{prior-term}
+    \bloom{Analyse}{Sensitivity}
+    The DDPM ELBO contains \( \KL{q(\bx_T \mid \bx_0)}{\Normal(\zero, \bI)} \) in dimension \( d \).
+
+    (a) Compute it.
+
+    (b) Its leading behaviour for small \( \bar{\alpha}_T \)?
+
+    (c) Does it affect training?
+
+    What does it affect?
+\end{problem}
+\begin{solution}
+    (a) With \( q = \Normal(\sqrt{\bar{\alpha}_T}\bx_0, (1 - \bar{\alpha}_T)\bI) \), the Gaussian KL gives
+    \begin{equation*}
+        \half\bbrac{\bar{\alpha}_T\norm{\bx_0}^2 + d(1 - \bar{\alpha}_T) - d - d\log(1 - \bar{\alpha}_T)} .
+    \end{equation*}
+
+    (b) \( -\log(1 - a) = a + a^2/2 + \dots \), so the \( d \) terms cancel to first order and the KL \( \approx \half\bar{\alpha}_T\norm{\bx_0}^2 \): linear in \( \bar{\alpha}_T \) and in the squared data norm.
+
+    (c) No learnable parameters, so no effect on training.
+
+    It measures the mismatch between where sampling starts (\( \Normal(\zero, \bI) \)) and where the forward process ends: residual signal shows up as a brightness or colour bias.
+
+    Its dependence on \( \norm{\bx_0}^2 \) is one reason to scale data to \( [-1, 1] \): unscaled data need a smaller \( \bar{\alpha}_T \).
+\end{solution}
+
+\begin{problem}{Everything in closed form for Gaussian data}{tweedie-gauss}
+    \bloom{Apply / Analyse}{Derive}
+    Let \( x_0 \sim \Normal(\mu, \tau^2) \) (1D) and \( x_t = ax_0 + b\epsilon \) with \( a = \sqrt{\bar{\alpha}_t} \), \( b = \sqrt{1 - \bar{\alpha}_t} \).
+
+    (a) Find the score \( \nabla\log p_t(x_t) \), the posterior mean \( \E[x_0 \mid x_t] \), and the optimal noise predictor \( \epsilon^*(x_t) \).
+
+    (b) Verify Tweedie's formula.
+
+    (c) What happens for \( \tau \to 0 \)?
+
+    For \( \tau = 1 \), \( \mu = 0 \)?
+\end{problem}
+\begin{solution}
+    (a) \( x_t \sim \Normal(a\mu, V) \), \( V = a^2\tau^2 + b^2 \), so the score is \( -(x_t - a\mu)/V \).
+
+    Jointly Gaussian with \( \mathrm{Cov}(x_0, x_t) = a\tau^2 \) and \( \mathrm{Cov}(\epsilon, x_t) = b \):
+    \( \E[x_0 \mid x_t] = \mu + \frac{a\tau^2}{V}(x_t - a\mu) \) and \( \epsilon^*(x_t) = \E[\epsilon \mid x_t] = \frac{b}{V}(x_t - a\mu) \).
+
+    (b) Tweedie: \( \E[x_0 \mid x_t] = (x_t + b^2\nabla\log p_t)/a = \frac{x_t - b^2(x_t - a\mu)/V}{a} = \frac{a\tau^2x_t + b^2\mu}{V} \), which equals \( \mu + \frac{a\tau^2}{V}(x_t - a\mu) \) after putting both over \( V \).
+
+    Also \( \epsilon^* = -b\nabla\log p_t \) \pcorref{cor:score-noise}.
+
+    (c) \( \tau \to 0 \): \( \E[x_0 \mid x_t] = \mu \) for every \( x_t \) (nothing to denoise), and \( \epsilon^* = (x_t - a\mu)/b \) recovers the noise exactly.
+
+    \( \tau = 1, \mu = 0 \): \( V = 1 \) (variance preserving), so \( \E[x_0 \mid x_t] = ax_t \) and \( \epsilon^* = bx_t \).
+
+    The optimal denoiser is linear here; a network is needed only because real data are not Gaussian.
+\end{solution}
+
+\begin{problem}{Which loss weighting emphasises which noise level?}{loss-weights}
+    \bloom{Analyse / Evaluate}{Sensitivity, Compare}
+    Using \ppropref{prop:v-param}, compare unweighted \( \bx_0 \)-, \( \beps \)- and \( \bv \)-losses: which noise levels does each emphasise, and what failure would you expect from each at the extremes?
+\end{problem}
+\begin{solution}
+    Express all three as weighted \( \bx_0 \)-errors: weights \( 1 \), \( \SNR(t) \), \( 1 + \SNR(t) \).
+
+    \( \beps \)-loss: weight \( \to \infty \) at low noise (\( \SNR \to \infty \)) and \( \to 0 \) at high noise.
+
+    It focuses on fine detail, and the model can be sloppy about global structure at large \( t \), which matters for few-step sampling.
+
+    \( \bx_0 \)-loss: uniform in \( \bx_0 \)-space, which relative to the \( \beps \)-loss up-weights high noise by \( 1/\SNR \).
+
+    At high noise the best \( \bx_0 \)-prediction is a blurry mean, and the loss is dominated by these unavoidable errors.
+
+    \( \bv \)-loss: like \( \beps \) at low noise and like \( \bx_0 \) at high noise (weight never vanishes), a compromise that behaves well at both ends.
+
+    All share the same minimiser in the infinite-capacity limit; with finite capacity the weighting decides where errors go.
+\end{solution}
+
+\begin{problem}{What guidance does to a Gaussian}{cfg-gauss}
+    \bloom{Analyse / Evaluate}{Derive, What-if}
+    Suppose \( p(x \mid y) = \Normal(\mu, \sigma^2) \) and \( p(x) = \Normal(0, s^2) \) with \( s^2 > \sigma^2 \).
+
+    CFG with weight \( w \geq 0 \) samples \( \tilde{p}(x \mid y) \propto p(x \mid y)^{1 + w}p(x)^{-w} \).
+
+    (a) Find \( \tilde{p} \).
+
+    (b) How do its mean and variance move with \( w \)?
+
+    (c) Limit \( w \to \infty \)?
+
+    What does this say about diversity and ``exaggeration''?
+\end{problem}
+\begin{solution}
+    (a) Log-density: \( -\frac{(1 + w)(x - \mu)^2}{2\sigma^2} + \frac{wx^2}{2s^2} + c \).
+
+    Gaussian with precision \( \lambda_w = \frac{1 + w}{\sigma^2} - \frac{w}{s^2} > 0 \) and mean \( m_w = \frac{(1 + w)\mu/\sigma^2}{\lambda_w} \).
+
+    (b) \( \lambda_w = \frac{1}{\sigma^2} + w\pbrac{\frac{1}{\sigma^2} - \frac{1}{s^2}} \) increases with \( w \): variance shrinks (less diversity).
+
+    \( m_w = \mu\Big/\pbrac{1 - \frac{w\sigma^2}{(1 + w)s^2}} > \mu \): the mean is pushed \emph{past} \( \mu \), away from the unconditional mean 0.
+
+    (c) Variance \( \to 0 \) and \( m_w \to \mu\,\frac{s^2}{s^2 - \sigma^2} \): a single, exaggerated ``prototype'' of the class.
+
+    This is the sharpness-for-diversity trade-off (FID worsens while classifier accuracy rises), and the reason over-guided images look over-saturated.
+\end{solution}
+
+\begin{problem}{Designing a schedule linear in log-SNR}{logsnr-design}
+    \bloom{Create}{Design, Derive}
+    Design \( \bar{\alpha}_t \) on \( t \in [0, 1] \) so that \( \lambda_t = \log\SNR(t) \) falls linearly from \( \lambda_{\max} \) to \( \lambda_{\min} \).
+
+    Give \( \bar{\alpha}_t \) and the continuous-time \( \beta(t) = -\frac{\dd}{\dd t}\log\bar{\alpha}_t \).
+\end{problem}
+\begin{solution}
+    \( \SNR = \bar{\alpha}/(1 - \bar{\alpha}) = e^{\lambda} \iff \bar{\alpha}_t = \sigma(\lambda_t) \) (logistic sigmoid), with \( \lambda_t = \lambda_{\max} - (\lambda_{\max} - \lambda_{\min})t \).
+
+    \( \log\bar{\alpha}_t = -\log(1 + e^{-\lambda_t}) \), so \( \beta(t) = -\frac{\dd\lambda_t}{\dd t}\cdot\frac{e^{-\lambda_t}}{1 + e^{-\lambda_t}} = (\lambda_{\max} - \lambda_{\min})(1 - \bar{\alpha}_t) \).
+
+    The noise rate is small when the signal is still clean and largest near pure noise; information is destroyed at a constant rate in log-SNR, close to what the cosine schedule achieves.
+\end{solution}
+
+\section{Flows and flow matching}
+
+\begin{problem}{The marginal velocity for Gaussian data, and why one step fails}{fm-gauss}
+    \bloom{Analyse / Evaluate}{Derive, What-if}
+    Linear path \( x_t = tz + (1 - t)\epsilon \), \( \epsilon \sim \Normal(0, 1) \), data \( z \sim \Normal(\mu, \tau^2) \) (1D).
+
+    (a) Derive \( u_t(x) = \E[z - \epsilon \mid x_t = x] \).
+
+    (b) Check the limit \( \tau \to 0 \).
+
+    (c) What does a single Euler step from \( t = 0 \) produce, and why?
+
+    (d) What would reflow change?
+\end{problem}
+\begin{solution}
+    (a) \( x_t \sim \Normal(t\mu, V_t) \), \( V_t = t^2\tau^2 + (1 - t)^2 \), \( \mathrm{Cov}(z, x_t) = t\tau^2 \), \( \mathrm{Cov}(\epsilon, x_t) = 1 - t \).
+
+    Gaussian conditioning:
+    \begin{equation*}
+        u_t(x) = \mu + \frac{t\tau^2 - (1 - t)}{V_t}(x - t\mu) .
+    \end{equation*}
+
+    (b) \( \tau \to 0 \): \( u_t(x) = \mu - \frac{x - t\mu}{1 - t} = \frac{\mu - x}{1 - t} \), the conditional field pointing straight at the single data point \pthmref{thm:gauss-vf}.
+
+    (c) \( u_0(x) = \mu - x \), so \( \hat{x}_1 = x + u_0(x) = \mu \) for \emph{every} starting point: one step outputs the data mean, a perfectly blurry sample.
+
+    At \( t = 0 \), \( x_0 \) carries no information about \( z \), so \( \E[z - \epsilon \mid x_0] = \mu - x_0 \): the field averages over all targets.
+
+    Trajectories bend later as \( x_t \) becomes informative.
+
+    The exact ODE maps \( x_0 \mapsto \mu + \tau x_0 \) (the monotone Gaussian transport), so the 1-step error is \( \tau\abs{x_0} \), growing with data spread.
+
+    (d) Reflow trains on pairs \( (x_0, \mu + \tau x_0) \), whose conditional target \( z - \epsilon = \mu + (\tau - 1)x_0 \) is a deterministic function of \( x_t \): the new field is constant along straight lines, and one Euler step is exact.
+\end{solution}
+
+\begin{problem}{Euler or Heun at a fixed budget?}{euler-heun}
+    \bloom{Evaluate}{Compare, Sensitivity}
+    Global errors: Euler \( \approx C_Eh \), Heun \( \approx C_Hh^2 \).
+
+    With a budget of \( n \) function evaluations, which solver wins, and when?
+\end{problem}
+\begin{solution}
+    Euler takes \( n \) steps (\( h = 1/n \)): error \( C_E/n \).
+
+    Heun takes \( n/2 \) steps (\( h = 2/n \)): error \( 4C_H/n^2 \).
+
+    Heun wins iff \( 4C_H/n^2 < C_E/n \iff n > 4C_H/C_E \).
+
+    Halving \( h \) halves Euler's error but quarters Heun's, so at large budgets Heun always wins.
+
+    At very small budgets (1--4 NFE) Euler can win, and on nearly straight flows \( C_H \approx 0 \) and \( C_E \approx 0 \) anyway: straightening the flow (reflow) is worth more than a better solver.
+\end{solution}
+
+\begin{problem}{Classifier guidance for a flow model}{flow-guidance}
+    \bloom{Create}{Design, Derive}
+    You have a velocity field \( \bu_t(\bx) \) trained on a Gaussian path \( \bx_t = \alpha_t\bz + \beta_t\beps \) and a noisy classifier \( p_\phi(y \mid \bx_t) \).
+
+    Derive a guided velocity that samples \( \tilde{p}_t(\bx \mid y) \propto p_t(\bx)p_\phi(y \mid \bx)^w \).
+\end{problem}
+\begin{solution}
+    By \pthmref{thm:vf-score}, the velocity is affine in the score: \( \bu_t(\bx) = \frac{\dot{\alpha}_t}{\alpha_t}\bx + c_t\nabla\log p_t(\bx) \), \( c_t = \beta_t^2\frac{\dot{\alpha}_t}{\alpha_t} - \dot{\beta}_t\beta_t \).
+
+    The guided score is \( \nabla\log p_t(\bx) + w\nabla\log p_\phi(y \mid \bx) \).
+
+    Substituting,
+    \begin{equation*}
+        \tilde{\bu}_t(\bx) = \bu_t(\bx) + w\,c_t\,\nabla_\bx\log p_\phi(y \mid \bx) .
+    \end{equation*}
+    For the linear path (\( \alpha_t = t \), \( \beta_t = 1 - t \)): \( c_t = (1 - t)^2/t + (1 - t) = (1 - t)/t \).
+
+    The correction is huge near \( t = 0 \) (noise, where the classifier is unreliable) and vanishes at \( t = 1 \); in practice one clips or schedules \( w \), mirroring the \( \sqrt{1 - \bar{\alpha}_t} \) factor in diffusion classifier guidance.
+\end{solution}
+
+\begin{problem}{Coupling layers: what each choice buys}{coupling-delta}
+    \bloom{Analyse}{What-if}
+    Affine coupling: \( \by_{1:k} = \bx_{1:k} \), \( \by_{k+1:d} = \bx_{k+1:d} \odot e^{s(\bx_{1:k})} + t(\bx_{1:k}) \).
+
+    (a) \( \log\abs{\det J} \)?
+
+    (b) What if \( s \equiv 0 \)?
+
+    (c) Why must the partition alternate across layers?
+
+    (d) Why can \( s, t \) be arbitrary networks?
+\end{problem}
+\begin{solution}
+    (a) \( J \) is block lower-triangular with identity and \( \diag(e^{s}) \) on the diagonal: \( \log\abs{\det J} = \sum_js_j(\bx_{1:k}) \), linear cost instead of \( \bigoh{d^3} \) \ppropref{prop:coupling-props}.
+
+    (b) Volume-preserving (NICE): \( \log\det = 0 \).
+
+    The model can only move mass, never expand or contract it, which limits expressivity (a final diagonal scaling is needed).
+
+    (c) A layer leaves \( \bx_{1:k} \) unchanged; without alternating, those coordinates would never be transformed.
+
+    (d) Inversion \( \bx_{k+1:d} = (\by_{k+1:d} - t(\by_{1:k})) \odot e^{-s(\by_{1:k})} \) only evaluates \( s, t \) forwards; they never need to be inverted or differentiated in the determinant.
+\end{solution}
