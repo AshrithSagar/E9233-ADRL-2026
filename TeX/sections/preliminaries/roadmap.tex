@@ -6,11 +6,19 @@
 \profref{Math-ML}{2--3}
 
 
-Given observations \( D = \set{(\bx_i, y_i)}_{i=1}^{n} \) from an input (domain) set \( \calX \) and an output (range) set \( \calY \), assume there is an unknown \( f: \calX \to \calY \) with \( f(\bx_i) = y_i \). Learning means: start from an initial guess for \( f \) and \emph{refine} it using \( D \).
+Given observations \( D = \set{(\bx_i, y_i)}_{i=1}^{n} \) from an input (domain) set \( \calX \) and an output (range) set \( \calY \), assume there is an unknown \( f: \calX \to \calY \) with \( f(\bx_i) = y_i \).
 
-\paragraph{Deterministic framework.} Derive \( f \) from first principles. Example: \( \bx_i \) is a \( p \times q \) chest X-ray (a point of \( \R^{pq} \)), \( y_i \in \set{0, 1} \) is diseased / benign. No tractable physics gives \( f \).
+Learning means: start from an initial guess for \( f \) and \emph{refine} it using \( D \).
 
-\paragraph{Probabilistic framework.} Treat inputs and labels as \kl{random variables} on a common probability space and the data as \( D \iid p_{XY} \) (independent \emph{across datapoints}, not across the coordinates of one datapoint). Then:
+\paragraph{Deterministic framework.} Derive \( f \) from first principles.
+
+Example: \( \bx_i \) is a \( p \times q \) chest X-ray (a point of \( \R^{pq} \)), \( y_i \in \set{0, 1} \) is diseased / benign.
+
+No tractable physics gives \( f \).
+
+\paragraph{Probabilistic framework.} Treat inputs and labels as \kl{random variables} on a common probability space and the data as \( D \iid p_{XY} \) (independent \emph{across datapoints}, not across the coordinates of one datapoint).
+
+Then:
 
 \begin{examtip}[The fundamental problem of machine learning]
     Given samples from an unknown distribution, \emph{estimate the distribution} (or a conditional of it), or \emph{learn to sample} from it.
@@ -94,5 +102,9 @@ Almost every method in these notes instantiates the same recipe.
 \end{center}
 
 \begin{summary}
-    ML = estimate an unknown distribution from samples. Recipe: model \( p_\theta \), divergence \( D(p_X \| p_\theta) \), optimise. The course is a tour of choices for the model (implicit sampler, latent variable model, Markov chain, ODE, autoregressive factorisation, linear recurrence) and for the divergence (KL / ELBO, \( f \)-divergences, Wasserstein, regression surrogates).
+    ML = estimate an unknown distribution from samples.
+
+    Recipe: model \( p_\theta \), divergence \( D(p_X \| p_\theta) \), optimise.
+
+    The course is a tour of choices for the model (implicit sampler, latent variable model, Markov chain, ODE, autoregressive factorisation, linear recurrence) and for the divergence (KL / ELBO, \( f \)-divergences, Wasserstein, regression surrogates).
 \end{summary}

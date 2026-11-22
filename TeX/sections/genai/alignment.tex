@@ -3,7 +3,11 @@
 \chapter{Reinforcement learning for LM alignment}\label{chap:alignment}
 
 \begin{intuition}
-    A pretrained LM imitates text; alignment makes it behave as people prefer. ``Giving a reward is easier than giving a label'': we can judge outputs more easily than we can write ideal ones. So treat the LM as a stochastic policy, define rewards (learnt from preferences, or verifiable), and improve the policy by gradient ascent on expected reward while staying close to the reference model. References: \citep{sutton2018rl, williams1992reinforce, schulman2015trpo, schulman2017ppo, ouyang2022instructgpt, rafailov2023dpo, shao2024grpo}, \citep{weng2018pg}.
+    A pretrained LM imitates text; alignment makes it behave as people prefer. ``Giving a reward is easier than giving a label'': we can judge outputs more easily than we can write ideal ones.
+
+    So treat the LM as a stochastic policy, define rewards (learnt from preferences, or verifiable), and improve the policy by gradient ascent on expected reward while staying close to the reference model.
+
+    References: \citep{sutton2018rl, williams1992reinforce, schulman2015trpo, schulman2017ppo, ouyang2022instructgpt, rafailov2023dpo, shao2024grpo}, \citep{weng2018pg}.
 \end{intuition}
 
 \begin{center}
@@ -23,7 +27,9 @@
 
 
 \begin{definition}{Markov decision process}{mdp}
-    A \intro{Markov decision process} is \( (\mathcal{S}, \mathcal{A}, P, r, \gamma, \rho) \): states, actions, transition kernel \( P(s' \mid s, a) \) (a first-order Markov chain), reward \( r: \mathcal{S} \times \mathcal{A} \to \R \), discount \( \gamma \in (0, 1] \), initial distribution \( \rho(s_0) \). A \intro{policy} \( \pi_\theta(a \mid s) \) is a distribution over actions given the state.
+    A \intro{Markov decision process} is \( (\mathcal{S}, \mathcal{A}, P, r, \gamma, \rho) \): states, actions, transition kernel \( P(s' \mid s, a) \) (a first-order Markov chain), reward \( r: \mathcal{S} \times \mathcal{A} \to \R \), discount \( \gamma \in (0, 1] \), initial distribution \( \rho(s_0) \).
+
+    A \intro{policy} \( \pi_\theta(a \mid s) \) is a distribution over actions given the state.
 \end{definition}
 
 \begin{center}
@@ -42,23 +48,27 @@
     \item \intro{value function} \( V^\pi(s) = \E[R_t \mid s_t = s] \), \( Q^\pi(s, a) = \E[R_t \mid s_t = s, a_t = a] = r(s, a) + \gamma\E_{s'}V^\pi(s') \), \intro{advantage function} \( A^\pi(s, a) = Q^\pi(s, a) - V^\pi(s) \) (how much better \( a \) is than the policy's average).
 \end{itemize}
 
-\paragraph{An LM as a policy.} \( \pi_\theta(a_t \mid s_t) = p_\theta(x_{t+1} \mid x_{\leq t}) \): the state is the prompt plus the tokens generated so far (\( s_0 = \) prompt, \( a_0 = \) first output token, \( s_1 = [s_0; a_0] \), \dots), actions are tokens, transitions are deterministic (append), and the reward usually comes at the end of the response. Training the policy changes the transformer's weights.
+\paragraph{An LM as a policy.} \( \pi_\theta(a_t \mid s_t) = p_\theta(x_{t+1} \mid x_{\leq t}) \): the state is the prompt plus the tokens generated so far (\( s_0 = \) prompt, \( a_0 = \) first output token, \( s_1 = [s_0; a_0] \), \dots), actions are tokens, transitions are deterministic (append), and the reward usually comes at the end of the response.
+
+Training the policy changes the transformer's weights.
 
 \section{The policy gradient}\label{sec:pg}
 
 \begin{theorem}{Policy gradient theorem}{pg}
     \(
         \nabla_\theta J(\theta) = \E_{\tau \sim p_\theta}\bbrac{\sum_{t \geq 0}\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,R(\tau)}
-    \), independent of the unknown dynamics \( P \). This is the \intro{policy gradient theorem}.
+    \), independent of the unknown dynamics \( P \). This is the \intro{policy gradient theorem}\origin{williams1992reinforce,sutton2000pg}.
 \end{theorem}
 \begin{proof}
-    Log-derivative trick: \( \nabla_\theta J = \int\nabla_\theta p_\theta(\tau)R(\tau)\dd\tau = \E_{p_\theta}\bbrac{\nabla_\theta\log p_\theta(\tau)\,R(\tau)} \). In \( \log p_\theta(\tau) = \log\rho(s_0) + \sum_t\log\pi_\theta(a_t \mid s_t) + \sum_t\log P(s_{t+1} \mid s_t, a_t) \), only the policy terms depend on \( \theta \).
+    Log-derivative trick: \( \nabla_\theta J = \int\nabla_\theta p_\theta(\tau)R(\tau)\dd\tau = \E_{p_\theta}\bbrac{\nabla_\theta\log p_\theta(\tau)\,R(\tau)} \).
+
+    In \( \log p_\theta(\tau) = \log\rho(s_0) + \sum_t\log\pi_\theta(a_t \mid s_t) + \sum_t\log P(s_{t+1} \mid s_t, a_t) \), only the policy terms depend on \( \theta \).
 \end{proof}
 
 \begin{proposition}{Variance reduction keeps the estimator unbiased}{pg-variance}
     \begin{enumerate}
         \item (Causality) \( \nabla_\theta J = \E\bbrac{\sum_t\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,R_t} \) (only future rewards matter).
-        \item (\intro{baseline}) For any \( b(s_t) \), \( \E\bbrac{\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,b(s_t)} = 0 \), so \( R_t - b(s_t) \) may replace \( R_t \).
+        \item (\intro{baseline}\origin{williams1992reinforce}) For any \( b(s_t) \), \( \E\bbrac{\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,b(s_t)} = 0 \), so \( R_t - b(s_t) \) may replace \( R_t \).
         \item (Advantage) With \( b = V^\pi \), \( \E[R_t - V^\pi(s_t) \mid s_t, a_t] = A^\pi(s_t, a_t) \): \( R_t - V^\pi(s_t) \) is a single-sample unbiased estimate of the advantage.
     \end{enumerate}
 \end{proposition}
@@ -71,13 +81,17 @@
 \begin{equation*}
     \boxed{\nabla_\theta J(\theta) \approx \E_{\tau \sim p_\theta}\bbrac{\sum_t\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,\hat{A}_t}}
 \end{equation*}
-Two ingredients: \emph{rollouts} (trajectories from \( p_\theta \)) and \emph{advantage estimates} (from a learnt value network, the ``critic'', or from group statistics). REINFORCE \citep{williams1992reinforce} uses Monte Carlo returns.
+Two ingredients: \emph{rollouts} (trajectories from \( p_\theta \)) and \emph{advantage estimates} (from a learnt value network, the ``critic'', or from group statistics).
+
+REINFORCE \citep{williams1992reinforce} uses Monte Carlo returns.
 
 \section{Off-policy updates: importance sampling, TRPO, PPO}\label{sec:ppo}
 \profref{GenAI}{136--141}
 
 
-The plain estimator is on-policy: each update needs fresh rollouts from the current policy. Reuse rollouts from \( \pi_{\text{old}} \) with \kl{importance sampling} \pthmref{thm:is}:
+The plain estimator is on-policy: each update needs fresh rollouts from the current policy.
+
+Reuse rollouts from \( \pi_{\text{old}} \) with \kl{importance sampling} \pthmref{thm:is}:
 \begin{equation*}
     L(\theta) = \E_{\pi_{\text{old}}}\bbrac{r_t(\theta)\hat{A}_t}, \qquad r_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\text{old}}(a_t \mid s_t)} .
 \end{equation*}
@@ -86,12 +100,16 @@ The plain estimator is on-policy: each update needs fresh rollouts from the curr
     \( \nabla_\theta L(\theta)\big|_{\theta = \theta_{\text{old}}} = \nabla_\theta J(\theta)\big|_{\theta = \theta_{\text{old}}} \).
 \end{proposition}
 \begin{proof}
-    \( \nabla_\theta L = \E_{\pi_{\text{old}}}\bbrac{\frac{\nabla_\theta\pi_\theta(a_t \mid s_t)}{\pi_{\text{old}}(a_t \mid s_t)}\hat{A}_t} \); at \( \theta = \theta_{\text{old}} \), \( \frac{\nabla\pi_\theta}{\pi_\theta} = \nabla\log\pi_\theta \), giving the policy gradient. Away from \( \theta_{\text{old}} \) the state distribution also shifts and the importance weights' variance explodes: the surrogate is only trustworthy nearby.
+    \( \nabla_\theta L = \E_{\pi_{\text{old}}}\bbrac{\frac{\nabla_\theta\pi_\theta(a_t \mid s_t)}{\pi_{\text{old}}(a_t \mid s_t)}\hat{A}_t} \); at \( \theta = \theta_{\text{old}} \), \( \frac{\nabla\pi_\theta}{\pi_\theta} = \nabla\log\pi_\theta \), giving the policy gradient.
+
+    Away from \( \theta_{\text{old}} \) the state distribution also shifts and the importance weights' variance explodes: the surrogate is only trustworthy nearby.
 \end{proof}
 
 \begin{itemize}
-    \item \textbf{\intro{TRPO}} \citep{schulman2015trpo}: \( \max_\theta L(\theta) \) s.t.\ \( \E_s\KL{\pi_{\text{old}}(\cdot \mid s)}{\pi_\theta(\cdot \mid s)} \leq \delta \). A constrained problem, solved with second-order (natural gradient / conjugate gradient) machinery: costly.
-    \item \textbf{\intro{PPO}} \citep{schulman2017ppo}: no explicit KL; clip the ratio, \( \varepsilon \in [0.1, 0.2] \):
+    \item \textbf{\intro{TRPO}\origin{schulman2015trpo}}: \( \max_\theta L(\theta) \) s.t.\ \( \E_s\KL{\pi_{\text{old}}(\cdot \mid s)}{\pi_\theta(\cdot \mid s)} \leq \delta \).
+
+    A constrained problem, solved with second-order (natural gradient / conjugate gradient) machinery: costly.
+    \item \textbf{\intro{PPO}\origin{schulman2017ppo,schulman2016gae}}: no explicit KL; clip the ratio, \( \varepsilon \in [0.1, 0.2] \):
         \begin{equation*}
             L^{\mathrm{CLIP}}(\theta) = \E\bbrac{\min\pbrac{r_t(\theta)\hat{A}_t,\ \clip(r_t(\theta), 1 - \varepsilon, 1 + \varepsilon)\hat{A}_t}} .
         \end{equation*}
@@ -131,23 +149,31 @@ Full PPO objective (maximised) with a value head and an entropy bonus:
 \profref{GenAI}{141--143}
 
 
-Supervised learning of rewards needs \( (s, a, \text{reward}) \) tuples, which are hard to obtain. Pairwise preferences are easier: \( (x, y_w, y_l) \) with prompt \( x \), preferred (winner) response \( y_w \) and rejected (loser) \( y_l \).
+Supervised learning of rewards needs \( (s, a, \text{reward}) \) tuples, which are hard to obtain.
+
+Pairwise preferences are easier: \( (x, y_w, y_l) \) with prompt \( x \), preferred (winner) response \( y_w \) and rejected (loser) \( y_l \).
 
 \begin{definition}{Bradley--Terry model \citep{bradley1952rank}}{bt}
-    \intro{Bradley--Terry model}: \( p(y_w \succ y_l \mid x) = \frac{e^{r(x, y_w)}}{e^{r(x, y_w)} + e^{r(x, y_l)}} = \sigma\pbrac{r(x, y_w) - r(x, y_l)} \) (a logistic model). The \intro{reward model} \( r_\phi: \mathcal{S} \times \mathcal{A} \to \R \) is fit by MLE:
+    \intro{Bradley--Terry model}\origin{bradley1952rank}: \( p(y_w \succ y_l \mid x) = \frac{e^{r(x, y_w)}}{e^{r(x, y_w)} + e^{r(x, y_l)}} = \sigma\pbrac{r(x, y_w) - r(x, y_l)} \) (a logistic model).
+
+    The \intro{reward model} \( r_\phi: \mathcal{S} \times \mathcal{A} \to \R \) is fit by MLE:
     \(
         \calL_{\text{reward}}(\phi) = -\E_{(x, y_w, y_l)}\log\sigma\pbrac{r_\phi(x, y_w) - r_\phi(x, y_l)}
     \).
 \end{definition}
 
 \begin{definition}{RLHF objective}{rlhf}
-    \intro{RLHF} solves, with reference policy \( \pi_{\text{ref}} \) (the SFT model):
+    \intro{RLHF}\origin{christiano2017rlhf,ouyang2022instructgpt} solves, with reference policy \( \pi_{\text{ref}} \) (the SFT model):
     \(
         \max_{\pi}\ \E_{x,\, y \sim \pi(\cdot \mid x)}r_\phi(x, y) - \beta\,\KL{\pi(\cdot \mid x)}{\pi_{\text{ref}}(\cdot \mid x)}
     \).
     The KL keeps the policy close to the reference (fluency, no reward hacking).
 \end{definition}
-PPO-based RLHF keeps \textbf{four} networks: policy, reference policy, value (critic) and reward model. Human labels are expensive. RL with verifiable rewards (RLVR: maths, code with tests) needs no learnt reward model; RLHF works best with verifiable rewards, since learnt rewards invite reward hacking.
+PPO-based RLHF keeps \textbf{four} networks: policy, reference policy, value (critic) and reward model.
+
+Human labels are expensive.
+
+RL with verifiable rewards (RLVR: maths, code with tests) needs no learnt reward model; RLHF works best with verifiable rewards, since learnt rewards invite reward hacking.
 
 \section{Direct preference optimisation}\label{sec:dpo}
 \profref{GenAI}{144--146}
@@ -160,32 +186,50 @@ PPO-based RLHF keeps \textbf{four} networks: policy, reference policy, value (cr
     \), \( Z(x) = \sum_y\pi_{\text{ref}}(y \mid x)e^{r(x, y)/\beta} \).
 \end{theorem}
 \begin{proof}
-    For each \( x \), \( \E_\pi r - \beta\KL{\pi}{\pi_{\text{ref}}} = -\beta\E_\pi\bbrac{\log\frac{\pi}{\pi_{\text{ref}}e^{r/\beta}}} = -\beta\KL{\pi}{\pi^*} + \beta\log Z(x) \). The second term is independent of \( \pi \); the first is maximised (\( = 0 \)) iff \( \pi = \pi^* \) (Gibbs' inequality).
+    For each \( x \), \( \E_\pi r - \beta\KL{\pi}{\pi_{\text{ref}}} = -\beta\E_\pi\bbrac{\log\frac{\pi}{\pi_{\text{ref}}e^{r/\beta}}} = -\beta\KL{\pi}{\pi^*} + \beta\log Z(x) \).
+
+    The second term is independent of \( \pi \); the first is maximised (\( = 0 \)) iff \( \pi = \pi^* \) (Gibbs' inequality).
 \end{proof}
 \( Z(x) \) is intractable (sum over all responses), as usual for energy-based / Gibbs models.
 
 \begin{theorem}{DPO loss \citep{rafailov2023dpo}}{dpo}
-    Inverting the optimum, \( r(x, y) = \beta\log\frac{\pi^*(y \mid x)}{\pi_{\text{ref}}(y \mid x)} + \beta\log Z(x) \). Substituting into Bradley--Terry, \( Z(x) \) cancels:
+    Inverting the optimum, \( r(x, y) = \beta\log\frac{\pi^*(y \mid x)}{\pi_{\text{ref}}(y \mid x)} + \beta\log Z(x) \).
+
+    Substituting into Bradley--Terry, \( Z(x) \) cancels:
     \begin{equation*}
         \boxed{\calL_{\mathrm{DPO}}(\theta) = -\E_{(x, y_w, y_l)}\log\sigma\pbrac{\beta\log\frac{\pi_\theta(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \beta\log\frac{\pi_\theta(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}}}
     \end{equation*}
-    This is \intro{DPO}.
+    This is \intro{DPO}\origin{rafailov2023dpo}.
 \end{theorem}
 \begin{proof}
-    Take logs of \pthmref{thm:dpo-opt} and rearrange. Bradley--Terry depends only on \( r(x, y_w) - r(x, y_l) \), in which \( \beta\log Z(x) \) appears twice with opposite signs. Parametrise \( \pi^* \) by \( \pi_\theta \) and maximise the BT log-likelihood.
+    Take logs of \pthmref{thm:dpo-opt} and rearrange.
+
+    Bradley--Terry depends only on \( r(x, y_w) - r(x, y_l) \), in which \( \beta\log Z(x) \) appears twice with opposite signs.
+
+    Parametrise \( \pi^* \) by \( \pi_\theta \) and maximise the BT log-likelihood.
 \end{proof}
 \begin{itemize}
-    \item No reward model and no RL loop (``your language model is secretly a reward model''): the implicit reward is \( \hat{r}_\theta = \beta\log(\pi_\theta/\pi_{\text{ref}}) \). Still needs preference data. Two networks: policy and reference.
+    \item No reward model and no RL loop (``your language model is secretly a reward model''): the implicit reward is \( \hat{r}_\theta = \beta\log(\pi_\theta/\pi_{\text{ref}}) \).
+
+    Still needs preference data.
+
+    Two networks: policy and reference.
     \item Gradient: \( \nabla\calL_{\mathrm{DPO}} = -\beta\E\bbrac{\sigma(\hat{r}_\theta(y_l) - \hat{r}_\theta(y_w))\pbrac{\nabla\log\pi_\theta(y_w) - \nabla\log\pi_\theta(y_l)}} \): raise the winner, lower the loser, weighted by how wrong the implicit reward currently is.
 \end{itemize}
 
 \section{Group relative policy optimisation}\label{sec:grpo}
 
-\intro{GRPO} \citep{shao2024grpo} (DeepSeek) drops the critic. In PPO, \( \hat{A} = R - V_\phi(s_t) \) with \( V_\phi \) from a critic and \( Q^\pi \approx R \) a terminal reward (wait until the response ends). GRPO samples a group of \( G \) responses \( y_1, \dots, y_G \) to the same prompt, scores them, and uses group statistics as the baseline (a Monte Carlo estimate of \( V(s) = \E[R \mid s] \)):
+\intro{GRPO} \citep{shao2024grpo} (DeepSeek) drops the critic.
+
+In PPO, \( \hat{A} = R - V_\phi(s_t) \) with \( V_\phi \) from a critic and \( Q^\pi \approx R \) a terminal reward (wait until the response ends).
+
+GRPO samples a group of \( G \) responses \( y_1, \dots, y_G \) to the same prompt, scores them, and uses group statistics as the baseline (a Monte Carlo estimate of \( V(s) = \E[R \mid s] \)):
 \begin{equation*}
     \hat{A}_j = \frac{R_j - \frac{1}{G}\sum_{i=1}^{G}R_i}{\mathrm{std}(R_{1:G})} .
 \end{equation*}
-Objective: PPO-clip with these advantages (applied to every token of \( y_j \)) minus \( \beta\,\KL{\pi_\theta}{\pi_{\text{ref}}} \). Three networks (policy, reference, reward model or verifier) instead of four.
+Objective: PPO-clip with these advantages (applied to every token of \( y_j \)) minus \( \beta\,\KL{\pi_\theta}{\pi_{\text{ref}}} \).
+
+Three networks (policy, reference, reward model or verifier) instead of four.
 
 \begin{center}
     \small

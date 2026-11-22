@@ -6,9 +6,13 @@
 \profref{GenAI}{2--7}
 
 
-Goal of the course: a mathematical foundation for deep generative models (DGMs). Examples: ChatGPT / Gemini / Claude (conditional text generators), DALL-E / Stable Diffusion (conditional image generators), text-to-speech.
+Goal of the course: a mathematical foundation for deep generative models (DGMs).
 
-Data: \( D = \set{\bx_1, \dots, \bx_n} \iid p_X \), unknown, \( \bx_i \in \R^d \) (an image has \( d \approx 480{,}000 \)). Goal: estimate \( p_X \) and \emph{learn to sample} from it.
+Examples: ChatGPT / Gemini / Claude (conditional text generators), DALL-E / Stable Diffusion (conditional image generators), text-to-speech.
+
+Data: \( D = \set{\bx_1, \dots, \bx_n} \iid p_X \), unknown, \( \bx_i \in \R^d \) (an image has \( d \approx 480{,}000 \)).
+
+Goal: estimate \( p_X \) and \emph{learn to sample} from it.
 
 \begin{examtip}[General principle of generative modelling]
     \begin{enumerate}
@@ -18,7 +22,11 @@ Data: \( D = \set{\bx_1, \dots, \bx_n} \iid p_X \), unknown, \( \bx_i \in \R^d \
     \end{enumerate}
 \end{examtip}
 
-\paragraph{Implicit sampler.} Take \( \bz \sim \Normal(\zero, \bI) \) in \( \R^k \) and a network \( g_\theta: \R^k \to \R^d \). The \kl{push-forward} \( p_\theta = (g_\theta)_\#\Normal(\zero, \bI) \) depends on \( g_\theta \); if \( \theta^* = \argmin_\theta D(p_X \| p_\theta) \) is found, \( g_{\theta^*}(\bz) \) with fresh \( \bz \) samples (approximately) from \( p_X \). Four questions drive Part III:
+\paragraph{Implicit sampler.} Take \( \bz \sim \Normal(\zero, \bI) \) in \( \R^k \) and a network \( g_\theta: \R^k \to \R^d \).
+
+The \kl{push-forward} \( p_\theta = (g_\theta)_\#\Normal(\zero, \bI) \) depends on \( g_\theta \); if \( \theta^* = \argmin_\theta D(p_X \| p_\theta) \) is found, \( g_{\theta^*}(\bz) \) with fresh \( \bz \) samples (approximately) from \( p_X \).
+
+Four questions drive Part III:
 \begin{enumerate}[label=(\roman*)]
     \item How to compute a divergence without knowing \( p_X \) or \( p_\theta \)?
     \item Which divergence?
@@ -47,13 +55,17 @@ Data: \( D = \set{\bx_1, \dots, \bx_n} \iid p_X \), unknown, \( \bx_i \in \R^d \
 \profref{GenAI}{8--17}
 
 
-\paragraph{Key idea.} Integrals against densities can be estimated by sample averages (\kl{Monte Carlo}): we can sample \( p_X \) (the dataset) and \( p_\theta \) (the generator). So: write the divergence as expectations under \( p_X \) and \( p_\theta \). For \kl{f-divergences} the \kl{convex conjugate} does exactly this \pthmref{thm:vdm-bound}:
+\paragraph{Key idea.} Integrals against densities can be estimated by sample averages (\kl{Monte Carlo}): we can sample \( p_X \) (the dataset) and \( p_\theta \) (the generator).
+
+So: write the divergence as expectations under \( p_X \) and \( p_\theta \).
+
+For \kl{f-divergences} the \kl{convex conjugate} does exactly this \pthmref{thm:vdm-bound}:
 \begin{equation*}
     D_f(p_X \| p_\theta) \geq \sup_{T \in \mathcal{T}}\ \E_{\bx \sim p_X}\bbrac{T(\bx)} - \E_{\bx \sim p_\theta}\bbrac{f^*(T(\bx))} .
 \end{equation*}
 
 \begin{definition}{Variational divergence minimisation (VDM)}{vdm}
-    Parametrise \( T \) by a network \( T_w \) (the \intro{critic} / discriminator) and minimise the lower bound over the generator, giving \intro{variational divergence minimisation}:
+    Parametrise \( T \) by a network \( T_w \) (the \intro{critic}\origin{nowozin2016fgan} / discriminator) and minimise the lower bound over the generator, giving \intro{variational divergence minimisation}\origin{nowozin2016fgan}:
     \begin{equation*}
         \theta^*, w^* = \argmin_\theta\max_w\ J(\theta, w), \qquad J(\theta, w) = \E_{\bx \sim p_X}\bbrac{T_w(\bx)} - \E_{\bz \sim \Normal(\zero, \bI)}\bbrac{f^*\pbrac{T_w(g_\theta(\bz))}} .
     \end{equation*}
@@ -99,7 +111,9 @@ Data: \( D = \set{\bx_1, \dots, \bx_n} \iid p_X \), unknown, \( \bx_i \in \R^d \
     }
 \end{algorithm}
 
-This answers (i)--(iv) for the adversarial family: the divergence is estimated by a critic from samples; \( f \) is chosen from the table; \( g_\theta \) is any network; optimisation alternates gradient steps on a \kl{saddle point} problem. The GAN is the special case \( f(u) = u\log u - (u + 1)\log(u + 1) \) \psecref{chap:gan}.
+This answers (i)--(iv) for the adversarial family: the divergence is estimated by a critic from samples; \( f \) is chosen from the table; \( g_\theta \) is any network; optimisation alternates gradient steps on a \kl{saddle point} problem.
+
+The GAN is the special case \( f(u) = u\log u - (u + 1)\log(u + 1) \) \psecref{chap:gan}.
 
 \begin{summary}
     \begin{itemize}

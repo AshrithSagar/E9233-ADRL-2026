@@ -3,7 +3,11 @@
 \chapter{Neural networks}\label{chap:nn}
 
 \begin{intuition}
-    Neural networks are the function class \( \calH \) of modern ML: compositions of linear maps and element-wise non-linearities, expressive enough to approximate anything (UAT), trained by gradient descent with gradients from the chain rule (backprop). Architectures (CNNs, RNNs, transformers) are inductive biases, i.e.\ structured regularisers. References: \citep{goodfellow2016deep, prince2023udl}.
+    Neural networks are the function class \( \calH \) of modern ML: compositions of linear maps and element-wise non-linearities, expressive enough to approximate anything (UAT), trained by gradient descent with gradients from the chain rule (backprop).
+
+    Architectures (CNNs, RNNs, transformers) are inductive biases, i.e.\ structured regularisers.
+
+    References: \citep{goodfellow2016deep, prince2023udl}.
 \end{intuition}
 
 \section{Multi-layer perceptrons}
@@ -11,7 +15,9 @@
 
 
 \begin{definition}{MLP}{mlp}
-    \( a^{(0)} = \bx \), \( z^{(l)} = W^{(l)}a^{(l-1)} + b^{(l)} \), \( a^{(l)} = \sigma(z^{(l)}) \) for \( l = 1, \dots, L - 1 \), output \( h_\theta(\bx) = W^{(L)}a^{(L-1)} + b^{(L)} \) (then softmax / sigmoid / identity). \( \sigma \in \set{\mathrm{ReLU}(t) = \max(0, t), \tanh, \sigm, \mathrm{GELU}} \).
+    \( a^{(0)} = \bx \), \( z^{(l)} = W^{(l)}a^{(l-1)} + b^{(l)} \), \( a^{(l)} = \sigma(z^{(l)}) \) for \( l = 1, \dots, L - 1 \), output \( h_\theta(\bx) = W^{(L)}a^{(L-1)} + b^{(L)} \) (then softmax / sigmoid / identity).
+
+    \( \sigma \in \set{\mathrm{ReLU}(t) = \max(0, t), \tanh, \sigm, \mathrm{GELU}} \).
 \end{definition}
 
 \begin{center}
@@ -30,10 +36,18 @@
 \end{center}
 
 \begin{theorem}{Universal approximation \citep{cybenko1989uat}}{uat}
-    Let \( \calX \subset \R^d \) be compact and \( \sigma \) continuous, bounded and non-constant (e.g.\ sigmoid), or ReLU. For every continuous \( f: \calX \to \R \) and \( \varepsilon > 0 \) there is a one-hidden-layer network \( h(\bx) = \sum_{j=1}^{N}c_j\sigma(\bw_j^\top\bx + b_j) \) with \( \sup_{\bx \in \calX}\abs{h(\bx) - f(\bx)} < \varepsilon \). This is the \intro{universal approximation theorem}.
+    Let \( \calX \subset \R^d \) be compact and \( \sigma \) continuous, bounded and non-constant (e.g.\ sigmoid), or ReLU.
+
+    For every continuous \( f: \calX \to \R \) and \( \varepsilon > 0 \) there is a one-hidden-layer network \( h(\bx) = \sum_{j=1}^{N}c_j\sigma(\bw_j^\top\bx + b_j) \) with \( \sup_{\bx \in \calX}\abs{h(\bx) - f(\bx)} < \varepsilon \).
+
+    This is the \intro{universal approximation theorem}\origin{cybenko1989uat,hornik1991uat}.
 \end{theorem}
 \begin{proof}[Constructive sketch (1D, ReLU)]
-    \( f \) is uniformly continuous on \( [a, b] \), so the piecewise-linear interpolant \( \tilde{f} \) on a fine enough grid \( a = t_0 < \dots < t_N = b \) is within \( \varepsilon \). Every piecewise-linear function is a sum of ReLUs: \( \tilde{f}(x) = f(t_0) + s_0(x - t_0) + \sum_{k \geq 1}(s_k - s_{k-1})\mathrm{ReLU}(x - t_k) \) with \( s_k \) the slope on \( [t_k, t_{k+1}] \) (each ReLU switches on a slope change). For sigmoids, steep sigmoids approximate steps, and sums of steps approximate any continuous function; in \( d \) dimensions one uses ridge functions and a density argument (Hahn--Banach) \citep{cybenko1989uat}.
+    \( f \) is uniformly continuous on \( [a, b] \), so the piecewise-linear interpolant \( \tilde{f} \) on a fine enough grid \( a = t_0 < \dots < t_N = b \) is within \( \varepsilon \).
+
+    Every piecewise-linear function is a sum of ReLUs: \( \tilde{f}(x) = f(t_0) + s_0(x - t_0) + \sum_{k \geq 1}(s_k - s_{k-1})\mathrm{ReLU}(x - t_k) \) with \( s_k \) the slope on \( [t_k, t_{k+1}] \) (each ReLU switches on a slope change).
+
+    For sigmoids, steep sigmoids approximate steps, and sums of steps approximate any continuous function; in \( d \) dimensions one uses ridge functions and a density argument (Hahn--Banach) \citep{cybenko1989uat}.
 \end{proof}
 The theorem says nothing about how many units are needed (possibly exponentially many) or whether GD finds them; depth gives efficiency and useful inductive biases.
 
@@ -41,7 +55,9 @@ The theorem says nothing about how many units are needed (possibly exponentially
 \profref{Math-ML}{93--98}
 
 
-Notation: \( w^l_{jk} \) connects unit \( k \) of layer \( l - 1 \) to unit \( j \) of layer \( l \); \( z^l_j = \sum_k w^l_{jk}a^{l-1}_k + b^l_j \), \( a^l_j = \sigma(z^l_j) \); loss \( \calL \). Define the \emph{error} \( \delta^l_j = \partial\calL/\partial z^l_j \).
+Notation: \( w^l_{jk} \) connects unit \( k \) of layer \( l - 1 \) to unit \( j \) of layer \( l \); \( z^l_j = \sum_k w^l_{jk}a^{l-1}_k + b^l_j \), \( a^l_j = \sigma(z^l_j) \); loss \( \calL \).
+
+Define the \emph{error} \( \delta^l_j = \partial\calL/\partial z^l_j \).
 
 \begin{theorem}{Backpropagation equations}{backprop}
     \begin{align*}
@@ -51,7 +67,11 @@ Notation: \( w^l_{jk} \) connects unit \( k \) of layer \( l - 1 \) to unit \( j
     \end{align*}
 \end{theorem}
 \begin{proof}
-    Chain rule \pthmref{thm:chain}. \( \calL \) depends on \( z^l_j \) only through \( z^{l+1}_i = \sum_j w^{l+1}_{ij}\sigma(z^l_j) + b^{l+1}_i \), so \( \delta^l_j = \sum_i\frac{\partial\calL}{\partial z^{l+1}_i}\frac{\partial z^{l+1}_i}{\partial z^l_j} = \sum_i\delta^{l+1}_i w^{l+1}_{ij}\sigma'(z^l_j) \). And \( \partial z^l_j/\partial w^l_{jk} = a^{l-1}_k \), \( \partial z^l_j/\partial b^l_j = 1 \).
+    Chain rule \pthmref{thm:chain}.
+
+    \( \calL \) depends on \( z^l_j \) only through \( z^{l+1}_i = \sum_j w^{l+1}_{ij}\sigma(z^l_j) + b^{l+1}_i \), so \( \delta^l_j = \sum_i\frac{\partial\calL}{\partial z^{l+1}_i}\frac{\partial z^{l+1}_i}{\partial z^l_j} = \sum_i\delta^{l+1}_i w^{l+1}_{ij}\sigma'(z^l_j) \).
+
+    And \( \partial z^l_j/\partial w^l_{jk} = a^{l-1}_k \), \( \partial z^l_j/\partial b^l_j = 1 \).
 \end{proof}
 
 \begin{algorithm}[H]
@@ -65,18 +85,26 @@ Notation: \( w^l_{jk} \) connects unit \( k \) of layer \( l - 1 \) to unit \( j
         \lIf{\( l > 1 \)}{\( \delta^{l-1} \gets ((W^l)^\top\delta^l) \odot \sigma'(z^{l-1}) \)}
     }
 \end{algorithm}
-Cost: one backward pass costs about as much as one forward pass (reverse-mode automatic differentiation), regardless of the number of parameters. The error ``propagates backwards through the weights'', hence the name \intro{backpropagation}.
+Cost: one backward pass costs about as much as one forward pass (reverse-mode automatic differentiation), regardless of the number of parameters.
+
+The error ``propagates backwards through the weights'', hence the name \intro{backpropagation}\origin{rumelhart1986backprop}.
 
 \section{Convolutional neural networks}
 \profref{Math-ML}{99--102}
 
 
-CNNs are \emph{regularised MLPs} for grid-like data (images as 3D volumes \( H \times W \times C \)) with two hard constraints on the weights:
+CNNs\origin{lecun1998cnn} are \emph{regularised MLPs} for grid-like data (images as 3D volumes \( H \times W \times C \)) with two hard constraints on the weights:
 \begin{enumerate}
     \item \textbf{local receptive field}: each unit sees only a small patch of the previous layer;
     \item \textbf{parameter sharing}: the same filter is applied at every location, so the layer is a convolution and is translation-equivariant.
 \end{enumerate}
-\( (K * X)_{ij} = \sum_{a, b, c}K_{abc}X_{i+a, j+b, c} \). Output width for input \( n \), filter \( k \), padding \( p \), stride \( s \): \( \lfloor(n - k + 2p)/s\rfloor + 1 \). A conv layer has \( C_{\text{out}}(k^2C_{\text{in}} + 1) \) parameters, independent of image size. Pooling (max / average) downsamples.
+\( (K * X)_{ij} = \sum_{a, b, c}K_{abc}X_{i+a, j+b, c} \).
+
+Output width for input \( n \), filter \( k \), padding \( p \), stride \( s \): \( \lfloor(n - k + 2p)/s\rfloor + 1 \).
+
+A conv layer has \( C_{\text{out}}(k^2C_{\text{in}} + 1) \) parameters, independent of image size.
+
+Pooling (max / average) downsamples.
 
 \begin{center}
     \begin{tikzpicture}[scale=0.55]
@@ -93,13 +121,17 @@ CNNs are \emph{regularised MLPs} for grid-like data (images as 3D volumes \( H \
         \node[font=\scriptsize] at (12,6) {same weights at every position};
     \end{tikzpicture}
 \end{center}
-Typical classifier: [conv \( \to \) ReLU \( \to \) pool]\( \times N \to \) flatten \( \to \) MLP (LeNet, AlexNet, ResNet, Inception). Encoder--decoders without dense layers (fully convolutional, U-Net) do segmentation and are the denoisers of diffusion models.
+Typical classifier: [conv \( \to \) ReLU \( \to \) pool]\( \times N \to \) flatten \( \to \) MLP (LeNet, AlexNet, ResNet, Inception).
+
+Encoder--decoders without dense layers (fully convolutional, U-Net) do segmentation and are the denoisers of diffusion models.
 
 \section{Recurrent neural networks and vanishing gradients}\label{sec:rnn}
 \profref{Math-ML}{103--108}
 
 
-Sequential data \( \bx = (\bx_1, \dots, \bx_T) \) of variable length (text, clinical time series, video). An RNN shares parameters across time:
+Sequential data \( \bx = (\bx_1, \dots, \bx_T) \) of variable length (text, clinical time series, video).
+
+An RNN shares parameters across time:
 \begin{equation*}
     \bh_t = \sigma(W_h\bh_{t-1} + W_x\bx_t + \bb), \qquad \hat{\by}_t = W_y\bh_t + \bb_y .
 \end{equation*}
@@ -129,13 +161,21 @@ Training unrolls the graph and backpropagates through time (BPTT).
     \), hence
     \(
         \norm{\frac{\partial\bh_t}{\partial\bh_k}} \leq \pbrac{\gamma\,\sigma_{\max}(W_h)}^{t-k}
-    \), \( \gamma = \sup\abs{\sigma'} \). If \( \gamma\sigma_{\max}(W_h) < 1 \), gradients from step \( t \) to step \( k \) decay exponentially in \( t - k \) (\intro{vanishing gradients}); if the product of factors is large, they can explode.
+    \), \( \gamma = \sup\abs{\sigma'} \). If \( \gamma\sigma_{\max}(W_h) < 1 \), gradients from step \( t \) to step \( k \) decay exponentially in \( t - k \) (\intro{vanishing gradients}\origin{bengio1994vanishing,hochreiter1997lstm}); if the product of factors is large, they can explode.
 \end{theorem}
 \begin{proof}
-    Chain rule: \( \partial\bh_i/\partial\bh_{i-1} = \diag{\sigma'(\bz_i)}W_h \). Submultiplicativity of the operator norm, \( \norm{\diag{\sigma'}} \leq \gamma \) and \( \norm{W_h} = \sigma_{\max}(W_h) \).
+    Chain rule: \( \partial\bh_i/\partial\bh_{i-1} = \diag{\sigma'(\bz_i)}W_h \).
+
+    Submultiplicativity of the operator norm, \( \norm{\diag{\sigma'}} \leq \gamma \) and \( \norm{W_h} = \sigma_{\max}(W_h) \).
 \end{proof}
 
-\paragraph{Fix: additive state updates.} Make the update additive with learnt gates (modulators): \( \bh_t = \mathbf{f}_t \odot \bh_{t-1} + \mathbf{i}_t \odot \tilde{\bh}_t \), \( \mathbf{f}_t, \mathbf{i}_t = \sigm(W\bx_t + U\bh_{t-1} + \bb) \). Then \( \partial\bh_t/\partial\bh_{t-1} \approx \diag{\mathbf{f}_t} + \dots \), which can stay near the identity (LSTM \citep{hochreiter1997lstm}, GRU). The same idea across depth is the \intro{residual connection} \( \bx \mapsto \bx + F(\bx) \) \citep{he2016resnet}, whose Jacobian \( \bI + J_F \) does not vanish. Linear recurrences (SSMs, \S\ref{chap:ssm}) take this further.
+\paragraph{Fix: additive state updates.} Make the update additive with learnt gates (modulators): \( \bh_t = \mathbf{f}_t \odot \bh_{t-1} + \mathbf{i}_t \odot \tilde{\bh}_t \), \( \mathbf{f}_t, \mathbf{i}_t = \sigm(W\bx_t + U\bh_{t-1} + \bb) \).
+
+Then \( \partial\bh_t/\partial\bh_{t-1} \approx \diag{\mathbf{f}_t} + \dots \), which can stay near the identity (LSTM \citep{hochreiter1997lstm}, GRU).
+
+The same idea across depth is the \intro{residual connection}\origin{he2016resnet} \( \bx \mapsto \bx + F(\bx) \), whose Jacobian \( \bI + J_F \) does not vanish.
+
+Linear recurrences (SSMs, \S\ref{chap:ssm}) take this further.
 
 \section{Normalisation}
 \profref{Math-ML}{113}
@@ -143,7 +183,9 @@ Training unrolls the graph and backpropagates through time (BPTT).
 
 \begin{itemize}
     \item \textbf{Batch norm} \citep{ioffe2015bn}: per feature, over the mini-batch, \( \hat{z} = (z - \mu_B)/\sqrt{\sigma_B^2 + \epsilon} \), then \( \gamma\hat{z} + \beta \) (learnable).
-    \item \textbf{Layer norm} \citep{ba2016layernorm}: per sample, over its features; batch-size independent and used in transformers. This is \intro{layer normalisation}.
+    \item \textbf{Layer norm} \citep{ba2016layernorm}: per sample, over its features; batch-size independent and used in transformers.
+
+    This is \intro{layer normalisation}\origin{ba2016layernorm}.
 \end{itemize}
 Both stabilise activation scales and act as regularisers.
 
@@ -152,11 +194,13 @@ Both stabilise activation scales and act as regularisers.
 
 
 \begin{itemize}
-    \item \textbf{Transfer learning}: a pretrained network \( g_\phi \) is a composition, so take the output of any layer as an embedding \( \bz = g_\phi^{(\leq l)}(\bx) \) and fine-tune or train a head on it. \textbf{Multi-task}: one shared trunk, several heads.
-    \item \textbf{Knowledge distillation} \citep{hinton2015distill}: teacher \( g_\phi \) (large) and student \( f_\theta \) (fewer parameters). With temperature-softened outputs \( p^\tau = \softmax(\text{logits}/\tau) \):
-        \(
-            \theta^* = \argmin_\theta\ \hat{R}(f_\theta) + \lambda\tau^2\,\E_\bx\KL{p^\tau_{\text{teacher}}(\cdot \mid \bx)}{p^\tau_{\text{student}}(\cdot \mid \bx)}
-        \). Soft labels carry ``dark knowledge'' (relative similarities between classes). Feature-level matching needs equal (or projected) dimensions.
+    \item \textbf{Transfer learning}: a pretrained network \( g_\phi \) is a composition, so take the output of any layer as an embedding \( \bz = g_\phi^{(\leq l)}(\bx) \) and fine-tune or train a head on it.
+
+    \textbf{Multi-task}: one shared trunk, several heads.
+    \item \textbf{Knowledge distillation} \citep{hinton2015distill}: teacher \( g_\phi \) (large) and student \( f_\theta \) (fewer parameters).
+
+    With temperature-softened outputs \( p^\tau = \softmax(\text{logits}/\tau) \):
+        \[ \theta^* = \argmin_\theta\ \hat{R}(f_\theta) + \lambda\tau^2\,\E_\bx\KL{p^\tau_{\text{teacher}}(\cdot \mid \bx)}{p^\tau_{\text{student}}(\cdot \mid \bx)} \]. Soft labels carry ``dark knowledge'' (relative similarities between classes). Feature-level matching needs equal (or projected) dimensions.
 \end{itemize}
 
 \begin{summary}

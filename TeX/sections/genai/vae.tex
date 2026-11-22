@@ -3,7 +3,13 @@
 \chapter{Variational autoencoders}\label{chap:vae}
 
 \begin{intuition}
-    EM needs the exact posterior \( p_\theta(\bz \mid \bx) \), which a neural decoder makes intractable. The VAE replaces the E-step by an encoder network \( q_\phi(\bz \mid \bx) \) (amortised inference) and maximises the ELBO jointly over encoder and decoder by SGD. The reparametrisation trick makes the sampling step differentiable. ``Autoencoder'': the data encode themselves. ``Variational'': we optimise over a distribution \( q \). References: \citep{kingma2014vae, kingma2019intro}, \citep{weng2018vae}.
+    EM needs the exact posterior \( p_\theta(\bz \mid \bx) \), which a neural decoder makes intractable.
+
+    The VAE replaces the E-step by an encoder network \( q_\phi(\bz \mid \bx) \) (amortised inference) and maximises the ELBO jointly over encoder and decoder by SGD.
+
+    The reparametrisation trick makes the sampling step differentiable. ``Autoencoder'': the data encode themselves. ``Variational'': we optimise over a distribution \( q \).
+
+    References: \citep{kingma2014vae, kingma2019intro}, \citep{weng2018vae}.
 \end{intuition}
 
 \section{The neural latent variable model}
@@ -12,13 +18,15 @@
 
 Goals: (a) learn an LVM whose posterior is unknown; (b) sample via a decoder \( p_\theta(\bx \mid \bz) \); (c) do posterior inference / embedding via \( q_\phi(\bz \mid \bx) \).
 \begin{definition}{Variational autoencoder}{vae}
-    A \intro{variational autoencoder} has prior \( p(\bz) = \Normal(\zero, \bI) \), a probabilistic decoder \( p_\theta(\bx \mid \bz) \) and a probabilistic encoder \( q_\phi(\bz \mid \bx) = \Normal\pbrac{\bz; \bmu_\phi(\bx), \diag{\bsigma_\phi^2(\bx)}} \), trained by
+    A \intro{variational autoencoder}\origin{kingma2014vae,rezende2014vae} has prior \( p(\bz) = \Normal(\zero, \bI) \), a probabilistic decoder \( p_\theta(\bx \mid \bz) \) and a probabilistic encoder \( q_\phi(\bz \mid \bx) = \Normal\pbrac{\bz; \bmu_\phi(\bx), \diag{\bsigma_\phi^2(\bx)}} \), trained by
     \begin{equation*}
         \max_{\theta, \phi}\ \sum_i\calJ_{\theta, \phi}(\bx_i), \qquad
         \calJ_{\theta, \phi}(\bx) = \E_{q_\phi(\bz \mid \bx)}\bbrac{\log p_\theta(\bx \mid \bz)} - \KL{q_\phi(\bz \mid \bx)}{p(\bz)} .
     \end{equation*}
 \end{definition}
-By \pthmref{thm:elbo}, \( \calJ_{\theta, \phi}(\bx) = \log p_\theta(\bx) - \KL{q_\phi(\bz \mid \bx)}{p_\theta(\bz \mid \bx)} \): maximising over \( \phi \) makes \( q_\phi \) a good approximate posterior; maximising over \( \theta \) raises a lower bound on the likelihood. The encoder is ``amortised'': one network predicts the posterior for every \( \bx \), instead of a separate E-step per datapoint.
+By \pthmref{thm:elbo}, \( \calJ_{\theta, \phi}(\bx) = \log p_\theta(\bx) - \KL{q_\phi(\bz \mid \bx)}{p_\theta(\bz \mid \bx)} \): maximising over \( \phi \) makes \( q_\phi \) a good approximate posterior; maximising over \( \theta \) raises a lower bound on the likelihood.
+
+The encoder is ``amortised'': one network predicts the posterior for every \( \bx \), instead of a separate E-step per datapoint.
 
 \begin{center}
     \begin{tikzpicture}[node distance=0.55cm and 0.75cm]
@@ -48,23 +56,37 @@ By \pthmref{thm:elbo}, \( \calJ_{\theta, \phi}(\bx) = \log p_\theta(\bx) - \KL{q
 The KL term is analytic; the problem is \( \nabla_\phi\E_{q_\phi(\bz \mid \bx)}[f(\bz)] \) with \( f(\bz) = \log p_\theta(\bx \mid \bz) \): the expectation is w.r.t.\ a distribution whose parameters we differentiate, so the gradient is not itself an expectation and backprop cannot pass through the sampling node.
 
 \begin{proposition}{Score-function (REINFORCE) estimator}{score-fn}
-    \( \nabla_\phi\E_{q_\phi}[f(\bz)] = \E_{q_\phi}\bbrac{f(\bz)\nabla_\phi\log q_\phi(\bz)} \). Unbiased but high variance.
+    \( \nabla_\phi\E_{q_\phi}[f(\bz)] = \E_{q_\phi}\bbrac{f(\bz)\nabla_\phi\log q_\phi(\bz)} \).
+
+    Unbiased but high variance.
 \end{proposition}
 \begin{proof}
-    \( \nabla_\phi\int q_\phi f = \int f\nabla_\phi q_\phi = \int f\,q_\phi\nabla_\phi\log q_\phi \) (log-derivative trick). The same identity gives the policy gradient \pthmref{thm:pg}.
+    \( \nabla_\phi\int q_\phi f = \int f\nabla_\phi q_\phi = \int f\,q_\phi\nabla_\phi\log q_\phi \) (log-derivative trick).
+
+    The same identity gives the policy gradient \pthmref{thm:pg}.
 \end{proof}
 
 \begin{theorem}{Reparametrisation trick}{reparam}
-    Suppose \( \bz = h_\phi(\beps) \) with \( \beps \sim p(\beps) \) independent of \( \phi \) and \( h_\phi \) differentiable. Then
+    Suppose \( \bz = h_\phi(\beps) \) with \( \beps \sim p(\beps) \) independent of \( \phi \) and \( h_\phi \) differentiable.
+
+    Then
     \begin{equation*}
         \nabla_\phi\E_{q_\phi(\bz)}[f(\bz)] = \nabla_\phi\E_{p(\beps)}\bbrac{f(h_\phi(\beps))} = \E_{p(\beps)}\bbrac{\nabla_\phi f(h_\phi(\beps))} .
     \end{equation*}
-    For the Gaussian encoder, \( \bz = \bmu_\phi(\bx) + \bsigma_\phi(\bx) \odot \beps \), \( \beps \sim \Normal(\zero, \bI) \). This is the \intro{reparametrisation trick}.
+    For the Gaussian encoder, \( \bz = \bmu_\phi(\bx) + \bsigma_\phi(\bx) \odot \beps \), \( \beps \sim \Normal(\zero, \bI) \).
+
+    This is the \intro{reparametrisation trick}\origin{kingma2014vae,rezende2014vae}.
 \end{theorem}
 \begin{proof}
-    The first equality is \kl{LOTUS} (the law of \( h_\phi(\beps) \) is \( q_\phi \)). Now the distribution no longer depends on \( \phi \), so the gradient moves inside the expectation (dominated convergence). The Gaussian case is \ppropref{prop:gauss-affine}.
+    The first equality is \kl{LOTUS} (the law of \( h_\phi(\beps) \) is \( q_\phi \)).
+
+    Now the distribution no longer depends on \( \phi \), so the gradient moves inside the expectation (dominated convergence).
+
+    The Gaussian case is \ppropref{prop:gauss-affine}.
 \end{proof}
-Families that can be reparametrised: location--scale families (affine maps of standard noise) and anything with a tractable inverse CDF \pthmref{thm:inv-cdf}, \( \bz = F_\phi^{-1}(\epsilon) \), \( \epsilon \sim \Unif[0, 1] \). Discrete latents cannot (hence VQ-VAE's straight-through estimator).
+Families that can be reparametrised: location--scale families (affine maps of standard noise) and anything with a tractable inverse CDF \pthmref{thm:inv-cdf}, \( \bz = F_\phi^{-1}(\epsilon) \), \( \epsilon \sim \Unif[0, 1] \).
+
+Discrete latents cannot (hence VQ-VAE's straight-through estimator).
 
 \section{The objective in closed form}
 \profref{GenAI}{59--65}
@@ -90,14 +112,20 @@ Independent Bernoulli pixels instead give binary cross-entropy.
         \( (\theta, \phi) \gets (\theta, \phi) - \eta\nabla_{\theta, \phi}\frac{1}{B}\sum_i\calL_i \) \tcp*{backprop: decoder \( \to \) reparam \( \to \) encoder}
     }
 \end{algorithm}
-The KL term has no \( \theta \), so the decoder gradient comes only from reconstruction; the encoder gets both. Updating \( \theta \) and \( \phi \) (jointly or alternately) mirrors EM's alternation.
+The KL term has no \( \theta \), so the decoder gradient comes only from reconstruction; the encoder gets both.
+
+Updating \( \theta \) and \( \phi \) (jointly or alternately) mirrors EM's alternation.
 
 \section{Inference with a trained VAE}
 \profref{GenAI}{66--67}
 
 
 \begin{itemize}
-    \item \textbf{Generation}: \( \bz_{\text{new}} \sim \Normal(\zero, \bI) \); output the decoder mean \( \hat{\bx}_\theta(\bz_{\text{new}}) \), or sample \( \Normal(\hat{\bx}_\theta(\bz_{\text{new}}), c\bI) \). Justification: the KL term pushes \( q_\phi(\bz \mid \bx) \) towards \( p(\bz) \), so prior samples resemble the codes the decoder was trained on. Caveat: the decoder is trained on the aggregate posterior \( q_\phi(\bz) = \E_{p_X}q_\phi(\bz \mid \bx) \), which need not equal the prior (``holes'' in latent space).
+    \item \textbf{Generation}: \( \bz_{\text{new}} \sim \Normal(\zero, \bI) \); output the decoder mean \( \hat{\bx}_\theta(\bz_{\text{new}}) \), or sample \( \Normal(\hat{\bx}_\theta(\bz_{\text{new}}), c\bI) \).
+
+    Justification: the KL term pushes \( q_\phi(\bz \mid \bx) \) towards \( p(\bz) \), so prior samples resemble the codes the decoder was trained on.
+
+    Caveat: the decoder is trained on the aggregate posterior \( q_\phi(\bz) = \E_{p_X}q_\phi(\bz \mid \bx) \), which need not equal the prior (``holes'' in latent space).
     \item \textbf{Embedding}: \( \bz = \bmu_\phi(\bx) \) or a sample from \( q_\phi(\bz \mid \bx) \).
 \end{itemize}
 
@@ -108,31 +136,51 @@ The KL term has no \( \theta \), so the decoder gradient comes only from reconst
 \paragraph{Blur.} Each \( \bx_i \) gets a cloud of codes \( q_\phi(\bz \mid \bx_i) \); clouds of different inputs overlap, and under a Gaussian (MSE) likelihood the optimal decoder output at an overlapping \( \bz \) is the conditional mean of the inputs whose clouds cover it \ppropref{prop:cond-mean-opt}: an average, hence blurry samples.
 
 \begin{definition}{Posterior collapse}{collapse}
-    \intro{posterior collapse}: \( q_\phi(\bz \mid \bx) \approx p(\bz) \) for all \( \bx \) (encoder outputs \( \bmu = \zero, \bsigma = \mathbf{1} \)). The KL term is zero, \( \bz \) carries no information about \( \bx \), and an expressive decoder ignores it (models \( p_X \) on its own).
-\end{definition}
-It arises whenever a prior is imposed on the latent space and the decoder is powerful. Mitigations: KL annealing / lower \( \beta \), weaker decoders, free bits, discrete latents (VQ-VAE).
+    \intro{posterior collapse}: \( q_\phi(\bz \mid \bx) \approx p(\bz) \) for all \( \bx \) (encoder outputs \( \bmu = \zero, \bsigma = \mathbf{1} \)).
 
-\paragraph{VAE as a regularised autoencoder.} The KL term regularises the \emph{latents}, not the weights. Any architectural restriction or prior on intermediate representations is a regulariser, and a regulariser is a constraint with a \kl{Lagrangian} multiplier.
+    The KL term is zero, \( \bz \) carries no information about \( \bx \), and an expressive decoder ignores it (models \( p_X \) on its own).
+\end{definition}
+It arises whenever a prior is imposed on the latent space and the decoder is powerful.
+
+Mitigations: KL annealing / lower \( \beta \), weaker decoders, free bits, discrete latents (VQ-VAE).
+
+\paragraph{VAE as a regularised autoencoder.} The KL term regularises the \emph{latents}, not the weights.
+
+Any architectural restriction or prior on intermediate representations is a regulariser, and a regulariser is a constraint with a \kl{Lagrangian} multiplier.
 
 \begin{proposition}{\( \beta \)-VAE as a constrained problem}{betavae}
-    \( \max_{\theta, \phi}\E_{q_\phi}\log p_\theta(\bx \mid \bz) \) subject to \( \KL{q_\phi(\bz \mid \bx)}{p(\bz)} \leq \epsilon \) has Lagrangian \( \E_{q_\phi}\log p_\theta(\bx \mid \bz) - \beta\pbrac{\KL{q_\phi}{p} - \epsilon} \): the \intro{beta-VAE} objective \citep{higgins2017betavae}, with \( \beta \geq 0 \) the multiplier (\( \beta = 1 \) is the ELBO).
+    \( \max_{\theta, \phi}\E_{q_\phi}\log p_\theta(\bx \mid \bz) \) subject to \( \KL{q_\phi(\bz \mid \bx)}{p(\bz)} \leq \epsilon \) has Lagrangian \( \E_{q_\phi}\log p_\theta(\bx \mid \bz) - \beta\pbrac{\KL{q_\phi}{p} - \epsilon} \): the \intro{beta-VAE}\origin{higgins2017betavae} objective, with \( \beta \geq 0 \) the multiplier (\( \beta = 1 \) is the ELBO).
 \end{proposition}
-Low \( \beta \): sharp reconstructions, high resolution between datapoints, but \( q_\phi \neq p(\bz) \) so generation suffers. High \( \beta \): smoother latent space, better generation and disentanglement, blurrier, closer to collapse. \textbf{Richer priors} (VampPrior \citep{tomczak2018vampprior}: \( p(\bz) = \frac{1}{K}\sum_k q_\phi(\bz \mid \mathbf{u}_k) \) with learnt pseudo-inputs) make the prior multimodal instead of \( \Normal(\zero, \bI) \).
+Low \( \beta \): sharp reconstructions, high resolution between datapoints, but \( q_\phi \neq p(\bz) \) so generation suffers.
+
+High \( \beta \): smoother latent space, better generation and disentanglement, blurrier, closer to collapse.
+
+\textbf{Richer priors} (VampPrior \citep{tomczak2018vampprior}: \( p(\bz) = \frac{1}{K}\sum_k q_\phi(\bz \mid \mathbf{u}_k) \) with learnt pseudo-inputs) make the prior multimodal instead of \( \Normal(\zero, \bI) \).
 
 \section{Vector-quantised VAE}\label{sec:vqvae}
 \profref{GenAI}{70--72}
 
 
 \begin{definition}{VQ-VAE \citep{oord2017vqvae}}{vqvae}
-    A learnt codebook \( \set{\be_m}_{m=1}^{M} \subset \R^k \). Encoder output \( \bz_e(\bx) \); quantisation \( \bz_q(\bx) = \be_{m^*} \), \( m^* = \argmin_m\norm{\bz_e(\bx) - \be_m}_2 \) (vector quantisation, from signal processing). The decoder only ever sees codebook vectors. Loss (\( \sg \) = stop-gradient):
+    A learnt codebook \( \set{\be_m}_{m=1}^{M} \subset \R^k \).
+
+    Encoder output \( \bz_e(\bx) \); quantisation \( \bz_q(\bx) = \be_{m^*} \), \( m^* = \argmin_m\norm{\bz_e(\bx) - \be_m}_2 \) (vector quantisation, from signal processing).
+
+    The decoder only ever sees codebook vectors.
+
+    Loss (\( \sg \) = stop-gradient):
     \begin{equation*}
         \calL = \underbrace{\norm{\bx - D_\theta(\bz_q)}^2}_{\text{reconstruction}} + \underbrace{\norm{\sg[\bz_e] - \be_{m^*}}^2}_{\text{codebook}} + \beta\underbrace{\norm{\bz_e - \sg[\be_{m^*}]}^2}_{\text{commitment}} .
     \end{equation*}
-    \( \argmin \) has no gradient, so the \emph{straight-through estimator} copies \( \nabla_{\bz_q}\calL \) to \( \bz_e \). This is the \intro{VQ-VAE}.
+    \( \argmin \) has no gradient, so the \emph{straight-through estimator} copies \( \nabla_{\bz_q}\calL \) to \( \bz_e \).
+
+    This is the \intro{VQ-VAE}\origin{oord2017vqvae}.
 \end{definition}
 \begin{itemize}
     \item In practice the latent is a tensor (e.g.\ a spatial grid \( \R^{k \times P} \)), each column quantised: an image becomes a grid of discrete tokens (also used for audio, phonemes).
-    \item No continuous prior is imposed, so no posterior collapse; weakly regularised and expressive. Some version of VQ-VAE sits in most current generative stacks.
+    \item No continuous prior is imposed, so no posterior collapse; weakly regularised and expressive.
+
+    Some version of VQ-VAE sits in most current generative stacks.
     \item \textbf{Sampling}: the prior over codes is not fixed, so fit a generative model to the codes \( \bz_q(\bx_i) \) (a GMM in lecture; an AR transformer or diffusion model in practice), sample codes, decode.
 \end{itemize}
 
@@ -150,7 +198,9 @@ Low \( \beta \): sharp reconstructions, high resolution between datapoints, but 
 \end{center}
 This two-stage recipe is \kl{latent diffusion} when the second stage is a diffusion model \psecref{sec:ldm}.
 
-\paragraph{Towards diffusion.} A hierarchical VAE stacks latents \( \bx \to \bz_1 \to \dots \to \bz_T \). Fix the encoder to a noising Markov chain, give every latent the data dimension, and the ELBO becomes a sum of Gaussian regressions: a diffusion model.
+\paragraph{Towards diffusion.} A hierarchical VAE stacks latents \( \bx \to \bz_1 \to \dots \to \bz_T \).
+
+Fix the encoder to a noising Markov chain, give every latent the data dimension, and the ELBO becomes a sum of Gaussian regressions: a diffusion model.
 
 \begin{summary}
     \begin{itemize}

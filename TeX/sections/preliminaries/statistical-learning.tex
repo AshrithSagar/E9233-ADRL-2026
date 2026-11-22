@@ -3,14 +3,24 @@
 \chapter{Statistical learning}\label{chap:slt}
 
 \begin{intuition}
-    Two equivalent lenses on learning. The \emph{probabilistic} lens estimates a distribution by minimising a divergence (MLE = min KL). The \emph{risk} lens estimates a predictor by minimising average loss (ERM). With the right likelihood / loss pairing they coincide, and adding a prior gives regularisation. References: \citep[Ch.~1--3]{bishop2006prml}, \citep{shalev2014uml}, \citep{hastie2009esl}.
+    Two equivalent lenses on learning.
+
+    The \emph{probabilistic} lens estimates a distribution by minimising a divergence (MLE = min KL).
+
+    The \emph{risk} lens estimates a predictor by minimising average loss (ERM).
+
+    With the right likelihood / loss pairing they coincide, and adding a prior gives regularisation.
+
+    References: \citep[Ch.~1--3]{bishop2006prml}, \citep{shalev2014uml}, \citep{hastie2009esl}.
 \end{intuition}
 
 \section{Setup}
 \profref{Math-ML}{8--12}
 
 
-\( D = \set{(\bx_i, y_i)}_{i=1}^{n} \iid p_{XY} \), \( \bx_i \in \R^d \), \( y_i \in \R \) (regression) or \( \set{1, \dots, K} \) (classification). Distribution estimation tasks: \( p_{Y \mid X} \) (discriminative), \( p_{X \mid Y} \) and \( p_Y \) (class-conditional, generative classifiers), \( p_X \) (unsupervised / generative).
+\( D = \set{(\bx_i, y_i)}_{i=1}^{n} \iid p_{XY} \), \( \bx_i \in \R^d \), \( y_i \in \R \) (regression) or \( \set{1, \dots, K} \) (classification).
+
+Distribution estimation tasks: \( p_{Y \mid X} \) (discriminative), \( p_{X \mid Y} \) and \( p_Y \) (class-conditional, generative classifiers), \( p_X \) (unsupervised / generative).
 
 \section{Maximum likelihood estimation}\label{sec:mle}
 \profref{Math-ML}{15--19, 27--31}
@@ -24,15 +34,25 @@
     The right-hand side is \intro{maximum likelihood estimation}.
 \end{theorem}
 \begin{proof}
-    \( \KL{p_V}{p_\theta} = \E_{p_V}\log p_V - \E_{p_V}\log p_\theta \); the first term (negative entropy of the data) does not depend on \( \theta \). Replace the expectation by the sample mean (\kl{law of large numbers}).
+    \( \KL{p_V}{p_\theta} = \E_{p_V}\log p_V - \E_{p_V}\log p_\theta \); the first term (negative entropy of the data) does not depend on \( \theta \).
+
+    Replace the expectation by the sample mean (\kl{law of large numbers}).
 \end{proof}
 
 \begin{example}{Gaussian MLE}{gauss-mle}
-    \( p_\theta = \Normal(\mu, \sigma^2) \): \( \ell(\mu, \sigma^2) = -\frac{N}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_i(v_i - \mu)^2 \). Setting derivatives to zero: \( \mu_{\mathrm{ML}} = \frac{1}{N}\sum_i v_i \), \( \sigma^2_{\mathrm{ML}} = \frac{1}{N}\sum_i(v_i - \mu_{\mathrm{ML}})^2 \) (biased by a factor \( \frac{N-1}{N} \)).
+    \( p_\theta = \Normal(\mu, \sigma^2) \): \( \ell(\mu, \sigma^2) = -\frac{N}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_i(v_i - \mu)^2 \).
+
+    Setting derivatives to zero: \( \mu_{\mathrm{ML}} = \frac{1}{N}\sum_i v_i \), \( \sigma^2_{\mathrm{ML}} = \frac{1}{N}\sum_i(v_i - \mu_{\mathrm{ML}})^2 \) (biased by a factor \( \frac{N-1}{N} \)).
 \end{example}
 
 \begin{example}{Categorical MLE (loaded die)}{cat-mle}
-    \( v_i \in \set{a_1, \dots, a_m} \), \( \theta = (p_1, \dots, p_m) \). One-hot \( \bz_i \in \set{0, 1}^m \) gives \( p_\theta(v_i) = \prod_j p_j^{z_{ij}} \). Maximise \( \sum_{i,j}z_{ij}\log p_j \) s.t.\ \( \sum_j p_j = 1 \): the \kl{Lagrangian} \( \sum_{i,j}z_{ij}\log p_j + \lambda(1 - \sum_j p_j) \) has stationarity \( p_j = n_j/\lambda \) with \( n_j = \sum_i z_{ij} \), and the constraint forces \( \lambda = N \). So \( p_j = n_j/N \): empirical frequencies.
+    \( v_i \in \set{a_1, \dots, a_m} \), \( \theta = (p_1, \dots, p_m) \).
+
+    One-hot \( \bz_i \in \set{0, 1}^m \) gives \( p_\theta(v_i) = \prod_j p_j^{z_{ij}} \).
+
+    Maximise \( \sum_{i,j}z_{ij}\log p_j \) s.t.\ \( \sum_j p_j = 1 \): the \kl{Lagrangian} \( \sum_{i,j}z_{ij}\log p_j + \lambda(1 - \sum_j p_j) \) has stationarity \( p_j = n_j/\lambda \) with \( n_j = \sum_i z_{ij} \), and the constraint forces \( \lambda = N \).
+
+    So \( p_j = n_j/N \): empirical frequencies.
 \end{example}
 
 \begin{example}{Regression and classification}{reg-class-mle}
@@ -45,7 +65,11 @@
 
 
 \begin{definition}{Loss, risk, ERM}{erm}
-    A loss \( L: \calY \times \calY \to \R_{\geq 0} \) (squared, 0-1, cross-entropy, hinge). The \intro{true risk} \( R(h) = \E_{(\bx, y) \sim p_{XY}}L(h(\bx), y) \) cannot be computed (\( p_{XY} \) unknown). \intro{empirical risk minimisation}: \( \hat{h} = \argmin_{h \in \calH}\hat{R}(h) \), \( \hat{R}(h) = \frac{1}{n}\sum_i L(h(\bx_i), y_i) \).
+    A loss \( L: \calY \times \calY \to \R_{\geq 0} \) (squared, 0-1, cross-entropy, hinge).
+
+    The \intro{true risk} \( R(h) = \E_{(\bx, y) \sim p_{XY}}L(h(\bx), y) \) cannot be computed (\( p_{XY} \) unknown).
+
+    \intro{empirical risk minimisation}: \( \hat{h} = \argmin_{h \in \calH}\hat{R}(h) \), \( \hat{R}(h) = \frac{1}{n}\sum_i L(h(\bx_i), y_i) \).
 \end{definition}
 
 \( \hat{R}(h) \to R(h) \) for each fixed \( h \) (LLN), but the minimiser \( \hat{h} \) depends on the data, so \( R(\hat{h}) \) can be far from \( \min_h R(h) \): \textbf{generalisation} is the question of when \( \hat{h} \approx h^* \) \psecref{sec:bias-variance}.
@@ -74,21 +98,31 @@
     Under 0-1 loss the true risk is minimised by the \intro{Bayes classifier} \( h_B(\bx) = \argmax_k p(y = k \mid \bx) \), with risk \( R(h_B) = 1 - \E_\bx\max_k p(y = k \mid \bx) \).
 \end{theorem}
 \begin{proof}[Proof (binary case, as in lecture)]
-    Any \( h \) partitions \( \R^d \) into \( S_0 = \set{h = 0} \), \( S_1 = \set{h = 1} \). With 0-1 loss, \( R(h) = \mathbb{P}(h(\bx) \neq y) \):
+    Any \( h \) partitions \( \R^d \) into \( S_0 = \set{h = 0} \), \( S_1 = \set{h = 1} \).
+
+    With 0-1 loss, \( R(h) = \mathbb{P}(h(\bx) \neq y) \):
     \begin{align*}
         R(h) &= \mathbb{P}(\bx \in S_1, y = 0) + \mathbb{P}(\bx \in S_0, y = 1) \\
         &= \int_{S_1}p(y{=}0)\,p(\bx \mid y{=}0)\dd\bx + \int_{S_0}p(y{=}1)\,p(\bx \mid y{=}1)\dd\bx .
     \end{align*}
-    Each \( \bx \) lies in exactly one region and contributes one of \( p(y{=}0)p(\bx \mid 0) \) or \( p(y{=}1)p(\bx \mid 1) \). The integral is minimised by assigning each \( \bx \) to the region where it contributes the smaller term: \( \bx \in S_1 \iff p(y{=}1)p(\bx \mid 1) \geq p(y{=}0)p(\bx \mid 0) \iff p(y{=}1 \mid \bx) \geq p(y{=}0 \mid \bx) \) (Bayes' rule). This is \( h_B \), and \( R(h_B) = \int\min_k p(y{=}k)p(\bx \mid k)\dd\bx \).
+    Each \( \bx \) lies in exactly one region and contributes one of \( p(y{=}0)p(\bx \mid 0) \) or \( p(y{=}1)p(\bx \mid 1) \).
+
+    The integral is minimised by assigning each \( \bx \) to the region where it contributes the smaller term: \( \bx \in S_1 \iff p(y{=}1)p(\bx \mid 1) \geq p(y{=}0)p(\bx \mid 0) \iff p(y{=}1 \mid \bx) \geq p(y{=}0 \mid \bx) \) (Bayes' rule).
+
+    This is \( h_B \), and \( R(h_B) = \int\min_k p(y{=}k)p(\bx \mid k)\dd\bx \).
 \end{proof}
-For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx] \) \ppropref{prop:cond-mean-opt}. Either way, the optimal predictor is a functional of \( p_{Y \mid X} \): \textbf{density estimation is the core problem}.
+For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx] \) \ppropref{prop:cond-mean-opt}.
+
+Either way, the optimal predictor is a functional of \( p_{Y \mid X} \): \textbf{density estimation is the core problem}.
 
 \section{Generalisation: bias--variance}\label{sec:bias-variance}
 \profref{Math-ML}{64--70}
 
 
 \begin{theorem}{Bias--variance decomposition}{bias-variance}
-    Let \( h_D \) be learnt from a random training set \( D \), \( \bar{h}(\bx) = \E_D[h_D(\bx)] \), \( \bar{y}(\bx) = \E[y \mid \bx] \). For squared loss,
+    Let \( h_D \) be learnt from a random training set \( D \), \( \bar{h}(\bx) = \E_D[h_D(\bx)] \), \( \bar{y}(\bx) = \E[y \mid \bx] \).
+
+    For squared loss,
     \begin{equation*}
         \E_D\E_{\bx, y}(h_D(\bx) - y)^2
         = \underbrace{\E_{\bx}\E_D(h_D - \bar{h})^2}_{\text{variance}} + \underbrace{\E_{\bx}(\bar{h} - \bar{y})^2}_{\text{bias}^2} + \underbrace{\E_{\bx, y}(\bar{y} - y)^2}_{\text{irreducible noise}} .
@@ -96,7 +130,9 @@ For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx]
     This is the \intro{bias--variance decomposition}.
 \end{theorem}
 \begin{proof}
-    Insert \( \pm\bar{h} \): \( \E(h_D - y)^2 = \E(h_D - \bar{h})^2 + \E(\bar{h} - y)^2 + 2\E[(h_D - \bar{h})(\bar{h} - y)] \); the cross term is \( 2\E_{\bx, y}\bbrac{(\bar{h} - y)\E_D[h_D - \bar{h}]} = 0 \) since \( D \) is independent of the test point. Insert \( \pm\bar{y} \) in \( \E(\bar{h} - y)^2 \); the cross term is \( 2\E_\bx\bbrac{(\bar{h} - \bar{y})\E[\bar{y} - y \mid \bx]} = 0 \).
+    Insert \( \pm\bar{h} \): \( \E(h_D - y)^2 = \E(h_D - \bar{h})^2 + \E(\bar{h} - y)^2 + 2\E[(h_D - \bar{h})(\bar{h} - y)] \); the cross term is \( 2\E_{\bx, y}\bbrac{(\bar{h} - y)\E_D[h_D - \bar{h}]} = 0 \) since \( D \) is independent of the test point.
+
+    Insert \( \pm\bar{y} \) in \( \E(\bar{h} - y)^2 \); the cross term is \( 2\E_\bx\bbrac{(\bar{h} - \bar{y})\E[\bar{y} - y \mid \bx]} = 0 \).
 \end{proof}
 
 \begin{center}
@@ -111,19 +147,27 @@ For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx]
     \end{tikzpicture}
 \end{center}
 \begin{itemize}
-    \item Bias: error of the \emph{average} hypothesis (the class is too restrictive). Variance: sensitivity to the particular training set.
+    \item Bias: error of the \emph{average} hypothesis (the class is too restrictive).
+
+    Variance: sensitivity to the particular training set.
     \item Example \( y = ax + b + \epsilon \): \( h(x) = 2 \) has zero variance, high bias; a lookup table \( h(\bx_i) = y_i \) (0 elsewhere) has zero training error but high variance.
-    \item Practical rule from lecture: start in the low-bias / high-variance regime (over-parametrised models), then add \kl{regularisation}. Select hyperparameters by \intro{cross-validation}: train / validation / test splits, or \( K \)-fold (rotate the held-out fold and average).
+    \item Practical rule from lecture: start in the low-bias / high-variance regime (over-parametrised models), then add \kl{regularisation}.
+
+    Select hyperparameters by \intro{cross-validation}: train / validation / test splits, or \( K \)-fold (rotate the held-out fold and average).
 \end{itemize}
 
 \section{Regularisation and MAP estimation}\label{sec:reg-map}
 \profref{Math-ML}{46--49, 71--76}
 
 
-\intro{regularisation}: anything that raises bias to lower variance. (a) Parameter penalties \( \hat{R}(\theta) + \lambda\Omega(\theta) \) (\( \ell_2 \), \( \ell_1 \)); (b) architectural restrictions (CNNs); (c) optimisation choices (early stopping, SGD noise); (d) data augmentation / noise injection (training on \( \bx_i + \beps \) is, to second order, Tikhonov regularisation).
+\intro{regularisation}: anything that raises bias to lower variance.
+
+(a) Parameter penalties \( \hat{R}(\theta) + \lambda\Omega(\theta) \) (\( \ell_2 \), \( \ell_1 \)); (b) architectural restrictions (CNNs); (c) optimisation choices (early stopping, SGD noise); (d) data augmentation / noise injection (training on \( \bx_i + \beps \) is, to second order, Tikhonov regularisation).
 
 \begin{definition}{MAP estimation and conjugate priors}{map}
-    Treat \( \theta \) as random with prior \( p(\theta) \); \( p(\theta \mid D) \propto p(D \mid \theta)p(\theta) \); \intro{MAP estimation}: \( \theta_{\mathrm{MAP}} = \argmax_\theta p(\theta \mid D) \). A \intro{conjugate prior} yields a posterior in the same family.
+    Treat \( \theta \) as random with prior \( p(\theta) \); \( p(\theta \mid D) \propto p(D \mid \theta)p(\theta) \); \intro{MAP estimation}: \( \theta_{\mathrm{MAP}} = \argmax_\theta p(\theta \mid D) \).
+
+    A \intro{conjugate prior} yields a posterior in the same family.
 \end{definition}
 
 \begin{proposition}{Regularised ERM is MAP}{reg-map}
@@ -137,7 +181,9 @@ For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx]
 \end{proof}
 
 \begin{example}{Beta--Bernoulli}{beta-bern}
-    MLE can be poor for small \( n \): \( D = \set{1, 1, 1, 1} \Rightarrow \theta_{\mathrm{ML}} = 1 \). With prior \( \Beta(\alpha, \beta) \):
+    MLE can be poor for small \( n \): \( D = \set{1, 1, 1, 1} \Rightarrow \theta_{\mathrm{ML}} = 1 \).
+
+    With prior \( \Beta(\alpha, \beta) \):
     \(
         p(\theta \mid D) \propto \theta^{s + \alpha - 1}(1 - \theta)^{n - s + \beta - 1} = \Beta(\alpha + s, \beta + n - s)
     \), \( s = \sum_i x_i \), so
@@ -150,14 +196,24 @@ For squared loss the optimal predictor is the conditional mean \( \E[y \mid \bx]
 \profref{Math-ML}{49--54}
 
 
-Let \( R \) be a small region around \( \bx \) with volume \( V \) and \( P = \int_R p \approx p(\bx)V \). The count \( k \) of the \( n \) samples in \( R \) is Binomial\( (n, P) \), whose MLE is \( \hat{P} = k/n \). Hence
+Let \( R \) be a small region around \( \bx \) with volume \( V \) and \( P = \int_R p \approx p(\bx)V \).
+
+The count \( k \) of the \( n \) samples in \( R \) is Binomial\( (n, P) \), whose MLE is \( \hat{P} = k/n \).
+
+Hence
 \begin{equation*}
     \boxed{\hat{p}(\bx) = \frac{k}{nV}}
 \end{equation*}
-Fix \( V \), count \( k \): \kl{Parzen window}. Fix \( k \), grow \( V \): \kl{k-nearest neighbours}.
+Fix \( V \), count \( k \): \kl{Parzen window}.
+
+Fix \( k \), grow \( V \): \kl{k-nearest neighbours}.
 \begin{itemize}
     \item \intro{Parzen window}: hypercube of side \( h \), \( \hat{p}(\bx) = \frac{1}{nh^d}\sum_i\varphi\pbrac{\frac{\bx - \bx_i}{h}} \) with \( \varphi(\bu) = \ind{\abs{u_j} \leq \half\ \forall j} \); a Gaussian \( \varphi \) gives a smooth kernel density estimate.
-    \item \intro{k-nearest neighbours}: grow a ball until it holds \( k \) points, \( k_c \) of class \( c \). Then \( \hat{p}(\bx \mid c) = \frac{k_c}{n_cV} \), \( \hat{p}(c) = \frac{n_c}{n} \Rightarrow \hat{p}(c \mid \bx) = \frac{k_c}{k} \). The Bayes classifier with these estimates is the \( k \)-NN classifier (majority vote).
+    \item \intro{k-nearest neighbours}: grow a ball until it holds \( k \) points, \( k_c \) of class \( c \).
+
+    Then \( \hat{p}(\bx \mid c) = \frac{k_c}{n_cV} \), \( \hat{p}(c) = \frac{n_c}{n} \Rightarrow \hat{p}(c \mid \bx) = \frac{k_c}{k} \).
+
+    The Bayes classifier with these estimates is the \( k \)-NN classifier (majority vote).
 \end{itemize}
 
 \begin{summary}

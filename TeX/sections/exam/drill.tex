@@ -5,7 +5,9 @@
 \subsection*{Foundations}
 \begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=*, itemsep=3pt]
     \item \emph{Why do we need \( \sigma \)-algebras?} Not every subset of an uncountable \( \Omega \) can consistently be assigned a probability; \( \sigma \)-algebras (e.g.\ Borel) are the collections where countable additivity works.
-    \item \emph{What is a random variable, and what is its law?} A measurable map \( X: \Omega \to \R^d \); its law is the push-forward \( \mathbb{P}(X^{-1}(\cdot)) \). Generative models are learnt push-forwards of noise.
+    \item \emph{What is a random variable, and what is its law?} A measurable map \( X: \Omega \to \R^d \); its law is the push-forward \( \mathbb{P}(X^{-1}(\cdot)) \).
+
+    Generative models are learnt push-forwards of noise.
     \item \emph{State the density transformation formula.} \( p_Y(\by) = p_X(T^{-1}\by)\abs{\det J_{T^{-1}}(\by)} \) for a diffeomorphism \( T \).
     \item \emph{Why is MLE the same as minimising KL?} \( \KL{p_X}{p_\theta} = -H(p_X) - \E_{p_X}\log p_\theta \); the entropy does not depend on \( \theta \).
     \item \emph{Forward vs reverse KL?} Forward (MLE) is mass-covering (blurry, covers all modes); reverse is mode-seeking.

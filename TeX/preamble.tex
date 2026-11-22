@@ -11,7 +11,7 @@
 \usepackage[numbers,sort]{natbib}
 \usepackage[dvipsnames]{xcolor}
 \usepackage{pgfplots}
-\usepackage{hyperref}
+\usepackage[backref=page]{hyperref}
 \usepackage[notion,quotation]{knowledge}
 
 \pgfplotsset{compat=1.18}
@@ -32,6 +32,9 @@
 }
 
 \raggedbottom{}
+\linespread{1.12}
+\setlength{\abovedisplayskip}{8pt plus 2pt}
+\setlength{\belowdisplayskip}{8pt plus 2pt}
 \makeindex{}
 
 %% ---------------------------------------------------------------- headings
@@ -58,16 +61,16 @@
 \titlespacing*{\subsection}{0pt}{0.6em}{0.2em}
 \titlespacing*{\subsubsection}{0pt}{0.4em}{0.2em}
 
-\setlength{\parskip}{0.25em}
+\setlength{\parskip}{0.65em plus 0.15em}
 \setlength{\parindent}{0pt}
-\setlist{noitemsep, topsep=2pt}
+\setlist{itemsep=4pt, parsep=3pt, topsep=5pt}
 \setcounter{tocdepth}{1}
 \setcounter{secnumdepth}{2}
 
 %% ---------------------------------------------------------------- theorem-like boxes
 %% Usage: \begin{theorem}{Title}{label} ... \end{theorem}, referenced as thm:label, etc.
 \tcbset{
-    thmbox/.style={enhanced, breakable, boxrule=0.6pt, arc=1.5pt, fonttitle=\bfseries, separator sign none, description delimiters parenthesis},
+    thmbox/.style={enhanced, breakable, before upper={\setlength{\parskip}{0.45em}}, boxrule=0.6pt, arc=1.5pt, fonttitle=\bfseries, separator sign none, description delimiters parenthesis},
 }
 \NewTcbTheorem[number within=chapter]{definition}{Definition}{thmbox, colback=cyan!4!white, colframe=cyan!45!black}{def}
 \NewTcbTheorem[use counter from=definition]{theorem}{Theorem}{thmbox, colback=green!4!white, colframe=green!40!black}{thm}
@@ -77,10 +80,15 @@
 \NewTcbTheorem[use counter from=definition]{example}{Example}{thmbox, colback=gray!4!white, colframe=gray!60!black}{ex}
 
 %% Informal boxes
-\newtcolorbox{intuition}[1][Intuition]{enhanced, breakable, boxrule=0pt, leftrule=2.5pt, arc=0pt, colback=violet!4!white, colframe=violet!60!black, fonttitle=\bfseries\color{violet!60!black}, coltitle=violet!60!black, colbacktitle=violet!4!white, title={#1}, attach title to upper={\ \ }}
-\newtcolorbox{summary}[1][Summary]{enhanced, breakable, boxrule=0.6pt, arc=1.5pt, colback=blue!3!white, colframe=blue!50!black, fonttitle=\bfseries, title={#1}}
-\newtcolorbox{examtip}[1][Exam tip]{enhanced, breakable, boxrule=0.6pt, arc=1.5pt, colback=orange!5!white, colframe=orange!70!black, fonttitle=\bfseries, title={#1}}
+\newtcolorbox{intuition}[1][Intuition]{enhanced, breakable, before upper={\setlength{\parskip}{0.45em}}, boxrule=0pt, leftrule=2.5pt, arc=0pt, colback=violet!4!white, colframe=violet!60!black, fonttitle=\bfseries\color{violet!60!black}, coltitle=violet!60!black, colbacktitle=violet!4!white, title={#1}, attach title to upper={\ \ }}
+\newtcolorbox{summary}[1][Summary]{enhanced, breakable, before upper={\setlength{\parskip}{0.45em}}, boxrule=0.6pt, arc=1.5pt, colback=blue!3!white, colframe=blue!50!black, fonttitle=\bfseries, title={#1}}
+\newtcolorbox{examtip}[1][Exam tip]{enhanced, breakable, before upper={\setlength{\parskip}{0.45em}}, boxrule=0.6pt, arc=1.5pt, colback=orange!5!white, colframe=orange!70!black, fonttitle=\bfseries, title={#1}}
 \newtcolorbox{remarkbox}[1][Remark]{enhanced, breakable, boxrule=0pt, leftrule=2.5pt, arc=0pt, colback=gray!5!white, colframe=gray!60!black, fonttitle=\bfseries, coltitle=gray!30!black, colbacktitle=gray!5!white, title={#1}, attach title to upper={\ \ }}
+
+%% Origin tag: links an idea to the paper(s) that introduced it, e.g. \origin{ho2020ddpm}
+\newcommand{\origin}[1]{\,{\footnotesize\textcolor{teal!70!black}{\textsf{orig.}}~\citep{#1}}}
+\renewcommand*{\backref}[1]{}
+\renewcommand*{\backrefalt}[4]{\ifcase #1 \or {\footnotesize\textcolor{gray}{(cited p.~#2)}}\else {\footnotesize\textcolor{gray}{(cited pp.~#2)}}\fi}
 
 %% Proofs end with a box and can break across pages
 \renewcommand{\qedsymbol}{\(\blacksquare\)}

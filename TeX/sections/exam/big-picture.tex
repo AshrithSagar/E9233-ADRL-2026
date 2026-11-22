@@ -60,8 +60,12 @@
 \section{Six moves behind almost every proof}
 
 \begin{enumerate}
-    \item \textbf{Jensen} \pthmref{thm:jensen}: \( \log\E \geq \E\log \). Gives the ELBO, Gibbs' inequality, \( f \)-divergence non-negativity, the VDM bound.
-    \item \textbf{Conditional mean is the MSE minimiser} \ppropref{prop:cond-mean-opt}: regressing on a noisy / conditional target learns its conditional expectation. Gives denoising, denoising score matching, CFM, bias--variance.
+    \item \textbf{Jensen} \pthmref{thm:jensen}: \( \log\E \geq \E\log \).
+
+    Gives the ELBO, Gibbs' inequality, \( f \)-divergence non-negativity, the VDM bound.
+    \item \textbf{Conditional mean is the MSE minimiser} \ppropref{prop:cond-mean-opt}: regressing on a noisy / conditional target learns its conditional expectation.
+
+    Gives denoising, denoising score matching, CFM, bias--variance.
     \item \textbf{Log-derivative trick} \( \nabla p = p\nabla\log p \): policy gradient, score-function estimator, Tweedie, marginal score as posterior average.
     \item \textbf{Reparametrise / push forward}: LOTUS, \( \bz = \bmu + \bsigma \odot \beps \), density transform \( p_Y = p_X/\abs{\det J} \), conditional flows \( \psi_t(\bx_0 \mid \bz) = \alpha_t\bz + \beta_t\bx_0 \).
     \item \textbf{Completing the square / Gaussian algebra} \plemref{lem:complete-square}: DDPM posterior, Gaussian KL, GMM M-step, Bayesian linear models.

@@ -3,7 +3,9 @@
 \chapter{Unsupervised and self-supervised learning}\label{chap:ssl}
 
 \begin{intuition}
-    Without labels we estimate the marginal \( p_X \) (often through an LVM), or we invent a classification task from the data itself: data vs noise (NCE), matching views vs non-matching views (InfoNCE), or predicting the representation of a masked part (JEPA). References: \citep{gutmann2010nce, oord2018cpc, chen2020simclr, assran2023ijepa}.
+    Without labels we estimate the marginal \( p_X \) (often through an LVM), or we invent a classification task from the data itself: data vs noise (NCE), matching views vs non-matching views (InfoNCE), or predicting the representation of a masked part (JEPA).
+
+    References: \citep{gutmann2010nce, oord2018cpc, chen2020simclr, assran2023ijepa}.
 \end{intuition}
 
 \section{Estimating the marginal}
@@ -16,13 +18,21 @@ Unsupervised learning estimates \( p_X \) from \( D \iid p_X \), typically with 
 \profref{Math-ML}{141--144}
 
 
-\paragraph{Problem.} Unnormalised models \( p_\theta(\bx) = \tilde{p}_\theta(\bx)/Z(\theta) \) (energy-based models \( \tilde{p}_\theta = e^{-E_\theta} \)) have an intractable \( Z(\theta) = \int\tilde{p}_\theta \), so the likelihood cannot be evaluated. Can \emph{classification} estimate a density?
+\paragraph{Problem.} Unnormalised models \( p_\theta(\bx) = \tilde{p}_\theta(\bx)/Z(\theta) \) (energy-based models \( \tilde{p}_\theta = e^{-E_\theta} \)) have an intractable \( Z(\theta) = \int\tilde{p}_\theta \), so the likelihood cannot be evaluated.
 
-\paragraph{Setup.} Treat \( c = -\log Z \) as a free parameter: \( \log p_\theta(\bx) = \log\tilde{p}_\theta(\bx) + c \). Draw \( M \) noise samples \( \by_j \iid p_n \) (a known, easy density), \( \nu = M/N \). Label data \( C = 1 \) and noise \( C = 0 \). By Bayes' rule
+Can \emph{classification} estimate a density?
+
+\paragraph{Setup.} Treat \( c = -\log Z \) as a free parameter: \( \log p_\theta(\bx) = \log\tilde{p}_\theta(\bx) + c \).
+
+Draw \( M \) noise samples \( \by_j \iid p_n \) (a known, easy density), \( \nu = M/N \).
+
+Label data \( C = 1 \) and noise \( C = 0 \).
+
+By Bayes' rule
 \begin{equation*}
     p(C = 1 \mid \bu) = \frac{p_\theta(\bu)}{p_\theta(\bu) + \nu p_n(\bu)} = \sigma\pbrac{G_\theta(\bu) - \log\nu}, \qquad G_\theta(\bu) = \log p_\theta(\bu) - \log p_n(\bu) .
 \end{equation*}
-\intro{noise-contrastive estimation} fits this classifier by logistic regression, with \( h_\theta = \sigma(G_\theta - \log\nu) \):
+\intro{noise-contrastive estimation}\origin{gutmann2010nce} fits this classifier by logistic regression, with \( h_\theta = \sigma(G_\theta - \log\nu) \):
 \begin{equation*}
     J(\theta) = \sum_{i=1}^{N}\log h_\theta(\bx_i) + \sum_{j=1}^{M}\log\pbrac{1 - h_\theta(\by_j)} .
 \end{equation*}
@@ -31,17 +41,23 @@ Unsupervised learning estimates \( p_X \) from \( D \iid p_X \), typically with 
     If \( p_n > 0 \) wherever \( p_X > 0 \), the population version of \( J \) is maximised iff \( p_\theta = p_X \); in particular the learnt \( c \) equals \( -\log Z \) (automatic normalisation).
 \end{theorem}
 \begin{proof}
-    Dividing by \( N \), the population objective is \( \int\bbrac{p_X(\bu)\log h(\bu) + \nu p_n(\bu)\log(1 - h(\bu))}\dd\bu \). Pointwise, \( a\log h + b\log(1 - h) \) is maximised at \( h = a/(a + b) \), i.e.\ \( h^* = \frac{p_X}{p_X + \nu p_n} \) (the \kl{optimal discriminator}, \ppropref{prop:opt-disc}). \( h_\theta = \frac{p_\theta}{p_\theta + \nu p_n} \) equals \( h^* \) iff \( p_\theta = p_X \).
+    Dividing by \( N \), the population objective is \( \int\bbrac{p_X(\bu)\log h(\bu) + \nu p_n(\bu)\log(1 - h(\bu))}\dd\bu \).
+
+    Pointwise, \( a\log h + b\log(1 - h) \) is maximised at \( h = a/(a + b) \), i.e.\ \( h^* = \frac{p_X}{p_X + \nu p_n} \) (the \kl{optimal discriminator}, \ppropref{prop:opt-disc}).
+
+    \( h_\theta = \frac{p_\theta}{p_\theta + \nu p_n} \) equals \( h^* \) iff \( p_\theta = p_X \).
 \end{proof}
 
 \section{Contrastive learning and InfoNCE}\label{sec:infonce}
 \profref{Math-ML}{145}
 
 
-Multi-class NCE for representations. For an anchor \( \bx \), a positive \( \bx^+ \) (an augmented view: crop, rotation, colour jitter) and negatives \( \bx_1^-, \dots, \bx_K^- \) (other images), an encoder \( g_\phi \) gives \( \bz = g_\phi(\bx) \); similarity \( s(\bz, \bz') = \bz^\top\bz'/(\tau\norm{\bz}\norm{\bz'}) \).
+Multi-class NCE for representations.
+
+For an anchor \( \bx \), a positive \( \bx^+ \) (an augmented view: crop, rotation, colour jitter) and negatives \( \bx_1^-, \dots, \bx_K^- \) (other images), an encoder \( g_\phi \) gives \( \bz = g_\phi(\bx) \); similarity \( s(\bz, \bz') = \bz^\top\bz'/(\tau\norm{\bz}\norm{\bz'}) \).
 
 \begin{definition}{InfoNCE loss}{infonce}
-    The \intro{InfoNCE} loss is \( \calL_{\mathrm{InfoNCE}} = -\E\bbrac{\log\frac{e^{s(\bz, \bz^+)}}{e^{s(\bz, \bz^+)} + \sum_{k=1}^{K}e^{s(\bz, \bz_k^-)}}} \): softmax cross-entropy for picking the positive among \( K + 1 \) candidates.
+    The \intro{InfoNCE}\origin{oord2018cpc,chen2020simclr} loss is \( \calL_{\mathrm{InfoNCE}} = -\E\bbrac{\log\frac{e^{s(\bz, \bz^+)}}{e^{s(\bz, \bz^+)} + \sum_{k=1}^{K}e^{s(\bz, \bz_k^-)}}} \): softmax cross-entropy for picking the positive among \( K + 1 \) candidates.
 \end{definition}
 
 \begin{proposition}{InfoNCE bounds mutual information \citep{oord2018cpc}}{infonce-mi}
@@ -49,7 +65,9 @@ Multi-class NCE for representations. For an anchor \( \bx \), a positive \( \bx^
 \end{proposition}
 \begin{proof}[Proof sketch]
     The Bayes-optimal critic is \( e^{s} \propto p(\bz^+ \mid \bz)/p(\bz^+) \); plugging it in,
-    \[ \calL^* = \E\log\pbrac{1 + \frac{p(\bz^+)}{p(\bz^+ \mid \bz)}\sum_k\frac{p(\bz_k^- \mid \bz)}{p(\bz_k^-)}} \approx \E\log\pbrac{1 + \frac{p(\bz^+)}{p(\bz^+ \mid \bz)}K} \geq \log(K + 1) - I \] (the sum concentrates at \( K \) for large \( K \)). Any other critic has larger loss.
+    \[ \calL^* = \E\log\pbrac{1 + \frac{p(\bz^+)}{p(\bz^+ \mid \bz)}\sum_k\frac{p(\bz_k^- \mid \bz)}{p(\bz_k^-)}} \approx \E\log\pbrac{1 + \frac{p(\bz^+)}{p(\bz^+ \mid \bz)}K} \geq \log(K + 1) - I \] (the sum concentrates at \( K \) for large \( K \)).
+
+    Any other critic has larger loss.
 \end{proof}
 
 \begin{center}
@@ -68,13 +86,13 @@ Multi-class NCE for representations. For an anchor \( \bx \), a positive \( \bx^
         \draw[flow] (z1) -- (loss); \draw[flow] (z2) -- (loss);
     \end{tikzpicture}
 \end{center}
-SimCLR uses the other images in the batch as negatives; CLIP uses image--text pairs.
+SimCLR uses the other images in the batch as negatives; CLIP \citep{radford2021clip} uses image--text pairs.
 
 \section{Joint-embedding predictive architectures}
 \profref{Math-ML}{146}
 
 
-\intro{JEPA}: predict the \emph{embedding} of a target block of the input from the embedding of a context block, instead of reconstructing pixels:
+\intro{JEPA}\origin{assran2023ijepa}: predict the \emph{embedding} of a target block of the input from the embedding of a context block, instead of reconstructing pixels:
 \(
     \calL = \norm{P_\psi(E_\phi(\bx_{\text{ctx}}), \text{pos}) - \bar{E}(\bx_{\text{tgt}})}^2
 \), where the target encoder \( \bar{E} \) is an exponential moving average of \( E_\phi \) (stop-gradient) to prevent collapse to a constant. It learns semantic features without negatives or pixel-level detail \citep{assran2023ijepa}.

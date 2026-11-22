@@ -3,17 +3,31 @@
 \chapter{Concise notes}\label{chap:concise}
 
 \begin{intuition}[How to use]
-    Read this part the night before the exam. Each line is a result; the link in brackets jumps to its full statement and proof. Highlighted terms link to their definitions.
+    Read this part the night before the exam.
+
+    Each line is a result; the link in brackets jumps to its full statement and proof.
+
+    Highlighted terms link to their definitions.
 \end{intuition}
 
 \section{Preliminaries}
 
 \paragraph{Linear algebra} \psecref{chap:linalg}.
 \begin{itemize}
-    \item Cauchy--Schwarz \plemref{lem:cs}; \( -\nabla f \) is steepest descent. Spectral theorem, PSD, SVD \( \norm{A}_2 = \sigma_{\max} \).
-    \item Woodbury: \( (A + UCV)^{-1} = A^{-1} - A^{-1}U(C^{-1} + VA^{-1}U)^{-1}VA^{-1} \) \plemref{lem:woodbury}. Geometric series \( \sum_{k<L}A^k = (\bI - A^L)(\bI - A)^{-1} \).
-    \item Gradients \ppropref{prop:gradients}: \( \nabla\bx^\top A\bx = (A + A^\top)\bx \), \( \nabla\norm{A\bx - \bb}^2 = 2A^\top(A\bx - \bb) \), \( \nabla\log\det A = A^{-\top} \), \( \nabla\mathrm{LSE} = \softmax \). Chain rule \( \nabla_\bx L = J^\top\nabla_\mathbf{f}L \) \pthmref{thm:chain}.
-    \item Change of variables \pthmref{thm:cov-int}; \( \divg \), divergence theorem, \( \int f\divg\bv = -\int\nabla f\cdot\bv \) \pthmref{thm:gauss}. Picard--Lindelöf, Euler \( \bigoh{h} \) \pthmref{thm:picard}. Convolution theorem, FFT \( \bigoh{L\log L} \) \pthmref{thm:convthm}.
+    \item Cauchy--Schwarz \plemref{lem:cs}; \( -\nabla f \) is steepest descent.
+
+    Spectral theorem, PSD, SVD \( \norm{A}_2 = \sigma_{\max} \).
+    \item Woodbury: \( (A + UCV)^{-1} = A^{-1} - A^{-1}U(C^{-1} + VA^{-1}U)^{-1}VA^{-1} \) \plemref{lem:woodbury}.
+
+    Geometric series \( \sum_{k<L}A^k = (\bI - A^L)(\bI - A)^{-1} \).
+    \item Gradients \ppropref{prop:gradients}: \( \nabla\bx^\top A\bx = (A + A^\top)\bx \), \( \nabla\norm{A\bx - \bb}^2 = 2A^\top(A\bx - \bb) \), \( \nabla\log\det A = A^{-\top} \), \( \nabla\mathrm{LSE} = \softmax \).
+
+    Chain rule \( \nabla_\bx L = J^\top\nabla_\mathbf{f}L \) \pthmref{thm:chain}.
+    \item Change of variables \pthmref{thm:cov-int}; \( \divg \), divergence theorem, \( \int f\divg\bv = -\int\nabla f\cdot\bv \) \pthmref{thm:gauss}.
+
+    Picard--Lindelöf, Euler \( \bigoh{h} \) \pthmref{thm:picard}.
+
+    Convolution theorem, FFT \( \bigoh{L\log L} \) \pthmref{thm:convthm}.
 \end{itemize}
 
 \paragraph{Probability} \psecref{chap:probability}.
@@ -25,7 +39,9 @@
     \item \( p_Y = p_X(T^{-1}\by)\abs{\det J_{T^{-1}}} \) \pthmref{thm:density-transform}; inverse CDF \( F^{-1}(U) \sim F \) \pthmref{thm:inv-cdf}.
     \item Gaussians: \( \bmu + L\beps \), affine, sums \ppropref{prop:gauss-affine}; completing the square \( \Normal(P^{-1}\bh, P^{-1}) \) \plemref{lem:complete-square}; products, linear-Gaussian posterior, Schur conditioning \pthmref{thm:gauss-cond}.
     \item LLN via Chebyshev \pthmref{thm:lln}; CLT; Monte Carlo error \( \sqrt{\Var/n} \) \pdefref{def:mc}; importance sampling \( \E_q[\frac{p}{q}h] \) \pthmref{thm:is}.
-    \item Gaussian AR(1): \( \bx_t \mid \bx_0 \sim \Normal(\sqrt{\bar{\alpha}_t}\bx_0, (1 - \bar{\alpha}_t)\bI) \to \Normal(\zero, \bI) \) \pthmref{thm:ar1}. Brownian motion, SDEs, Langevin \( \bx + \eta\nabla\log p + \sqrt{2\eta}\beps \).
+    \item Gaussian AR(1): \( \bx_t \mid \bx_0 \sim \Normal(\sqrt{\bar{\alpha}_t}\bx_0, (1 - \bar{\alpha}_t)\bI) \to \Normal(\zero, \bI) \) \pthmref{thm:ar1}.
+
+    Brownian motion, SDEs, Langevin \( \bx + \eta\nabla\log p + \sqrt{2\eta}\beps \).
 \end{itemize}
 
 \paragraph{Information theory} \psecref{chap:info}.
@@ -40,7 +56,9 @@
 \begin{itemize}
     \item Convex: tangent lower bound, local = global \ppropref{prop:convex-char}; GD on \( L \)-smooth convex: \( \bigoh{L\norm{\theta^0 - \theta^*}^2/t} \) \pthmref{thm:gd-conv}.
     \item SGD unbiased; momentum, RMSprop, Adam with bias correction \palgref{alg:adam}.
-    \item Weak duality \pthmref{thm:weak-duality}; KKT: stationarity, feasibility, \( \mu \geq 0 \), complementary slackness \pthmref{thm:kkt}. Bilinear game spirals \pexref{ex:bilinear}.
+    \item Weak duality \pthmref{thm:weak-duality}; KKT: stationarity, feasibility, \( \mu \geq 0 \), complementary slackness \pthmref{thm:kkt}.
+
+    Bilinear game spirals \pexref{ex:bilinear}.
 \end{itemize}
 
 \paragraph{Statistical learning} \psecref{chap:slt}.
@@ -64,7 +82,11 @@
 
 \section{Generative models}
 
-\paragraph{Recipe and VDM} \psecref{chap:dgm}. Model, divergence, optimise. VDM: \( \min_\theta\max_w\E_{p_X}T_w - \E_{p_\theta}f^*(T_w) \), \( T_w = \sigma_f(V_w) \) \pdefref{def:vdm}.
+\paragraph{Recipe and VDM} \psecref{chap:dgm}.
+
+Model, divergence, optimise.
+
+VDM: \( \min_\theta\max_w\E_{p_X}T_w - \E_{p_\theta}f^*(T_w) \), \( T_w = \sigma_f(V_w) \) \pdefref{def:vdm}.
 
 \paragraph{GANs} \psecref{chap:gan}.
 \begin{itemize}
@@ -87,7 +109,9 @@
     \item DDIM: same marginals \plemref{lem:ddim-marginals}, same training \pthmref{thm:ddim}; \( \bx_{t-1} = \sqrt{\bar{\alpha}_{t-1}}\hat{\bx}_0 + \sqrt{1 - \bar{\alpha}_{t-1} - \sigma_t^2}\hat{\beps} + \sigma_t\mathbf{w} \); \( \sigma_t = 0 \) deterministic and invertible.
 \end{itemize}
 
-\paragraph{Normalising flows} \psecref{chap:nf}. \( \log p(\bx) = \log p_0(\bz_0) - \sum_i\log\abs{\det J_{f_i}} \) \pthmref{thm:flow-ll}; coupling \( \log\det = \sum s_j \) \ppropref{prop:coupling-props}; CNF \( \frac{\dd}{\dd t}\log p_t(X_t) = -\divg\bu_t \) \pthmref{thm:inst-cov}.
+\paragraph{Normalising flows} \psecref{chap:nf}.
+
+\( \log p(\bx) = \log p_0(\bz_0) - \sum_i\log\abs{\det J_{f_i}} \) \pthmref{thm:flow-ll}; coupling \( \log\det = \sum s_j \) \ppropref{prop:coupling-props}; CNF \( \frac{\dd}{\dd t}\log p_t(X_t) = -\divg\bu_t \) \pthmref{thm:inst-cov}.
 
 \paragraph{Flow matching} \psecref{chap:fm}.
 \begin{itemize}
@@ -97,7 +121,9 @@
     \item Velocity \( = \frac{\dot{\alpha}_t}{\alpha_t}\bx + (\beta_t^2\frac{\dot{\alpha}_t}{\alpha_t} - \dot{\beta}_t\beta_t)\nabla\log p_t \) \pthmref{thm:vf-score}: FM \( \leftrightarrow \) score \( \leftrightarrow \) DDPM / DDIM.
 \end{itemize}
 
-\paragraph{Autoregressive models} \psecref{chap:ar}. \( p(\bx) = \prod_tp(x_t \mid x_{<t}) \), MLE = CE \pthmref{thm:ar-fact}; \( \softmax(QK^\top/\sqrt{d_k} + M)V \) \pdefref{def:attention}; \( \Var(\bq^\top\bk) = d_k \) \ppropref{prop:attn-scale}; causal mask \( \Rightarrow \) AR \ppropref{prop:causal}; MHA \pdefref{def:mha}; teacher forcing; top-\( k \) / top-\( p \).
+\paragraph{Autoregressive models} \psecref{chap:ar}.
+
+\( p(\bx) = \prod_tp(x_t \mid x_{<t}) \), MLE = CE \pthmref{thm:ar-fact}; \( \softmax(QK^\top/\sqrt{d_k} + M)V \) \pdefref{def:attention}; \( \Var(\bq^\top\bk) = d_k \) \ppropref{prop:attn-scale}; causal mask \( \Rightarrow \) AR \ppropref{prop:causal}; MHA \pdefref{def:mha}; teacher forcing; top-\( k \) / top-\( p \).
 
 \paragraph{Alignment} \psecref{chap:alignment}.
 \begin{itemize}
@@ -105,4 +131,6 @@
     \item Bradley--Terry \( \sigma(r_w - r_l) \) \pdefref{def:bt}; RLHF \( \E r - \beta\mathrm{KL} \) \pdefref{def:rlhf}; \( \pi^* \propto\pi_{\text{ref}}e^{r/\beta} \) \pthmref{thm:dpo-opt}; DPO loss \pthmref{thm:dpo}; GRPO group-normalised advantage \psecref{sec:grpo}.
 \end{itemize}
 
-\paragraph{State-space models} \psecref{chap:ssm}. Bilinear / ZOH \ppropref{prop:discretise}; \( \bar{K}_j = \bar{C}\bar{A}^j\bar{B} \), \( \by = \bar{K} * \bu \) \pthmref{thm:ssm-kernel}; \( \hat{K}(z) = \bar{C}(\bI - \bar{A}z)^{-1}\bar{B} \) \ppropref{prop:ssm-genfn}; S4: HiPPO, DPLR + Woodbury \psecref{sec:s4}; scan \( (A_i, \bb_i) \bullet (A_j, \bb_j) = (A_jA_i, A_j\bb_i + \bb_j) \) \ppropref{prop:scan}; Mamba: input-dependent \( \Delta, B, C \) \psecref{sec:mamba}.
+\paragraph{State-space models} \psecref{chap:ssm}.
+
+Bilinear / ZOH \ppropref{prop:discretise}; \( \bar{K}_j = \bar{C}\bar{A}^j\bar{B} \), \( \by = \bar{K} * \bu \) \pthmref{thm:ssm-kernel}; \( \hat{K}(z) = \bar{C}(\bI - \bar{A}z)^{-1}\bar{B} \) \ppropref{prop:ssm-genfn}; S4: HiPPO, DPLR + Woodbury \psecref{sec:s4}; scan \( (A_i, \bb_i) \bullet (A_j, \bb_j) = (A_jA_i, A_j\bb_i + \bb_j) \) \ppropref{prop:scan}; Mamba: input-dependent \( \Delta, B, C \) \psecref{sec:mamba}.

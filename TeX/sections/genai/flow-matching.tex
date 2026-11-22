@@ -3,11 +3,21 @@
 \chapter{Flow matching}\label{chap:fm}
 
 \begin{intuition}
-    \intro{flow matching}: learn a velocity field that transports noise to data along an ODE. The ideal (marginal) field is intractable, but it is an average of simple per-datapoint (conditional) fields, and regressing a network onto the conditional fields has the same gradient as regressing onto the marginal one. Training is plain regression; sampling is a few Euler steps along nearly straight paths. SOTA for images (Stable Diffusion 3 \citep{esser2024sd3}). References: \citep{lipman2023fm, liu2023rectified, albergo2023interpolants}, the MIT notes \citep{holderrieth2025flow} (whose notation we follow), \citep{lipman2024flowguide, fjelde2024flow}.
+    \intro{flow matching}\origin{lipman2023fm,liu2023rectified,albergo2023interpolants}: learn a velocity field that transports noise to data along an ODE.
+
+    The ideal (marginal) field is intractable, but it is an average of simple per-datapoint (conditional) fields, and regressing a network onto the conditional fields has the same gradient as regressing onto the marginal one.
+
+    Training is plain regression; sampling is a few Euler steps along nearly straight paths.
+
+    SOTA for images (Stable Diffusion 3 \citep{esser2024sd3}).
+
+    References: \citep{lipman2023fm, liu2023rectified, albergo2023interpolants}, the MIT notes \citep{holderrieth2025flow} (whose notation we follow), \citep{lipman2024flowguide, fjelde2024flow}.
 \end{intuition}
 
 \begin{examtip}[Notation warning]
-    Time runs opposite to DDPM: \( t = 0 \) is noise (\( \pinit = \Normal(\zero, \bI) \)), \( t = 1 \) is data (\( \pdata \)). Data points are written \( \bz \).
+    Time runs opposite to DDPM: \( t = 0 \) is noise (\( \pinit = \Normal(\zero, \bI) \)), \( t = 1 \) is data (\( \pdata \)).
+
+    Data points are written \( \bz \).
 \end{examtip}
 
 \section{Flows, vector fields and ODEs}
@@ -19,17 +29,27 @@
         \item ODE: \( \frac{\dd}{\dd t}X_t = \bu_t(X_t) \), \( X_0 = \bx_0 \).
         \item \intro{flow}: \( \psi: \R^d \times [0, 1] \to \R^d \), \( (\bx_0, t) \mapsto \psi_t(\bx_0) \), with \( \psi_0(\bx_0) = \bx_0 \) and \( \frac{\dd}{\dd t}\psi_t(\bx_0) = \bu_t(\psi_t(\bx_0)) \): the solution for every initial condition, \( X_t = \psi_t(X_0) \).
     \end{itemize}
-    Vector fields define ODEs whose solutions are flows. By Picard--Lindelöf \pthmref{thm:picard}, a field that is \( C^1 \) with bounded derivatives yields a unique flow, and each \( \psi_t \) is a diffeomorphism.
+    Vector fields define ODEs whose solutions are flows.
+
+    By Picard--Lindelöf \pthmref{thm:picard}, a field that is \( C^1 \) with bounded derivatives yields a unique flow, and each \( \psi_t \) is a diffeomorphism.
 \end{definition}
 
 \begin{definition}{Flow model}{flow-model}
-    A neural vector field \( \bu^\theta_t \) defines \( X_0 \sim \pinit \), \( \frac{\dd}{\dd t}X_t = \bu^\theta_t(X_t) \). Goal: \( X_1 = \psi^\theta_1(X_0) \sim \pdata \). We model the field; the flow (a continuous normalising flow) comes for free. Sample with Euler steps \( X_{t+h} = X_t + h\,\bu^\theta_t(X_t) \).
+    A neural vector field \( \bu^\theta_t \) defines \( X_0 \sim \pinit \), \( \frac{\dd}{\dd t}X_t = \bu^\theta_t(X_t) \).
+
+    Goal: \( X_1 = \psi^\theta_1(X_0) \sim \pdata \).
+
+    We model the field; the flow (a continuous normalising flow) comes for free.
+
+    Sample with Euler steps \( X_{t+h} = X_t + h\,\bu^\theta_t(X_t) \).
 \end{definition}
 
 \section{Probability paths}
 
 \begin{definition}{Conditional and marginal probability paths}{prob-path}
-    A \intro{conditional probability path} is a family \( (p_t(\cdot \mid \bz))_{t \in [0, 1]} \) of distributions on \( \R^d \), one per data point \( \bz \), with \( p_0(\cdot \mid \bz) = \pinit \) and \( p_1(\cdot \mid \bz) = \delta_\bz \). It induces the marginal \intro{probability path}
+    A \intro{conditional probability path} is a family \( (p_t(\cdot \mid \bz))_{t \in [0, 1]} \) of distributions on \( \R^d \), one per data point \( \bz \), with \( p_0(\cdot \mid \bz) = \pinit \) and \( p_1(\cdot \mid \bz) = \delta_\bz \).
+
+    It induces the marginal \intro{probability path}
     \(
         p_t(\bx) = \int p_t(\bx \mid \bz)\,\pdata(\bz)\dd\bz
     \).
@@ -44,7 +64,9 @@
 Sampling \( p_t \) is easy (\( \bz \sim \pdata \), then \( \bx \sim p_t(\cdot \mid \bz) \)); evaluating it is not (\( \pdata \) is unknown; empirically a sum of Diracs).
 
 \begin{proposition}{Gaussian conditional path}{gauss-path}
-    Let \( \alpha_t, \beta_t \) be continuously differentiable with \( \alpha_0 = \beta_1 = 0 \), \( \alpha_1 = \beta_0 = 1 \). Then \( p_t(\cdot \mid \bz) = \Normal(\alpha_t\bz, \beta_t^2\bI) \) is a conditional probability path, sampled as \( \bx_t = \alpha_t\bz + \beta_t\beps \), \( \beps \sim \Normal(\zero, \bI) \).
+    Let \( \alpha_t, \beta_t \) be continuously differentiable with \( \alpha_0 = \beta_1 = 0 \), \( \alpha_1 = \beta_0 = 1 \).
+
+    Then \( p_t(\cdot \mid \bz) = \Normal(\alpha_t\bz, \beta_t^2\bI) \) is a conditional probability path, sampled as \( \bx_t = \alpha_t\bz + \beta_t\beps \), \( \beps \sim \Normal(\zero, \bI) \).
 \end{proposition}
 \begin{proof}
     \( p_0 = \Normal(\zero, \bI) = \pinit \) and \( p_1 = \Normal(\bz, 0) = \delta_\bz \).
@@ -71,7 +93,9 @@ Monotone \( \alpha_t \uparrow \), \( \beta_t \downarrow \) are not required but 
 \section{Conditional vector fields}
 
 \begin{definition}{Conditional vector field}{cond-vf}
-    \( \utar_t(\cdot \mid \bz) \) is a \intro{conditional vector field} for the path \( p_t(\cdot \mid \bz) \) if \( X_0 \sim \pinit \), \( \frac{\dd}{\dd t}X_t = \utar_t(X_t \mid \bz) \) implies \( X_t \sim p_t(\cdot \mid \bz) \) for all \( t \). (``\( \mid \bz \)'' is notational: \( \bz \) is a fixed parameter, not a conditioning RV.)
+    \( \utar_t(\cdot \mid \bz) \) is a \intro{conditional vector field} for the path \( p_t(\cdot \mid \bz) \) if \( X_0 \sim \pinit \), \( \frac{\dd}{\dd t}X_t = \utar_t(X_t \mid \bz) \) implies \( X_t \sim p_t(\cdot \mid \bz) \) for all \( t \).
+
+    (``\( \mid \bz \)'' is notational: \( \bz \) is a fixed parameter, not a conditioning RV.)
 \end{definition}
 
 \begin{theorem}{Gaussian conditional vector field}{gauss-vf}
@@ -81,40 +105,66 @@ Monotone \( \alpha_t \uparrow \), \( \beta_t \downarrow \) are not required but 
     \end{equation*}
 \end{theorem}
 \begin{proof}
-    The conditional flow \( \psi_t(\bx_0 \mid \bz) = \alpha_t\bz + \beta_t\bx_0 \) pushes \( \bx_0 \sim \Normal(\zero, \bI) \) to \( \Normal(\alpha_t\bz, \beta_t^2\bI) \) \ppropref{prop:gauss-affine}. Its velocity is \( \frac{\dd}{\dd t}\psi_t(\bx_0 \mid \bz) = \dot{\alpha}_t\bz + \dot{\beta}_t\bx_0 \). A field \( \bu \) generates \( \psi \) iff \( \bu_t(\psi_t(\bx_0)) = \frac{\dd}{\dd t}\psi_t(\bx_0) \); substitute \( \bx_0 = (\bx - \alpha_t\bz)/\beta_t \) (the inverse of \( \psi_t \)).
+    The conditional flow \( \psi_t(\bx_0 \mid \bz) = \alpha_t\bz + \beta_t\bx_0 \) pushes \( \bx_0 \sim \Normal(\zero, \bI) \) to \( \Normal(\alpha_t\bz, \beta_t^2\bI) \) \ppropref{prop:gauss-affine}.
+
+    Its velocity is \( \frac{\dd}{\dd t}\psi_t(\bx_0 \mid \bz) = \dot{\alpha}_t\bz + \dot{\beta}_t\bx_0 \).
+
+    A field \( \bu \) generates \( \psi \) iff \( \bu_t(\psi_t(\bx_0)) = \frac{\dd}{\dd t}\psi_t(\bx_0) \); substitute \( \bx_0 = (\bx - \alpha_t\bz)/\beta_t \) (the inverse of \( \psi_t \)).
 \end{proof}
-Following the conditional field only recovers the single data point \( \bz \): useless for generation on its own. We need a field that produces \( \pdata \).
+Following the conditional field only recovers the single data point \( \bz \): useless for generation on its own.
+
+We need a field that produces \( \pdata \).
 
 \section{The continuity equation and the marginalisation trick}
 
 \begin{theorem}{Continuity equation}{continuity}
-    Let \( X_0 \sim p_0 \) and \( \frac{\dd}{\dd t}X_t = \bu_t(X_t) \). Then \( X_t \sim p_t \) for all \( t \) iff
+    Let \( X_0 \sim p_0 \) and \( \frac{\dd}{\dd t}X_t = \bu_t(X_t) \).
+
+    Then \( X_t \sim p_t \) for all \( t \) iff
     \begin{equation*}
         \partial_t p_t(\bx) = -\divg\pbrac{p_t\bu_t}(\bx) \quad \forall\bx \in \R^d,\ t \in [0, 1] .
     \end{equation*}
     This is the \intro{continuity equation}: probability mass is conserved; density changes by the net inflow of the probability flux \( p_t\bu_t \) (fluid mechanics; Gauss' law).
 \end{theorem}
 \begin{proof}[Proof of \( \Rightarrow \) (weak form)]
-    For a smooth, compactly supported test function \( \varphi \), \( \frac{\dd}{\dd t}\E[\varphi(X_t)] = \E[\nabla\varphi(X_t)\cdot\bu_t(X_t)] \) (chain rule). In terms of densities, \( \int\varphi\,\partial_t p_t = \int\nabla\varphi\cdot\bu_t\,p_t = -\int\varphi\,\divg(p_t\bu_t) \) by integration by parts \pthmref{thm:gauss}. As this holds for all \( \varphi \), \( \partial_t p_t = -\divg(p_t\bu_t) \). The converse follows from uniqueness of solutions of the continuity equation for Lipschitz \( \bu \).
+    For a smooth, compactly supported test function \( \varphi \), \( \frac{\dd}{\dd t}\E[\varphi(X_t)] = \E[\nabla\varphi(X_t)\cdot\bu_t(X_t)] \) (chain rule).
+
+    In terms of densities, \( \int\varphi\,\partial_t p_t = \int\nabla\varphi\cdot\bu_t\,p_t = -\int\varphi\,\divg(p_t\bu_t) \) by integration by parts \pthmref{thm:gauss}.
+
+    As this holds for all \( \varphi \), \( \partial_t p_t = -\divg(p_t\bu_t) \).
+
+    The converse follows from uniqueness of solutions of the continuity equation for Lipschitz \( \bu \).
 \end{proof}
 
 \begin{theorem}{Marginalisation trick}{marginalisation}
-    Let \( \utar_t(\cdot \mid \bz) \) be conditional vector fields for \( p_t(\cdot \mid \bz) \). Then the \intro{marginal vector field}
+    Let \( \utar_t(\cdot \mid \bz) \) be conditional vector fields for \( p_t(\cdot \mid \bz) \).
+
+    Then the \intro{marginal vector field}
     \begin{equation*}
         \utar_t(\bx) = \int\utar_t(\bx \mid \bz)\,\frac{p_t(\bx \mid \bz)\,\pdata(\bz)}{p_t(\bx)}\dd\bz = \E_{\bz \sim p_t(\bz \mid \bx)}\bbrac{\utar_t(\bx \mid \bz)}
     \end{equation*}
-    generates the marginal path: \( X_0 \sim \pinit \), \( \frac{\dd}{\dd t}X_t = \utar_t(X_t) \Rightarrow X_t \sim p_t \). In particular \( X_1 \sim \pdata \): \( \utar \) transports noise to data. This is the \intro{marginalisation trick}.
+    generates the marginal path: \( X_0 \sim \pinit \), \( \frac{\dd}{\dd t}X_t = \utar_t(X_t) \Rightarrow X_t \sim p_t \).
+
+    In particular \( X_1 \sim \pdata \): \( \utar \) transports noise to data.
+
+    This is the \intro{marginalisation trick}\origin{lipman2023fm,holderrieth2025flow}.
 \end{theorem}
 \begin{proof}
-    Each conditional field satisfies the continuity equation for its path. By linearity of \( \partial_t \), \( \int \) and \( \divg \),
+    Each conditional field satisfies the continuity equation for its path.
+
+    By linearity of \( \partial_t \), \( \int \) and \( \divg \),
     \begin{align*}
         \partial_t p_t(\bx) &= \int\partial_t p_t(\bx \mid \bz)\pdata(\bz)\dd\bz = -\int\divg\pbrac{p_t(\cdot \mid \bz)\utar_t(\cdot \mid \bz)}(\bx)\,\pdata(\bz)\dd\bz \\
         &= -\divg\pbrac{\int p_t(\cdot \mid \bz)\utar_t(\cdot \mid \bz)\pdata(\bz)\dd\bz}(\bx) = -\divg\pbrac{p_t\,\utar_t}(\bx),
     \end{align*}
-    the last step by definition of \( \utar_t \) (multiply and divide by \( p_t(\bx) \)). By \pthmref{thm:continuity} (and \( p_0 = \pinit \)), \( X_t \sim p_t \); \plemref{lem:path-endpoints} gives \( X_1 \sim \pdata \).
+    the last step by definition of \( \utar_t \) (multiply and divide by \( p_t(\bx) \)).
+
+    By \pthmref{thm:continuity} (and \( p_0 = \pinit \)), \( X_t \sim p_t \); \plemref{lem:path-endpoints} gives \( X_1 \sim \pdata \).
 \end{proof}
 \begin{intuition}
-    At position \( \bx \) and time \( t \), ask which data points \( \bz \) could have produced \( \bx \) (the posterior \( p_t(\bz \mid \bx) \)), and move with the average of their conditional velocities. Early on (\( \bx \) is mostly noise) many \( \bz \) are plausible and the velocity points to their mean; late, one \( \bz \) dominates.
+    At position \( \bx \) and time \( t \), ask which data points \( \bz \) could have produced \( \bx \) (the posterior \( p_t(\bz \mid \bx) \)), and move with the average of their conditional velocities.
+
+    Early on (\( \bx \) is mostly noise) many \( \bz \) are plausible and the velocity points to their mean; late, one \( \bz \) dominates.
 \end{intuition}
 
 \section{Learning the field: conditional flow matching}
@@ -125,7 +175,11 @@ Following the conditional field only recovers the single data point \( \bz \): u
 \end{align*}
 
 \begin{theorem}{FM and CFM have equal gradients}{fm-cfm}
-    \( \calL_{\mathrm{FM}}(\theta) = \calL_{\mathrm{CFM}}(\theta) + C \) with \( C \) independent of \( \theta \). Hence \( \nabla_\theta\calL_{\mathrm{FM}} = \nabla_\theta\calL_{\mathrm{CFM}} \), and (for an expressive enough network) the minimiser of \( \calL_{\mathrm{CFM}} \) is \( \bu^{\theta^*}_t = \utar_t \). This is \intro{conditional flow matching}.
+    \( \calL_{\mathrm{FM}}(\theta) = \calL_{\mathrm{CFM}}(\theta) + C \) with \( C \) independent of \( \theta \).
+
+    Hence \( \nabla_\theta\calL_{\mathrm{FM}} = \nabla_\theta\calL_{\mathrm{CFM}} \), and (for an expressive enough network) the minimiser of \( \calL_{\mathrm{CFM}} \) is \( \bu^{\theta^*}_t = \utar_t \).
+
+    This is \intro{conditional flow matching}\origin{lipman2023fm}.
 \end{theorem}
 \begin{proof}
     Expand \( \norm{\bu^\theta - \utar}^2 = \norm{\bu^\theta}^2 - 2(\bu^\theta)^\top\utar + \norm{\utar}^2 \) in both losses.
@@ -139,7 +193,9 @@ Following the conditional field only recovers the single data point \( \bz \): u
         \end{align*}
         \item \( \E\norm{\utar_t(\bx)}^2 =: C_1 \) and \( \E\norm{\utar_t(\bx \mid \bz)}^2 =: C_2 \) do not depend on \( \theta \).
     \end{itemize}
-    So \( \calL_{\mathrm{FM}} - C_1 = \calL_{\mathrm{CFM}} - C_2 \). The minimiser of \( \calL_{\mathrm{FM}} \) is \( \utar \) (pointwise); equivalently, by \ppropref{prop:cond-mean-opt}, regressing on \( \utar_t(\bx \mid \bz) \) recovers its conditional mean given \( \bx \), which is \( \utar_t(\bx) \).
+    So \( \calL_{\mathrm{FM}} - C_1 = \calL_{\mathrm{CFM}} - C_2 \).
+
+    The minimiser of \( \calL_{\mathrm{FM}} \) is \( \utar \) (pointwise); equivalently, by \ppropref{prop:cond-mean-opt}, regressing on \( \utar_t(\bx \mid \bz) \) recovers its conditional mean given \( \bx \), which is \( \utar_t(\bx) \).
 \end{proof}
 The same ``intractable target, tractable conditional target'' trick underlies denoising score matching \pthmref{thm:dsm} and NCE-style estimators for energy-based models.
 
@@ -150,11 +206,13 @@ Plugging \( \bx = \alpha_t\bz + \beta_t\beps \) into \pthmref{thm:gauss-vf} give
     \calL_{\mathrm{CFM}}(\theta) = \E_{t, \bz, \beps}\norm{\bu^\theta_t(\alpha_t\bz + \beta_t\beps) - (\dot{\alpha}_t\bz + \dot{\beta}_t\beps)}^2 .
 \end{equation*}
 
-\paragraph{Linear path (\intro{rectified flow} / conditional OT).} \( \alpha_t = t \), \( \beta_t = 1 - t \), \( \dot{\alpha}_t = 1 \), \( \dot{\beta}_t = -1 \):
+\paragraph{Linear path (\intro{rectified flow}\origin{liu2023rectified} / conditional OT).} \( \alpha_t = t \), \( \beta_t = 1 - t \), \( \dot{\alpha}_t = 1 \), \( \dot{\beta}_t = -1 \):
 \begin{equation*}
     \boxed{\calL_{\mathrm{CFM}}(\theta) = \E_{t, \bz, \beps}\norm{\bu^\theta_t\pbrac{t\bz + (1 - t)\beps} - (\bz - \beps)}^2}
 \end{equation*}
-The target is the constant straight-line velocity from noise \( \beps \) to data \( \bz \) (note: \( \bz - \beps \), not squared). Conditional paths are straight lines; the marginal paths are curved only where lines cross.
+The target is the constant straight-line velocity from noise \( \beps \) to data \( \bz \) (note: \( \bz - \beps \), not squared).
+
+Conditional paths are straight lines; the marginal paths are curved only where lines cross.
 
 \begin{algorithm}[H]
     \caption{Flow matching training (linear Gaussian path)}\label{alg:fm-train}
@@ -188,7 +246,9 @@ The target is the constant straight-line velocity from noise \( \beps \) to data
         \end{scope}
     \end{tikzpicture}
 \end{center}
-DDPM needs thousands of steps (stochastic path, convergence to a stationary distribution); Euler integration of a smooth FM field converges in a handful. First-order Euler is usually sufficient; higher-order solvers help little.
+DDPM needs thousands of steps (stochastic path, convergence to a stationary distribution); Euler integration of a smooth FM field converges in a handful.
+
+First-order Euler is usually sufficient; higher-order solvers help little.
 
 \section{Connection to diffusion}\label{sec:fm-diffusion}
 
@@ -206,12 +266,18 @@ DDPM needs thousands of steps (stochastic path, convergence to a stationary dist
     So a velocity network, a score network and a noise network (\( \nabla\log p_t = -\E[\beps \mid \bx]/\beta_t \)) are interchangeable.
 \end{theorem}
 \begin{proof}
-    Conditional score: \( \nabla\log p_t(\bx \mid \bz) = -(\bx - \alpha_t\bz)/\beta_t^2 \), so \( \bz = (\bx + \beta_t^2\nabla\log p_t(\bx \mid \bz))/\alpha_t \). Substitute in \pthmref{thm:gauss-vf}:
-    \( \utar_t(\bx \mid \bz) = \frac{\dot{\alpha}_t}{\alpha_t}\bx + \pbrac{\beta_t^2\frac{\dot{\alpha}_t}{\alpha_t} - \dot{\beta}_t\beta_t}\nabla\log p_t(\bx \mid \bz) \) (the \( \bx \) coefficients \( \frac{\dot{\alpha}_t}{\alpha_t} - \frac{\dot{\beta}_t}{\beta_t} + \frac{\dot{\beta}_t}{\beta_t} \) combine). This is affine in the conditional score with coefficients depending only on \( (\bx, t) \); take the posterior expectation over \( \bz \) using the marginalisation trick and \plemref{lem:marg-score}.
+    Conditional score: \( \nabla\log p_t(\bx \mid \bz) = -(\bx - \alpha_t\bz)/\beta_t^2 \), so \( \bz = (\bx + \beta_t^2\nabla\log p_t(\bx \mid \bz))/\alpha_t \).
+
+    Substitute in \pthmref{thm:gauss-vf}:
+    \( \utar_t(\bx \mid \bz) = \frac{\dot{\alpha}_t}{\alpha_t}\bx + \pbrac{\beta_t^2\frac{\dot{\alpha}_t}{\alpha_t} - \dot{\beta}_t\beta_t}\nabla\log p_t(\bx \mid \bz) \) (the \( \bx \) coefficients \( \frac{\dot{\alpha}_t}{\alpha_t} - \frac{\dot{\beta}_t}{\beta_t} + \frac{\dot{\beta}_t}{\beta_t} \) combine).
+
+    This is affine in the conditional score with coefficients depending only on \( (\bx, t) \); take the posterior expectation over \( \bz \) using the marginalisation trick and \plemref{lem:marg-score}.
 \end{proof}
 
 \begin{itemize}
-    \item \textbf{DDPM as a special case.} The variance-preserving path \( \alpha_t = \sqrt{\bar{\alpha}_{s(t)}} \), \( \beta_t = \sqrt{1 - \bar{\alpha}_{s(t)}} \) with time reversed (\( s(t) = T(1 - t) \)) has the DDPM marginals; its marginal ODE is the \intro{probability flow ODE}, and the deterministic DDIM sampler is a discretisation of it. DDPM's SDE and this ODE share the marginals \( p_t \).
+    \item \textbf{DDPM as a special case.} The variance-preserving path \( \alpha_t = \sqrt{\bar{\alpha}_{s(t)}} \), \( \beta_t = \sqrt{1 - \bar{\alpha}_{s(t)}} \) with time reversed (\( s(t) = T(1 - t) \)) has the DDPM marginals; its marginal ODE is the \intro{probability flow ODE}\origin{song2021sde}, and the deterministic DDIM sampler is a discretisation of it.
+
+    DDPM's SDE and this ODE share the marginals \( p_t \).
     \item \textbf{Adding noise back.} For any \( \sigma_t \geq 0 \), \( \dd X_t = \bbrac{\utar_t(X_t) + \frac{\sigma_t^2}{2}\nabla\log p_t(X_t)}\dd t + \sigma_t\dd W_t \) has the same marginals (Fokker--Planck): stochastic samplers interpolate between FM (\( \sigma = 0 \)) and diffusion \citep{holderrieth2025flow}.
     \item \textbf{Guidance} works identically on velocities: \( \bu = \lambda\bu^\theta_t(\bx \mid \by) + (1 - \lambda)\bu^\theta_t(\bx \mid \emptyset) \).
     \item In lecture: DDIM is the most general view, with DDPM and FM as special cases.

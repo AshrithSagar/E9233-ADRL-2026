@@ -3,14 +3,20 @@
 \chapter{Generative adversarial networks}\label{chap:gan}
 
 \begin{intuition}
-    A generator turns noise into samples; a discriminator tries to tell real from fake; the generator improves by fooling it. Mathematically, the discriminator estimates a density ratio and the game minimises a divergence (JSD for the original GAN, any \( f \)-divergence for \( f \)-GANs, Wasserstein-1 for WGANs). References: \citep{goodfellow2014gan, nowozin2016fgan, arjovsky2017wgan}, \citep{weng2017gan}.
+    A generator turns noise into samples; a discriminator tries to tell real from fake; the generator improves by fooling it.
+
+    Mathematically, the discriminator estimates a density ratio and the game minimises a divergence (JSD for the original GAN, any \( f \)-divergence for \( f \)-GANs, Wasserstein-1 for WGANs).
+
+    References: \citep{goodfellow2014gan, nowozin2016fgan, arjovsky2017wgan}, \citep{weng2017gan}.
 \end{intuition}
 
 \section{Setup}
 \profref{GenAI}{17--18}
 
 
-Generator \( g_\theta: \R^k \to \R^d \) (\( k \ll d \)), \( \hat{\bx} = g_\theta(\bz) \), \( \bz \sim \Normal(\zero, \bI) \), so \( p_\theta = (g_\theta)_\#\Normal(\zero, \bI) \): an implicit, deterministic representation (no density is written down). Discriminator \( D_w: \R^d \to [0, 1] \), a binary classifier (MLP / CNN with sigmoid output).
+Generator \( g_\theta: \R^k \to \R^d \) (\( k \ll d \)), \( \hat{\bx} = g_\theta(\bz) \), \( \bz \sim \Normal(\zero, \bI) \), so \( p_\theta = (g_\theta)_\#\Normal(\zero, \bI) \): an implicit, deterministic representation (no density is written down).
+
+Discriminator \( D_w: \R^d \to [0, 1] \), a binary classifier (MLP / CNN with sigmoid output).
 
 \begin{center}
     \begin{tikzpicture}[node distance=0.9cm and 1.0cm]
@@ -31,7 +37,9 @@ Generator \( g_\theta: \R^k \to \R^d \) (\( k \ll d \)), \( \hat{\bx} = g_\theta
 \profref{GenAI}{17}
 
 
-Take the GAN \( f(u) = u\log u - (u + 1)\log(u + 1) \): \( f^*(t) = -\log(1 - e^t) \) on \( t < 0 \), \( \sigma_f(v) = -\log(1 + e^{-v}) \). With \( D_w = \sigm(V_w) \),
+Take the GAN \( f(u) = u\log u - (u + 1)\log(u + 1) \): \( f^*(t) = -\log(1 - e^t) \) on \( t < 0 \), \( \sigma_f(v) = -\log(1 + e^{-v}) \).
+
+With \( D_w = \sigm(V_w) \),
 \begin{equation*}
     T_w = \sigma_f(V_w) = \log D_w, \qquad f^*(T_w) = -\log(1 - D_w),
 \end{equation*}
@@ -44,26 +52,40 @@ so the VDM objective \( \E_{p_X}T_w - \E_{p_\theta}f^*(T_w) \) becomes
 \profref{GenAI}{22--25}
 
 
-Let \( D_w \) be a classifier: label 1 for \( \bx \sim p_X \), 0 for \( \bx \sim p_\theta \). Maximum likelihood for these labels is exactly \( \max_w J(\theta, w) \). The generator should make the classifier fail: \( \min_\theta \). But failure of a \emph{fixed} classifier does not imply \( p_\theta = p_X \): a stale decision boundary can be fooled by a \( p_\theta \) sitting on the ``real'' side yet far from \( p_X \). Hence the classifier must be re-optimised as the generator changes: an adversarial game.
+Let \( D_w \) be a classifier: label 1 for \( \bx \sim p_X \), 0 for \( \bx \sim p_\theta \).
+
+Maximum likelihood for these labels is exactly \( \max_w J(\theta, w) \).
+
+The generator should make the classifier fail: \( \min_\theta \).
+
+But failure of a \emph{fixed} classifier does not imply \( p_\theta = p_X \): a stale decision boundary can be fooled by a \( p_\theta \) sitting on the ``real'' side yet far from \( p_X \).
+
+Hence the classifier must be re-optimised as the generator changes: an adversarial game.
 
 \section{Optimal discriminator and global optimum}
 
 \begin{proposition}{Optimal discriminator}{opt-disc}
-    For fixed \( g_\theta \), \( \max_w J \) over all functions is attained by the \intro{optimal discriminator}
+    For fixed \( g_\theta \), \( \max_w J \) over all functions is attained by the \intro{optimal discriminator}\origin{goodfellow2014gan}
     \(
         D^*(\bx) = \frac{p_X(\bx)}{p_X(\bx) + p_\theta(\bx)}
     \).
 \end{proposition}
 \begin{proof}
-    By LOTUS, \( J = \int\bbrac{p_X(\bx)\log D(\bx) + p_\theta(\bx)\log(1 - D(\bx))}\dd\bx \). Pointwise, \( y \mapsto a\log y + b\log(1 - y) \) (\( a, b > 0 \)) is concave with derivative \( a/y - b/(1 - y) = 0 \iff y = a/(a + b) \).
+    By LOTUS, \( J = \int\bbrac{p_X(\bx)\log D(\bx) + p_\theta(\bx)\log(1 - D(\bx))}\dd\bx \).
+
+    Pointwise, \( y \mapsto a\log y + b\log(1 - y) \) (\( a, b > 0 \)) is concave with derivative \( a/y - b/(1 - y) = 0 \iff y = a/(a + b) \).
 \end{proof}
 
 \begin{theorem}{The GAN minimises Jensen--Shannon}{gan-jsd}
-    \( J(\theta, w^*) = 2\,\JS{p_X}{p_\theta} - \log 4 \). Hence the global minimum over \( \theta \) is attained iff \( p_\theta = p_X \), with value \( -\log 4 \) and \( D^* \equiv \half \).
+    \( J(\theta, w^*) = 2\,\JS{p_X}{p_\theta} - \log 4 \).
+
+    Hence the global minimum over \( \theta \) is attained iff \( p_\theta = p_X \), with value \( -\log 4 \) and \( D^* \equiv \half \).
 \end{theorem}
 \begin{proof}
     With \( m = \half(p_X + p_\theta) \), \( D^* = p_X/(2m) \) and \( 1 - D^* = p_\theta/(2m) \):
-    \( J = \E_{p_X}\log\frac{p_X}{m} + \E_{p_\theta}\log\frac{p_\theta}{m} - 2\log 2 = \KL{p_X}{m} + \KL{p_\theta}{m} - \log 4 \). JSD \( \geq 0 \) with equality iff \( p_X = p_\theta \).
+    \( J = \E_{p_X}\log\frac{p_X}{m} + \E_{p_\theta}\log\frac{p_\theta}{m} - 2\log 2 = \KL{p_X}{m} + \KL{p_\theta}{m} - \log 4 \).
+
+    JSD \( \geq 0 \) with equality iff \( p_X = p_\theta \).
 \end{proof}
 
 \section{Training in practice}
@@ -83,7 +105,13 @@ Let \( D_w \) be a classifier: label 1 for \( \bx \sim p_X \), 0 for \( \bx \sim
 \end{algorithm}
 
 \begin{proposition}{Why the non-saturating loss}{nonsat}
-    Write \( D = \sigm(v) \), \( v = V_w(g_\theta(\bz)) \). Then \( \partial_v\log(1 - D) = -D \) while \( \partial_v[-\log D] = -(1 - D) \). Early in training the discriminator wins (\( D \approx 0 \) on fakes), so the minimax generator gradient \( \propto D \approx 0 \) vanishes, while the non-saturating loss \( \min_\theta - \E\log D_w(g_\theta(\bz)) \) has gradient \( \propto 1 - D \approx 1 \). Same fixed point, much stronger early signal.
+    Write \( D = \sigm(v) \), \( v = V_w(g_\theta(\bz)) \).
+
+    Then \( \partial_v\log(1 - D) = -D \) while \( \partial_v[-\log D] = -(1 - D) \).
+
+    Early in training the discriminator wins (\( D \approx 0 \) on fakes), so the minimax generator gradient \( \propto D \approx 0 \) vanishes, while the non-saturating loss \( \min_\theta - \E\log D_w(g_\theta(\bz)) \) has gradient \( \propto 1 - D \approx 1 \).
+
+    Same fixed point, much stronger early signal.
 \end{proposition}
 \begin{proof}
     \( \frac{\dd}{\dd v}\log(1 - \sigma(v)) = -\sigma(v) \) and \( \frac{\dd}{\dd v}\log\sigma(v) = 1 - \sigma(v) \).
@@ -100,7 +128,9 @@ Let \( D_w \) be a classifier: label 1 for \( \bx \sim p_X \), 0 for \( \bx \sim
 \begin{itemize}
     \item \textbf{MLP GAN}: \( \bz \to \) MLP \( \to \R^d \to \) reshape into an image.
     \item \textbf{DCGAN} \citep{radford2016dcgan}: transpose (up-)convolutions in the generator, strided convolutions in the discriminator, batch norm.
-    \item \textbf{Conditional GAN} \citep{mirza2014cgan}: data \( \set{(\bx_i, \by_i)} \), \( \by \) a one-hot label or text embedding, target \( p_{X \mid Y} \). Feed \( \by \) to both networks:
+    \item \textbf{Conditional GAN} \citep{mirza2014cgan}: data \( \set{(\bx_i, \by_i)} \), \( \by \) a one-hot label or text embedding, target \( p_{X \mid Y} \).
+
+    Feed \( \by \) to both networks:
         \(
             J = \E_{(\bx, \by)}\log D_w(\bx, \by) + \E_{\bz, \by}\log\pbrac{1 - D_w(g_\theta(\bz, \by), \by)}
         \). At test time \( g_{\theta^*}(\bz, \by) \) samples class \( \by \).
@@ -111,24 +141,36 @@ Let \( D_w \) be a classifier: label 1 for \( \bx \sim p_X \), 0 for \( \bx \sim
 
 
 \begin{definition}{Manifold hypothesis}{manifold}
-    The \intro{manifold hypothesis}: real high-dimensional data (images) concentrate near a low-dimensional manifold of the ambient space. Illustration: \( 28 \times 28 \) binary images from fair coin flips (\( 2^{784} \) possibilities) essentially never look like digits; real images occupy a tiny subset.
+    The \intro{manifold hypothesis}\origin{arjovsky2017principled}: real high-dimensional data (images) concentrate near a low-dimensional manifold of the ambient space.
+
+    Illustration: \( 28 \times 28 \) binary images from fair coin flips (\( 2^{784} \) possibilities) essentially never look like digits; real images occupy a tiny subset.
 \end{definition}
-\( p_\theta \) is also supported on a low-dimensional set (the image of \( \R^k \) under \( g_\theta \)). Two such sets in \( \R^d \) are generically \emph{non-aligned}: they intersect in a set of measure zero.
+\( p_\theta \) is also supported on a low-dimensional set (the image of \( \R^k \) under \( g_\theta \)).
+
+Two such sets in \( \R^d \) are generically \emph{non-aligned}: they intersect in a set of measure zero.
 
 \begin{theorem}{Perfect discriminator \citep{arjovsky2017principled}}{perfect-disc}
     If \( \supp p_X \) and \( \supp p_\theta \) are disjoint compact sets (or lie on non-aligned manifolds), there is a smooth \( D^* \) with accuracy 1 that is constant near both supports, so \( \nabla_\theta J(\theta, w^*) = 0 \): the generator receives no gradient.
 \end{theorem}
-Equivalently, \( D_f(p_X \| p_\theta) \) saturates (JSD \( = \log 2 \)) and becomes independent of \( \theta \) \ppropref{prop:disjoint}. Fix: use a softer metric that stays informative when supports do not overlap.
+Equivalently, \( D_f(p_X \| p_\theta) \) saturates (JSD \( = \log 2 \)) and becomes independent of \( \theta \) \ppropref{prop:disjoint}.
+
+Fix: use a softer metric that stays informative when supports do not overlap.
 
 \section{Wasserstein GAN}\label{sec:wgan}
 \profref{GenAI}{29--34}
 
 
-Use the \kl{Wasserstein distance} \( W_1(p_X, p_\theta) = \inf_{\gamma \in \Pi}\E_\gamma\norm{\bx - \hat{\bx}} \) (the cost of the cheapest transport plan, \pdefref{def:wasserstein}). It is continuous in \( \theta \) and gives useful gradients even for disjoint supports. By \kl{Kantorovich--Rubinstein duality} \pthmref{thm:kr},
+Use the \kl{Wasserstein distance} \( W_1(p_X, p_\theta) = \inf_{\gamma \in \Pi}\E_\gamma\norm{\bx - \hat{\bx}} \) (the cost of the cheapest transport plan, \pdefref{def:wasserstein}).
+
+It is continuous in \( \theta \) and gives useful gradients even for disjoint supports.
+
+By \kl{Kantorovich--Rubinstein duality} \pthmref{thm:kr},
 \begin{equation*}
     \boxed{\min_\theta\ \max_{w:\ \norm{T_w}_L \leq 1}\ \E_{\bx \sim p_X}T_w(\bx) - \E_{\bz}T_w(g_\theta(\bz))}
 \end{equation*}
-the \intro{Wasserstein GAN}. Structurally a VDM objective with a linear \( f^* \) and a Lipschitz constraint; the critic outputs an unbounded score (no sigmoid).
+the \intro{Wasserstein GAN}\origin{arjovsky2017wgan,gulrajani2017wgangp}.
+
+Structurally a VDM objective with a linear \( f^* \) and a Lipschitz constraint; the critic outputs an unbounded score (no sigmoid).
 
 \begin{center}
     \begin{tikzpicture}[yscale=0.9]
@@ -151,13 +193,21 @@ the \intro{Wasserstein GAN}. Structurally a VDM objective with a linear \( f^* \
         \( \theta \gets \theta + \eta\nabla_\theta\E_\bz T_w(g_\theta(\bz)) \)\;
     }
 \end{algorithm}
-Ways to enforce the Lipschitz constraint: weight clipping (original), normalising weights after each step (lecture: \( \norm{w}_2 = 1 \), i.e.\ spectral normalisation), or the gradient penalty. WGAN trains more stably than the naive GAN and its critic value tracks sample quality. The ``critic'' idea outlives min--max training: it is negative feedback, as in control, and returns as the value network in RL \psecref{chap:alignment}.
+Ways to enforce the Lipschitz constraint: weight clipping (original), normalising weights after each step (lecture: \( \norm{w}_2 = 1 \), i.e.\ spectral normalisation), or the gradient penalty.
+
+WGAN trains more stably than the naive GAN and its critic value tracks sample quality.
+
+The ``critic'' idea outlives min--max training: it is negative feedback, as in control, and returns as the value network in RL \psecref{chap:alignment}.
 
 \section{Inversion and bidirectional GANs}\label{sec:bigan}
 \profref{GenAI}{35--38}
 
 
-A trained GAN is a map \( \calZ \to \calX \). Inversion finds \( \bz_i \) with \( g_\theta(\bz_i) = \bx_i \). Uses: (i) features (GAN-inverted vectors); (ii) editing: \( \bz_i = g^{-1}(\bx_i) \), \( \bz_{\text{edit}} = f_{\text{edit}}(\bz_i) \) (move along a semantic direction), \( \bx_{\text{edit}} = g_\theta(\bz_{\text{edit}}) \).
+A trained GAN is a map \( \calZ \to \calX \).
+
+Inversion finds \( \bz_i \) with \( g_\theta(\bz_i) = \bx_i \).
+
+Uses: (i) features (GAN-inverted vectors); (ii) editing: \( \bz_i = g^{-1}(\bx_i) \), \( \bz_{\text{edit}} = f_{\text{edit}}(\bz_i) \) (move along a semantic direction), \( \bx_{\text{edit}} = g_\theta(\bz_{\text{edit}}) \).
 
 \begin{center}
     \begin{tikzpicture}[node distance=0.5cm and 0.9cm]
@@ -175,14 +225,16 @@ A trained GAN is a map \( \calZ \to \calX \). Inversion finds \( \bz_i \) with \
 \end{center}
 
 \begin{theorem}{BiGAN optimum \citep{donahue2017bigan}}{bigan}
-    \intro{BiGAN} trains an encoder \( E_\phi \) jointly:
+    \intro{BiGAN}\origin{donahue2017bigan,dumoulin2017ali} trains an encoder \( E_\phi \) jointly:
     \(
         \min_{\theta, \phi}\max_w\ \E_{\bx \sim p_X}\log D_w(\bx, E_\phi(\bx)) + \E_{\bz}\log(1 - D_w(g_\theta(\bz), \bz))
     \).
     At the global optimum the two joint distributions \( p_E(\bx, \bz) = p_X(\bx)\delta(\bz - E_\phi(\bx)) \) and \( p_G(\bx, \bz) = p(\bz)\delta(\bx - g_\theta(\bz)) \) coincide, which forces \( E_\phi = g_\theta^{-1} \) (a.e.).
 \end{theorem}
 \begin{proof}[Proof sketch]
-    Applying \pthmref{thm:gan-jsd} on the joint space \( \calX \times \calZ \), the inner max is \( 2\,\JS{p_E}{p_G} - \log 4 \), minimised iff \( p_E = p_G \). Equal joints supported on the graphs \( \set{(\bx, E(\bx))} \) and \( \set{(g(\bz), \bz)} \) mean the graphs coincide, so \( g(E(\bx)) = \bx \) and \( E(g(\bz)) = \bz \).
+    Applying \pthmref{thm:gan-jsd} on the joint space \( \calX \times \calZ \), the inner max is \( 2\,\JS{p_E}{p_G} - \log 4 \), minimised iff \( p_E = p_G \).
+
+    Equal joints supported on the graphs \( \set{(\bx, E(\bx))} \) and \( \set{(g(\bz), \bz)} \) mean the graphs coincide, so \( g(E(\bx)) = \bx \) and \( E(g(\bz)) = \bz \).
 \end{proof}
 Alternative: \textbf{latent regression}, add \( \lambda\,\E_\bz\norm{\bz - E_\phi(g_\theta(\bz))}^2 \) to the GAN loss.
 
@@ -190,7 +242,9 @@ Alternative: \textbf{latent regression}, add \( \lambda\,\E_\bz\norm{\bz - E_\ph
 \profref{GenAI}{38--40}
 
 
-Labelled source data \( D_S \sim p_S \); unlabelled target data \( D_T \sim p_T \neq p_S \) (domain shift). Classifiers trained on \( D_S \) fail on \( D_T \) (unsupervised domain adaptation).
+Labelled source data \( D_S \sim p_S \); unlabelled target data \( D_T \sim p_T \neq p_S \) (domain shift).
+
+Classifiers trained on \( D_S \) fail on \( D_T \) (unsupervised domain adaptation).
 
 \begin{center}
     \begin{tikzpicture}[node distance=0.5cm and 0.9cm]
@@ -215,7 +269,7 @@ At equilibrium the feature distributions of the two domains match, so \( h_\nu(F
 
 
 \begin{definition}{Fréchet inception distance}{fid}
-    The \intro{Frechet inception distance} compares \( D_{\text{true}} \) and \( D_{\text{gen}} \):
+    The \intro{Frechet inception distance}\origin{heusel2017fid} compares \( D_{\text{true}} \) and \( D_{\text{gen}} \):
     (i) take an Inception network pretrained on ImageNet; (ii) extract features at a chosen layer (hyperparameter) for both sets; (iii) fit Gaussians \( \Normal(\bmu_r, \bSigma_r) \), \( \Normal(\bmu_g, \bSigma_g) \); (iv) report their \( W_2^2 \):
     \(
         \mathrm{FID} = \norm{\bmu_r - \bmu_g}^2 + \tr\pbrac{\bSigma_r + \bSigma_g - 2(\bSigma_r\bSigma_g)^{1/2}}

@@ -3,20 +3,32 @@
 \chapter{Optimisation}\label{chap:optimisation}
 
 \begin{intuition}
-    Step 3 of the recipe. Almost everything is trained with (stochastic) gradient descent; SVMs and the categorical MLE need Lagrange multipliers and duality; GANs are min--max games whose dynamics differ from minimisation. Reference: \citep{boyd2004convex}, \citep[Ch.~8]{goodfellow2016deep}.
+    Step 3 of the recipe.
+
+    Almost everything is trained with (stochastic) gradient descent; SVMs and the categorical MLE need Lagrange multipliers and duality; GANs are min--max games whose dynamics differ from minimisation.
+
+    Reference: \citep{boyd2004convex}, \citep[Ch.~8]{goodfellow2016deep}.
 \end{intuition}
 
 \section{Convexity}
 
 \begin{definition}{Convex sets and functions}{convex}
-    \( C \) is convex if \( \lambda\bx + (1 - \lambda)\by \in C \) for all \( \bx, \by \in C \), \( \lambda \in [0, 1] \). \( f \) is a \intro{convex function} if \( f(\lambda\bx + (1 - \lambda)\by) \leq \lambda f(\bx) + (1 - \lambda)f(\by) \).
+    \( C \) is convex if \( \lambda\bx + (1 - \lambda)\by \in C \) for all \( \bx, \by \in C \), \( \lambda \in [0, 1] \).
+
+    \( f \) is a \intro{convex function} if \( f(\lambda\bx + (1 - \lambda)\by) \leq \lambda f(\bx) + (1 - \lambda)f(\by) \).
 \end{definition}
 
 \begin{proposition}{First- and second-order characterisations}{convex-char}
-    For differentiable \( f \): convex \( \iff f(\by) \geq f(\bx) + \nabla f(\bx)^\top(\by - \bx) \) (lies above its tangents) \( \iff \nabla^2 f \succeq 0 \) (if twice differentiable). Consequently every critical point of a convex function is a global minimum.
+    For differentiable \( f \): convex \( \iff f(\by) \geq f(\bx) + \nabla f(\bx)^\top(\by - \bx) \) (lies above its tangents) \( \iff \nabla^2 f \succeq 0 \) (if twice differentiable).
+
+    Consequently every critical point of a convex function is a global minimum.
 \end{proposition}
 \begin{proof}
-    (\( \Rightarrow \)) From convexity, \( \frac{f(\bx + \lambda(\by - \bx)) - f(\bx)}{\lambda} \leq f(\by) - f(\bx) \); let \( \lambda \to 0 \). (\( \Leftarrow \)) Apply the tangent inequality at \( \bz = \lambda\bx + (1 - \lambda)\by \) to \( \bx \) and \( \by \) and average. If \( \nabla f(\bx^*) = \zero \), the tangent inequality gives \( f(\by) \geq f(\bx^*) \) for all \( \by \).
+    (\( \Rightarrow \)) From convexity, \( \frac{f(\bx + \lambda(\by - \bx)) - f(\bx)}{\lambda} \leq f(\by) - f(\bx) \); let \( \lambda \to 0 \).
+
+    (\( \Leftarrow \)) Apply the tangent inequality at \( \bz = \lambda\bx + (1 - \lambda)\by \) to \( \bx \) and \( \by \) and average.
+
+    If \( \nabla f(\bx^*) = \zero \), the tangent inequality gives \( f(\by) \geq f(\bx^*) \) for all \( \by \).
 \end{proof}
 Examples: norms, \( -\log \), \( e^x \), \( u\log u \), log-sum-exp, least squares, logistic loss, hinge loss are convex; neural-network losses are not.
 
@@ -25,15 +37,21 @@ Examples: norms, \( -\log \), \( e^x \), \( u\log u \), log-sum-exp, least squar
 
 
 \begin{definition}{Gradient descent}{gd}
-    \intro{gradient descent}: \( \theta^{t+1} = \theta^t - \eta\nabla R(\theta^t) \). By Cauchy--Schwarz \plemref{lem:cs}, \( -\nabla R \) is the steepest-descent direction.
+    \intro{gradient descent}: \( \theta^{t+1} = \theta^t - \eta\nabla R(\theta^t) \).
+
+    By Cauchy--Schwarz \plemref{lem:cs}, \( -\nabla R \) is the steepest-descent direction.
 \end{definition}
 
 \begin{theorem}{Convergence on \( L \)-smooth convex functions}{gd-conv}
     If \( R \) is convex and \( L \)-smooth (\( \norm{\nabla R(\bx) - \nabla R(\by)} \leq L\norm{\bx - \by} \)) and \( \eta = 1/L \), then \( R(\theta^t) - R(\theta^*) \leq \frac{L\norm{\theta^0 - \theta^*}^2}{2t} \).
 \end{theorem}
 \begin{proof}
-    \emph{Descent lemma}: \( L \)-smoothness gives \( R(\by) \leq R(\bx) + \nabla R(\bx)^\top(\by - \bx) + \frac{L}{2}\norm{\by - \bx}^2 \). With \( \by = \bx - \frac{1}{L}\nabla R(\bx) \): \( R(\theta^{t+1}) \leq R(\theta^t) - \frac{1}{2L}\norm{\nabla R(\theta^t)}^2 \).
-    Convexity: \( R(\theta^t) \leq R^* + \nabla R(\theta^t)^\top(\theta^t - \theta^*) \). Combining and completing the square,
+    \emph{Descent lemma}: \( L \)-smoothness gives \( R(\by) \leq R(\bx) + \nabla R(\bx)^\top(\by - \bx) + \frac{L}{2}\norm{\by - \bx}^2 \).
+
+    With \( \by = \bx - \frac{1}{L}\nabla R(\bx) \): \( R(\theta^{t+1}) \leq R(\theta^t) - \frac{1}{2L}\norm{\nabla R(\theta^t)}^2 \).
+    Convexity: \( R(\theta^t) \leq R^* + \nabla R(\theta^t)^\top(\theta^t - \theta^*) \).
+
+    Combining and completing the square,
     \( R(\theta^{t+1}) - R^* \leq \frac{L}{2}\pbrac{\norm{\theta^t - \theta^*}^2 - \norm{\theta^{t+1} - \theta^*}^2} \).
     Summing over \( t \) telescopes; \( R(\theta^t) \) is non-increasing, so \( t(R(\theta^t) - R^*) \leq \frac{L}{2}\norm{\theta^0 - \theta^*}^2 \).
 \end{proof}
@@ -42,7 +60,9 @@ Examples: norms, \( -\log \), \( e^x \), \( u\log u \), log-sum-exp, least squar
 \profref{Math-ML}{76, 119--121}
 
 
-\paragraph{\intro{stochastic gradient descent}.} For \( R(\theta) = \frac{1}{n}\sum_i\ell_i(\theta) \), use a random mini-batch \( B \): \( \bg_t = \frac{1}{\abs{B}}\sum_{i \in B}\nabla\ell_i(\theta_t) \). It is an unbiased estimate of \( \nabla R \) (\( \E_B\bg_t = \nabla R \)) at a fraction of the cost; its noise also acts as a regulariser.
+\paragraph{\intro{stochastic gradient descent}\origin{robbins1951sgd}.} For \( R(\theta) = \frac{1}{n}\sum_i\ell_i(\theta) \), use a random mini-batch \( B \): \( \bg_t = \frac{1}{\abs{B}}\sum_{i \in B}\nabla\ell_i(\theta_t) \).
+
+It is an unbiased estimate of \( \nabla R \) (\( \E_B\bg_t = \nabla R \)) at a fraction of the cost; its noise also acts as a regulariser.
 
 \begin{algorithm}[H]
     \caption{Adam \citep{kingma2015adam}}\label{alg:adam}
@@ -55,7 +75,9 @@ Examples: norms, \( -\log \), \( e^x \), \( u\log u \), log-sum-exp, least squar
         \( \theta_t \gets \theta_{t-1} - \eta\,\hat{\mathbf{m}}_t/(\sqrt{\hat{\mathbf{v}}_t} + \epsilon) \)\;
     }
 \end{algorithm}
-SGD with momentum uses only the \( \mathbf{m} \) line (\( \theta_t = \theta_{t-1} - \eta\mathbf{m}_t \)); RMSprop only the \( \mathbf{v} \) line (\( \theta_t = \theta_{t-1} - \eta\bg_t/\sqrt{\mathbf{v}_t} \)). Bias correction: since \( \mathbf{m}_0 = \zero \), \( \E\mathbf{m}_t = (1 - \beta_1^t)\E\bg \) for stationary gradients.
+SGD with momentum uses only the \( \mathbf{m} \) line (\( \theta_t = \theta_{t-1} - \eta\mathbf{m}_t \)); RMSprop only the \( \mathbf{v} \) line (\( \theta_t = \theta_{t-1} - \eta\bg_t/\sqrt{\mathbf{v}_t} \)).
+
+Bias correction: since \( \mathbf{m}_0 = \zero \), \( \E\mathbf{m}_t = (1 - \beta_1^t)\E\bg \) for stationary gradients.
 
 \section{Constrained optimisation and duality}\label{sec:duality}
 
@@ -67,7 +89,9 @@ Problem (P): \( \min_\bx f(\bx) \) s.t.\ \( g_i(\bx) \leq 0 \), \( h_j(\bx) = 0 
 \end{definition}
 
 \begin{theorem}{Weak duality}{weak-duality}
-    For feasible \( \bx \) and \( \bmu \geq \zero \): \( q(\bmu, \blambda) \leq f(\bx) \). Hence \( d^* \leq p^* \).
+    For feasible \( \bx \) and \( \bmu \geq \zero \): \( q(\bmu, \blambda) \leq f(\bx) \).
+
+    Hence \( d^* \leq p^* \).
 \end{theorem}
 \begin{proof}
     \( q(\bmu, \blambda) \leq \calL(\bx, \bmu, \blambda) = f(\bx) + \sum_i\mu_i\underbrace{g_i(\bx)}_{\leq 0} + \sum_j\lambda_j\underbrace{h_j(\bx)}_{= 0} \leq f(\bx) \).
@@ -82,17 +106,29 @@ For convex problems with a strictly feasible point (Slater's condition), \emph{s
     (iv) complementary slackness \( \mu_i^* g_i(\bx^*) = 0 \) (an inactive constraint has zero multiplier).
 \end{theorem}
 \begin{proof}[Proof of necessity]
-    \( f(\bx^*) = q(\bmu^*, \blambda^*) = \inf_\bx\calL \leq \calL(\bx^*, \bmu^*, \blambda^*) \leq f(\bx^*) \); all inequalities are equalities. So \( \bx^* \) minimises \( \calL(\cdot, \bmu^*, \blambda^*) \) (stationarity) and \( \sum_i\mu_i^* g_i(\bx^*) = 0 \) with every term \( \leq 0 \) (complementary slackness).
+    \( f(\bx^*) = q(\bmu^*, \blambda^*) = \inf_\bx\calL \leq \calL(\bx^*, \bmu^*, \blambda^*) \leq f(\bx^*) \); all inequalities are equalities.
+
+    So \( \bx^* \) minimises \( \calL(\cdot, \bmu^*, \blambda^*) \) (stationarity) and \( \sum_i\mu_i^* g_i(\bx^*) = 0 \) with every term \( \leq 0 \) (complementary slackness).
 \end{proof}
 
-\paragraph{Regularisation as a constraint.} \( \min\hat{R}(\theta) \) s.t.\ \( \Omega(\theta) \leq K \) has Lagrangian \( \hat{R}(\theta) + \lambda(\Omega(\theta) - K) \): penalised ERM with \( \lambda \) the multiplier. Same for \( \beta \)-VAE (a KL budget) and TRPO (a KL trust region).
+\paragraph{Regularisation as a constraint.} \( \min\hat{R}(\theta) \) s.t.\ \( \Omega(\theta) \leq K \) has Lagrangian \( \hat{R}(\theta) + \lambda(\Omega(\theta) - K) \): penalised ERM with \( \lambda \) the multiplier.
+
+Same for \( \beta \)-VAE (a KL budget) and TRPO (a KL trust region).
 
 \section{Min--max problems and saddle points}
 
-GANs solve \( \min_\theta\max_w J(\theta, w) \). A \intro{saddle point} \( (\theta^*, w^*) \) satisfies \( J(\theta^*, w) \leq J(\theta^*, w^*) \leq J(\theta, w^*) \). Simultaneous or alternating gradient steps can cycle instead of converge.
+GANs solve \( \min_\theta\max_w J(\theta, w) \).
+
+A \intro{saddle point} \( (\theta^*, w^*) \) satisfies \( J(\theta^*, w) \leq J(\theta^*, w^*) \leq J(\theta, w^*) \).
+
+Simultaneous or alternating gradient steps can cycle instead of converge.
 
 \begin{example}{Bilinear game}{bilinear}
-    \( J(\theta, w) = \theta w \), saddle at \( (0, 0) \). Simultaneous GD: \( \theta \gets \theta - \eta w \), \( w \gets w + \eta\theta \), so \( \theta^2 + w^2 \) is multiplied by \( 1 + \eta^2 \) each step: the iterates spiral outward and never converge. GAN instability is a high-dimensional version of this.
+    \( J(\theta, w) = \theta w \), saddle at \( (0, 0) \).
+
+    Simultaneous GD: \( \theta \gets \theta - \eta w \), \( w \gets w + \eta\theta \), so \( \theta^2 + w^2 \) is multiplied by \( 1 + \eta^2 \) each step: the iterates spiral outward and never converge.
+
+    GAN instability is a high-dimensional version of this.
 \end{example}
 
 \begin{summary}

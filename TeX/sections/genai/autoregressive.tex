@@ -3,7 +3,13 @@
 \chapter{Autoregressive models and transformers}\label{chap:ar}
 
 \begin{intuition}
-    Any joint distribution factorises into next-element conditionals. Learn each conditional with one shared network that reads the prefix, train by cross-entropy (MLE) in parallel with teacher forcing, and sample one element at a time. Transformers implement the conditionals with causal self-attention; this is the backbone of today's LLMs. References: \citep{vaswani2017attention, rush2018annotated}, \citep[Ch.~12]{prince2023udl}.
+    Any joint distribution factorises into next-element conditionals.
+
+    Learn each conditional with one shared network that reads the prefix, train by cross-entropy (MLE) in parallel with teacher forcing, and sample one element at a time.
+
+    Transformers implement the conditionals with causal self-attention; this is the backbone of today's LLMs.
+
+    References: \citep{vaswani2017attention, rush2018annotated}, \citep[Ch.~12]{prince2023udl}.
 \end{intuition}
 
 \section{The autoregressive factorisation}
@@ -14,7 +20,7 @@
     For any distribution over sequences \( \bx = (x_1, \dots, x_T) \), \( p(\bx) = \prod_{t=1}^{T}p(x_t \mid x_{<t}) \) (\kl{chain rule of probability}), and
     \(
         \argmin_\theta\KL{p_X}{p_\theta} = \argmax_\theta\E_{p_X}\sum_t\log p_\theta(x_t \mid x_{<t})
-    \): an \intro{autoregressive model} is trained by next-element cross-entropy.
+    \): an \intro{autoregressive model}\origin{oord2016pixelrnn,uria2016nade} is trained by next-element cross-entropy.
 \end{theorem}
 \begin{proof}
     Chain rule of conditional probability, then \pthmref{thm:mle-kl} with \( \log p_\theta(\bx) = \sum_t\log p_\theta(x_t \mid x_{<t}) \).
@@ -34,7 +40,9 @@ The ordering need not be temporal: pixels in raster order, image patches (ViT), 
 \profref{GenAI}{113--120}
 
 
-Input sequence as a matrix \( X \in \R^{T \times d_m} \) (row \( t \) = token \( t \)). Linear projections give queries, keys and values: \( Q = XW_Q \), \( K = XW_K \in \R^{T \times d_k} \), \( V = XW_V \in \R^{T \times d_v} \).
+Input sequence as a matrix \( X \in \R^{T \times d_m} \) (row \( t \) = token \( t \)).
+
+Linear projections give queries, keys and values: \( Q = XW_Q \), \( K = XW_K \in \R^{T \times d_k} \), \( V = XW_V \in \R^{T \times d_v} \).
 
 \paragraph{Attention for one query} \( \bq \in \R^{1 \times d_k} \):
 (1) similarities \( s_i = \bq\bk_i^\top \), i.e.\ \( \bs = \bq K^\top \);
@@ -43,28 +51,42 @@ Input sequence as a matrix \( X \in \R^{T \times d_m} \) (row \( t \) = token \(
 (4) output \( \sum_i\alpha_i\bv_i = \boldsymbol{\alpha}V \): a convex combination of values, weighted by query--key similarity.
 
 \begin{definition}{Scaled dot-product attention}{attention}
-    \intro{attention}: \( \mathrm{Attention}(Q, K, V) = \softmax\pbrac{\frac{QK^\top}{\sqrt{d_k}} + M}V \in \R^{T \times d_v} \), softmax row-wise, with the \intro{causal mask} \( M_{ij} = 0 \) if \( j \leq i \) and \( -\infty \) if \( j > i \).
+    \intro{attention}\origin{bahdanau2015attention,vaswani2017attention}: \( \mathrm{Attention}(Q, K, V) = \softmax\pbrac{\frac{QK^\top}{\sqrt{d_k}} + M}V \in \R^{T \times d_v} \), softmax row-wise, with the \intro{causal mask} \( M_{ij} = 0 \) if \( j \leq i \) and \( -\infty \) if \( j > i \).
 \end{definition}
 
 \begin{proposition}{Why \( 1/\sqrt{d_k} \)}{attn-scale}
-    If the entries of \( \bq, \bk \) are independent with mean 0 and variance 1, then \( \Var(\bq^\top\bk) = d_k \). Dividing by \( \sqrt{d_k} \) keeps logits at unit variance, so the softmax does not saturate (saturated softmax has near-zero gradients).
+    If the entries of \( \bq, \bk \) are independent with mean 0 and variance 1, then \( \Var(\bq^\top\bk) = d_k \).
+
+    Dividing by \( \sqrt{d_k} \) keeps logits at unit variance, so the softmax does not saturate (saturated softmax has near-zero gradients).
 \end{proposition}
 \begin{proof}
     \( \bq^\top\bk = \sum_{i=1}^{d_k}q_ik_i \), a sum of \( d_k \) independent terms each with mean 0 and variance \( \E q_i^2\E k_i^2 = 1 \).
 \end{proof}
 
 \begin{proposition}{The causal mask gives an autoregressive model}{causal}
-    With the causal mask, output row \( t \) depends only on input rows \( 1, \dots, t \). Stacking masked layers (and position-wise maps) preserves this, so the output at position \( t \) can parametrise \( p_\theta(x_{t+1} \mid x_{\leq t}) \).
+    With the causal mask, output row \( t \) depends only on input rows \( 1, \dots, t \).
+
+    Stacking masked layers (and position-wise maps) preserves this, so the output at position \( t \) can parametrise \( p_\theta(x_{t+1} \mid x_{\leq t}) \).
 \end{proposition}
 \begin{proof}
-    \( e^{-\infty} = 0 \), so row \( t \) of \( \softmax(\cdot + M) \) puts zero weight on \( j > t \), and row \( t \) of the output is \( \sum_{j \leq t}\alpha_{tj}\bv_j \) with \( \bv_j, \alpha_{tj} \) functions of rows \( \leq t \). Position-wise layers act row by row. Induction over layers.
+    \( e^{-\infty} = 0 \), so row \( t \) of \( \softmax(\cdot + M) \) puts zero weight on \( j > t \), and row \( t \) of the output is \( \sum_{j \leq t}\alpha_{tj}\bv_j \) with \( \bv_j, \alpha_{tj} \) functions of rows \( \leq t \).
+
+    Position-wise layers act row by row.
+
+    Induction over layers.
 \end{proof}
 
 \begin{definition}{Multi-head attention}{mha}
-    For heads \( j = 1, \dots, h \) (typically \( d_k = d_v = d_m/h \)): \( Z_j = \mathrm{Attention}(XW_Q^j, XW_K^j, XW_V^j) \), \( \mathrm{MHA}(X) = [Z_1; \dots; Z_h]W^O \), \( W^O \in \R^{hd_v \times d_m} \): \intro{multi-head attention}. Different heads can attend to different relations (analogous to CNN channels); empirically better than one wide head.
+    For heads \( j = 1, \dots, h \) (typically \( d_k = d_v = d_m/h \)): \( Z_j = \mathrm{Attention}(XW_Q^j, XW_K^j, XW_V^j) \), \( \mathrm{MHA}(X) = [Z_1; \dots; Z_h]W^O \), \( W^O \in \R^{hd_v \times d_m} \): \intro{multi-head attention}\origin{vaswani2017attention}.
+
+    Different heads can attend to different relations (analogous to CNN channels); empirically better than one wide head.
 \end{definition}
 
-\paragraph{Cost.} \( QK^\top \) is \( \bigoh{T^2d_k} \) time and \( \bigoh{T^2} \) memory: quadratic in sequence length. During generation a \intro{KV cache} stores past keys and values, so each new token costs \( \bigoh{Td} \) (but the cache grows with \( T \)). Linear attention reorders \( Q(K^\top V) \) to avoid the \( T \times T \) matrix; FlashAttention computes exact attention with GPU-memory-aware tiling.
+\paragraph{Cost.} \( QK^\top \) is \( \bigoh{T^2d_k} \) time and \( \bigoh{T^2} \) memory: quadratic in sequence length.
+
+During generation a \intro{KV cache}\origin{dao2022flash} stores past keys and values, so each new token costs \( \bigoh{Td} \) (but the cache grows with \( T \)).
+
+Linear attention reorders \( Q(K^\top V) \) to avoid the \( T \times T \) matrix; FlashAttention \citep{dao2022flash} computes exact attention with GPU-memory-aware tiling.
 
 \section{The transformer}
 \profref{GenAI}{117--124}
@@ -96,25 +118,31 @@ Equation by equation (token \( \bz_j \in \R^{d_m} \) at position \( j \)):
     \text{output:}\quad & \hat{\by}_j = \softmax(\bz_jW_P + \bb_P) \in \Delta^{\abs{\calV}}, \quad W_P \in \R^{d_m \times \abs{\calV}}
 \end{align*}
 \begin{itemize}
-    \item Tokenisation (byte-pair encoding) defines the vocabulary \( \calV \); tokens are embedded (one-hot \( \to \) learnt embedding, or a pretrained encoder such as BERT). \( d_m \) is typically 512--768 (thousands in LLMs).
-    \item \intro{positional encoding} is needed because attention is permutation-equivariant; adding a scalar position would be ignored, so add a fixed vector (sinusoidal, learnt, or rotary).
-    \item Residual connections and layer norm stabilise deep stacks \psecref{sec:rnn}. The output layer is a classifier over the vocabulary: a next-token predictor.
+    \item Tokenisation (byte-pair encoding \citep{sennrich2016bpe}) defines the vocabulary \( \calV \); tokens are embedded (one-hot \( \to \) learnt embedding, or a pretrained encoder such as BERT).
+
+    \( d_m \) is typically 512--768 (thousands in LLMs).
+    \item \intro{positional encoding}\origin{vaswani2017attention,su2021rope} is needed because attention is permutation-equivariant; adding a scalar position would be ignored, so add a fixed vector (sinusoidal, learnt, or rotary).
+    \item Residual connections and layer norm stabilise deep stacks \psecref{sec:rnn}.
+
+    The output layer is a classifier over the vocabulary: a next-token predictor.
 \end{itemize}
-The resulting decoder-only \intro{transformer} is the architecture of GPT-style LLMs.
+The resulting decoder-only \intro{transformer}\origin{vaswani2017attention} is the architecture of GPT-style LLMs.
 
 \section{Training and inference}
 \profref{GenAI}{125--127}
 
 
-\paragraph{\intro{teacher forcing}.} Inputs \( (x_1, \dots, x_{T-1}) \), targets \( (x_2, \dots, x_T) \); thanks to the causal mask all \( T - 1 \) predictions come from one forward pass, with loss \( \calL = -\sum_t\log\hat{y}_{t, x_{t+1}} \) (categorical cross-entropy, ERM / MLE). Pipeline: (1) pre-training on web-scale text (months on GPU clusters, distributed data parallel), (2) supervised fine-tuning on curated demonstrations, (3) RL-based alignment \psecref{chap:alignment}.
+\paragraph{\intro{teacher forcing}.} Inputs \( (x_1, \dots, x_{T-1}) \), targets \( (x_2, \dots, x_T) \); thanks to the causal mask all \( T - 1 \) predictions come from one forward pass, with loss \( \calL = -\sum_t\log\hat{y}_{t, x_{t+1}} \) (categorical cross-entropy, ERM / MLE).
+
+Pipeline: (1) pre-training on web-scale text (months on GPU clusters, distributed data parallel), (2) supervised fine-tuning on curated demonstrations, (3) RL-based alignment \psecref{chap:alignment}.
 
 \paragraph{Decoding.} Given logits \( \bv \) at the last position:
 \begin{itemize}
     \item greedy: \( \argmax \);
     \item sampling from \( \softmax(\bv/\tau) \): temperature \( \tau < 1 \) sharpens, \( \tau > 1 \) flattens;
     \item top-\( k \): keep the \( k \) most probable tokens, renormalise, sample;
-    \item \intro{nucleus sampling} / top-\( p \) \citep{holtzman2020nucleus} (usually used): keep the smallest set whose cumulative probability exceeds \( p \in [0, 1] \), renormalise, sample;
-    \item speculative decoding: a cheap draft model proposes several tokens, the large model verifies them in one parallel pass.
+    \item \intro{nucleus sampling}\origin{holtzman2020nucleus} / top-\( p \) (usually used): keep the smallest set whose cumulative probability exceeds \( p \in [0, 1] \), renormalise, sample;
+    \item speculative decoding \citep{leviathan2023speculative}: a cheap draft model proposes several tokens, the large model verifies them in one parallel pass.
 \end{itemize}
 
 \begin{algorithm}[H]

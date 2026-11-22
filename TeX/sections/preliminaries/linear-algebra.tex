@@ -3,7 +3,11 @@
 \chapter{Linear algebra and calculus}\label{chap:linalg}
 
 \begin{intuition}
-    Every later derivation uses a small toolkit: inner products and norms, eigen / singular value decompositions, a handful of matrix-calculus identities, the multivariate chain rule (Jacobians), Taylor expansion, the change of variables in integrals, the divergence theorem, and basic ODE / signal-processing facts. This chapter collects them with proofs. Reference: the Matrix Cookbook \citep{petersen2012matrix}.
+    Every later derivation uses a small toolkit: inner products and norms, eigen / singular value decompositions, a handful of matrix-calculus identities, the multivariate chain rule (Jacobians), Taylor expansion, the change of variables in integrals, the divergence theorem, and basic ODE / signal-processing facts.
+
+    This chapter collects them with proofs.
+
+    Reference: the Matrix Cookbook \citep{petersen2012matrix}.
 \end{intuition}
 
 \section{Vectors, norms, inner products}
@@ -16,7 +20,9 @@
     \( \abs{\bx^\top\by} \leq \norm{\bx}_2\norm{\by}_2 \), with equality iff \( \bx, \by \) are parallel.
 \end{lemma}
 \begin{proof}
-    For \( \by \neq \zero \) and all \( t \in \R \), \( 0 \leq \norm{\bx - t\by}^2 = \norm{\bx}^2 - 2t\bx^\top\by + t^2\norm{\by}^2 \). A non-negative quadratic in \( t \) has non-positive discriminant: \( 4(\bx^\top\by)^2 - 4\norm{\bx}^2\norm{\by}^2 \leq 0 \).
+    For \( \by \neq \zero \) and all \( t \in \R \), \( 0 \leq \norm{\bx - t\by}^2 = \norm{\bx}^2 - 2t\bx^\top\by + t^2\norm{\by}^2 \).
+
+    A non-negative quadratic in \( t \) has non-positive discriminant: \( 4(\bx^\top\by)^2 - 4\norm{\bx}^2\norm{\by}^2 \leq 0 \).
 \end{proof}
 
 \paragraph{Consequence.} \( \min_{\norm{\mathbf{h}} = 1} \bg^\top\mathbf{h} = -\norm{\bg} \), attained at \( \mathbf{h} = -\bg/\norm{\bg} \): the negative gradient is the direction of steepest descent (used in gradient descent and gradient boosting).
@@ -28,10 +34,14 @@
 \end{theorem}
 
 \begin{definition}{Positive (semi-)definite}{psd}
-    Symmetric \( A \) is PSD (\( A \succeq 0 \)) if \( \bx^\top A\bx \geq 0\ \forall\bx \), equivalently all \( \lambda_i \geq 0 \); PD (\( A \succ 0 \)) if strict. Covariance matrices and Gram matrices \( K_{ij} = \phi(\bx_i)^\top\phi(\bx_j) \) are PSD: \( \bv^\top K\bv = \norm{\sum_i v_i\phi(\bx_i)}^2 \geq 0 \).
+    Symmetric \( A \) is PSD (\( A \succeq 0 \)) if \( \bx^\top A\bx \geq 0\ \forall\bx \), equivalently all \( \lambda_i \geq 0 \); PD (\( A \succ 0 \)) if strict.
+
+    Covariance matrices and Gram matrices \( K_{ij} = \phi(\bx_i)^\top\phi(\bx_j) \) are PSD: \( \bv^\top K\bv = \norm{\sum_i v_i\phi(\bx_i)}^2 \geq 0 \).
 \end{definition}
 
-\paragraph{SVD.} Any \( A \in \R^{m \times n} \): \( A = U\Sigma V^\top \) with orthogonal \( U, V \) and non-negative singular values \( \sigma_1 \geq \sigma_2 \geq \dots \). The operator norm is \( \norm{A}_2 = \sigma_{\max}(A) \), so \( \norm{A\bx} \leq \sigma_{\max}\norm{\bx} \) (used for vanishing gradients).
+\paragraph{SVD.} Any \( A \in \R^{m \times n} \): \( A = U\Sigma V^\top \) with orthogonal \( U, V \) and non-negative singular values \( \sigma_1 \geq \sigma_2 \geq \dots \).
+
+The operator norm is \( \norm{A}_2 = \sigma_{\max}(A) \), so \( \norm{A\bx} \leq \sigma_{\max}\norm{\bx} \) (used for vanishing gradients).
 
 \paragraph{Trace and determinant.} \( \tr(AB) = \tr(BA) \), \( \bx^\top A\bx = \tr(A\bx\bx^\top) \), \( \E[\bx^\top A\bx] = \tr(A\,\E[\bx\bx^\top]) \); \( \det(AB) = \det A\det B \), \( \det A = \prod_i\lambda_i \), \( \tr A = \sum_i\lambda_i \); for triangular \( A \), \( \det A = \prod_i A_{ii} \) (used for coupling layers).
 
@@ -43,11 +53,17 @@
 \end{lemma}
 \begin{proof}
     Multiply the right-hand side by \( A + UCV \):
-    \( \bI + A^{-1}UCV - A^{-1}U(C^{-1} + VA^{-1}U)^{-1}(V + VA^{-1}UCV) \). Factor \( V + VA^{-1}UCV = (C^{-1} + VA^{-1}U)CV \), so the last term is \( A^{-1}UCV \), which cancels the second. The result is \( \bI \).
+    \( \bI + A^{-1}UCV - A^{-1}U(C^{-1} + VA^{-1}U)^{-1}(V + VA^{-1}UCV) \).
+
+    Factor \( V + VA^{-1}UCV = (C^{-1} + VA^{-1}U)CV \), so the last term is \( A^{-1}UCV \), which cancels the second.
+
+    The result is \( \bI \).
 \end{proof}
 Why it matters: if \( A \) is diagonal and \( k \) is small (low-rank update), inverting \( A + UCV \) costs \( \bigoh{nk^2} \) instead of \( \bigoh{n^3} \) (S4's DPLR trick, \S\ref{sec:s4}).
 
-\paragraph{Matrix geometric series.} If \( \norm{A} < 1 \) (spectral radius below 1), \( \sum_{k=0}^{L-1}A^k = (\bI - A^L)(\bI - A)^{-1} \to (\bI - A)^{-1} \). Proof: multiply the partial sum by \( (\bI - A) \); the sum telescopes to \( \bI - A^L \).
+\paragraph{Matrix geometric series.} If \( \norm{A} < 1 \) (spectral radius below 1), \( \sum_{k=0}^{L-1}A^k = (\bI - A^L)(\bI - A)^{-1} \to (\bI - A)^{-1} \).
+
+Proof: multiply the partial sum by \( (\bI - A) \); the sum telescopes to \( \bI - A^L \).
 
 \section{Matrix calculus}
 
@@ -60,15 +76,25 @@ For scalar \( f: \R^d \to \R \), the gradient \( \nabla f \in \R^d \) has entrie
     \end{align*}
 \end{proposition}
 \begin{proof}
-    Componentwise: \( \partial_{x_i}\sum_{jk}x_jA_{jk}x_k = \sum_k A_{ik}x_k + \sum_j x_jA_{ji} \). The least-squares gradient follows by expanding \( \bx^\top A^\top A\bx - 2\bb^\top A\bx + \bb^\top\bb \). For \( \log\det \), use \( \det(A + \epsilon E) = \det A\,(1 + \epsilon\tr(A^{-1}E) + \bigoh{\epsilon^2}) \). For log-sum-exp, \( \partial_{x_i}\log\sum_k e^{x_k} = e^{x_i}/\sum_k e^{x_k} \).
+    Componentwise: \( \partial_{x_i}\sum_{jk}x_jA_{jk}x_k = \sum_k A_{ik}x_k + \sum_j x_jA_{ji} \).
+
+    The least-squares gradient follows by expanding \( \bx^\top A^\top A\bx - 2\bb^\top A\bx + \bb^\top\bb \).
+
+    For \( \log\det \), use \( \det(A + \epsilon E) = \det A\,(1 + \epsilon\tr(A^{-1}E) + \bigoh{\epsilon^2}) \).
+
+    For log-sum-exp, \( \partial_{x_i}\log\sum_k e^{x_k} = e^{x_i}/\sum_k e^{x_k} \).
 \end{proof}
 
 \begin{theorem}{Multivariate chain rule}{chain}
-    If \( \mathbf{h} = \mathbf{g}\circ\mathbf{f} \), then \( J_{\mathbf{h}}(\bx) = J_{\mathbf{g}}(\mathbf{f}(\bx))\,J_{\mathbf{f}}(\bx) \). For scalar loss \( L(\mathbf{f}(\bx)) \): \( \nabla_\bx L = J_{\mathbf{f}}^\top\nabla_{\mathbf{f}}L \) (a vector--Jacobian product; this is \kl{backpropagation}).
+    If \( \mathbf{h} = \mathbf{g}\circ\mathbf{f} \), then \( J_{\mathbf{h}}(\bx) = J_{\mathbf{g}}(\mathbf{f}(\bx))\,J_{\mathbf{f}}(\bx) \).
+
+    For scalar loss \( L(\mathbf{f}(\bx)) \): \( \nabla_\bx L = J_{\mathbf{f}}^\top\nabla_{\mathbf{f}}L \) (a vector--Jacobian product; this is \kl{backpropagation}).
 \end{theorem}
 
 \paragraph{Taylor expansion.} \( f(\bx + \mathbf{h}) = f(\bx) + \nabla f(\bx)^\top\mathbf{h} + \half\mathbf{h}^\top\nabla^2 f(\bx)\mathbf{h} + \smalloh{\norm{\mathbf{h}}^2} \).
-At a critical point (\( \nabla f = \zero \)): Hessian PD \( \Rightarrow \) local minimum; ND \( \Rightarrow \) maximum; indefinite \( \Rightarrow \) \kl{saddle point} (in 1D, the second-derivative test). In high dimensions most critical points of non-convex losses are saddles.
+At a critical point (\( \nabla f = \zero \)): Hessian PD \( \Rightarrow \) local minimum; ND \( \Rightarrow \) maximum; indefinite \( \Rightarrow \) \kl{saddle point} (in 1D, the second-derivative test).
+
+In high dimensions most critical points of non-convex losses are saddles.
 
 \section{Integration: change of variables and the divergence theorem}
 
@@ -78,34 +104,52 @@ At a critical point (\( \nabla f = \zero \)): Hessian PD \( \Rightarrow \) local
         \int_V g(\by)\dd\by = \int_U g(T(\bx))\,\abs{\det J_T(\bx)}\dd\bx
     \).
 \end{theorem}
-Intuition: a small cube of volume \( \dd\bx \) is mapped to a parallelepiped of volume \( \abs{\det J_T}\dd\bx \). This gives the density transformation formula \pthmref{thm:density-transform}.
+Intuition: a small cube of volume \( \dd\bx \) is mapped to a parallelepiped of volume \( \abs{\det J_T}\dd\bx \).
+
+This gives the density transformation formula \pthmref{thm:density-transform}.
 
 \begin{definition}{Divergence}{divergence}
-    For a vector field \( \bv: \R^d \to \R^d \), \( \divg\bv = \sum_{i=1}^{d}\partial v_i/\partial x_i = \tr J_{\bv} \): the net outflow per unit volume. It is linear: \( \divg(a\bv + b\bw) = a\divg\bv + b\divg\bw \); product rule \( \divg(p\bv) = \nabla p\cdot\bv + p\divg\bv \).
+    For a vector field \( \bv: \R^d \to \R^d \), \( \divg\bv = \sum_{i=1}^{d}\partial v_i/\partial x_i = \tr J_{\bv} \): the net outflow per unit volume.
+
+    It is linear: \( \divg(a\bv + b\bw) = a\divg\bv + b\divg\bw \); product rule \( \divg(p\bv) = \nabla p\cdot\bv + p\divg\bv \).
 \end{definition}
 
 \begin{theorem}{Divergence theorem (Gauss)}{gauss}
-    For a bounded region \( \Omega \) with smooth boundary and outward normal \( \mathbf{n} \), \( \int_\Omega\divg\bv\dd\bx = \oint_{\partial\Omega}\bv\cdot\mathbf{n}\dd S \). In particular, if \( \bv \) decays fast enough, \( \int_{\R^d}\divg\bv\dd\bx = 0 \).
-\end{theorem}
-Consequence (integration by parts): \( \int f\,\divg\bv = -\int\nabla f\cdot\bv \) for decaying \( f\bv \). Used for the \kl{continuity equation} \pthmref{thm:continuity}.
+    For a bounded region \( \Omega \) with smooth boundary and outward normal \( \mathbf{n} \), \( \int_\Omega\divg\bv\dd\bx = \oint_{\partial\Omega}\bv\cdot\mathbf{n}\dd S \).
 
-\paragraph{Gaussian integral.} \( \int_{\R}e^{-x^2/2}\dd x = \sqrt{2\pi} \). Proof: square it, switch to polar coordinates: \( \int_0^{2\pi}\int_0^\infty e^{-r^2/2}r\dd r\dd\theta = 2\pi \).
+    In particular, if \( \bv \) decays fast enough, \( \int_{\R^d}\divg\bv\dd\bx = 0 \).
+\end{theorem}
+Consequence (integration by parts): \( \int f\,\divg\bv = -\int\nabla f\cdot\bv \) for decaying \( f\bv \).
+
+Used for the \kl{continuity equation} \pthmref{thm:continuity}.
+
+\paragraph{Gaussian integral.} \( \int_{\R}e^{-x^2/2}\dd x = \sqrt{2\pi} \).
+
+Proof: square it, switch to polar coordinates: \( \int_0^{2\pi}\int_0^\infty e^{-r^2/2}r\dd r\dd\theta = 2\pi \).
 
 \section{Ordinary differential equations}\label{sec:ode}
 
 \begin{theorem}{Picard--Lindelöf}{picard}
-    If \( \bu: \R^d \times [0, 1] \to \R^d \) is continuous in \( t \) and \intro{Lipschitz} in \( \bx \) (\( \norm{\bu_t(\bx) - \bu_t(\by)} \leq K\norm{\bx - \by} \)), then \( \dot{X}_t = \bu_t(X_t) \), \( X_0 = \bx_0 \), has a unique solution on \( [0, 1] \). If \( \bu \) is \( C^1 \) with bounded derivatives, the solution map \( \psi_t: \bx_0 \mapsto X_t \) is a diffeomorphism.
+    If \( \bu: \R^d \times [0, 1] \to \R^d \) is continuous in \( t \) and \intro{Lipschitz} in \( \bx \) (\( \norm{\bu_t(\bx) - \bu_t(\by)} \leq K\norm{\bx - \by} \)), then \( \dot{X}_t = \bu_t(X_t) \), \( X_0 = \bx_0 \), has a unique solution on \( [0, 1] \).
+
+    If \( \bu \) is \( C^1 \) with bounded derivatives, the solution map \( \psi_t: \bx_0 \mapsto X_t \) is a diffeomorphism.
 \end{theorem}
 
-\paragraph{Euler method.} \( X_{t+h} = X_t + h\,\bu_t(X_t) \). Local error \( \bigoh{h^2} \) per step (Taylor), global error \( \bigoh{h} \) over \( 1/h \) steps: first order.
+\paragraph{Euler method.} \( X_{t+h} = X_t + h\,\bu_t(X_t) \).
+
+Local error \( \bigoh{h^2} \) per step (Taylor), global error \( \bigoh{h} \) over \( 1/h \) steps: first order.
 
 \section{Signals: convolution, transforms}\label{sec:signals}
 
 \begin{definition}{Discrete convolution and \( z \)-transform}{conv}
-    \( (K * u)_k = \sum_{j=0}^{k}K_j u_{k-j} \). The (one-sided) \( z \)-transform / generating function is \( \hat{K}(z) = \sum_{j \geq 0}K_j z^j \).
+    \( (K * u)_k = \sum_{j=0}^{k}K_j u_{k-j} \).
+
+    The (one-sided) \( z \)-transform / generating function is \( \hat{K}(z) = \sum_{j \geq 0}K_j z^j \).
 \end{definition}
 \begin{theorem}{Convolution theorem}{convthm}
-    The generating function of \( K * u \) is \( \hat{K}(z)\hat{u}(z) \) (convolution in the sequence domain is multiplication in the transformed domain). With the discrete Fourier transform (zero-padded to length \( \geq 2L \)), a length-\( L \) convolution costs \( \bigoh{L\log L} \) via FFT instead of \( \bigoh{L^2} \).
+    The generating function of \( K * u \) is \( \hat{K}(z)\hat{u}(z) \) (convolution in the sequence domain is multiplication in the transformed domain).
+
+    With the discrete Fourier transform (zero-padded to length \( \geq 2L \)), a length-\( L \) convolution costs \( \bigoh{L\log L} \) via FFT instead of \( \bigoh{L^2} \).
 \end{theorem}
 \begin{proof}
     \( \hat{K}(z)\hat{u}(z) = \sum_{j, m}K_j u_m z^{j+m} = \sum_k\pbrac{\sum_{j + m = k}K_j u_m}z^k \).

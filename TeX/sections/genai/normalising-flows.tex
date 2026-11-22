@@ -3,12 +3,20 @@
 \chapter{Normalising flows}\label{chap:nf}
 
 \begin{intuition}
-    Push a simple base density through a chain of invertible, differentiable maps. The change-of-variables formula gives the exact likelihood, so training is plain MLE; sampling is one pass through the chain. The price: every layer must be invertible with a cheap Jacobian determinant. Making the chain continuous in time gives an ODE, the bridge to flow matching. References: \citep{dinh2015nice, dinh2017realnvp, papamakarios2021nf, chen2018neuralode}.
+    Push a simple base density through a chain of invertible, differentiable maps.
+
+    The change-of-variables formula gives the exact likelihood, so training is plain MLE; sampling is one pass through the chain.
+
+    The price: every layer must be invertible with a cheap Jacobian determinant.
+
+    Making the chain continuous in time gives an ODE, the bridge to flow matching.
+
+    References: \citep{dinh2015nice, dinh2017realnvp, papamakarios2021nf, chen2018neuralode}.
 \end{intuition}
 
 \section{Change of variables and composition}
 
-A \intro{normalising flow} models \( \bx = f(\bz_0) \) with \( \bz_0 \sim p_0 = \Normal(\zero, \bI) \) and \( f = f_K \circ \dots \circ f_1 \), each \( f_i \) a diffeomorphism of \( \R^d \) (same dimension in and out).
+A \intro{normalising flow}\origin{rezende2015nf,papamakarios2021nf} models \( \bx = f(\bz_0) \) with \( \bz_0 \sim p_0 = \Normal(\zero, \bI) \) and \( f = f_K \circ \dots \circ f_1 \), each \( f_i \) a diffeomorphism of \( \R^d \) (same dimension in and out).
 
 \begin{theorem}{Log-likelihood of a flow}{flow-ll}
     With \( \bz_i = f_i(\bz_{i-1}) \) and \( \bx = \bz_K \),
@@ -17,7 +25,9 @@ A \intro{normalising flow} models \( \bx = f(\bz_0) \) with \( \bz_0 \sim p_0 = 
     \end{equation*}
 \end{theorem}
 \begin{proof}
-    One layer: \( p_i(\bz_i) = p_{i-1}(\bz_{i-1})/\abs{\det J_{f_i}(\bz_{i-1})} \) by \pthmref{thm:density-transform}. Take logs and iterate (equivalently, \( \det \) of a product of Jacobians is the product of determinants).
+    One layer: \( p_i(\bz_i) = p_{i-1}(\bz_{i-1})/\abs{\det J_{f_i}(\bz_{i-1})} \) by \pthmref{thm:density-transform}.
+
+    Take logs and iterate (equivalently, \( \det \) of a product of Jacobians is the product of determinants).
 \end{proof}
 
 \begin{center}
@@ -37,13 +47,17 @@ A \intro{normalising flow} models \( \bx = f(\bz_0) \) with \( \bz_0 \sim p_0 = 
 \begin{itemize}
     \item \textbf{Training}: exact MLE, \( \max\sum_i\log p(\bx_i) \) (min forward KL), by SGD; needs \( f^{-1} \) and \( \log\abs{\det J} \).
     \item \textbf{Sampling}: \( \bz_0 \sim p_0 \), \( \bx = f(\bz_0) \); needs the forward map.
-    \item \textbf{Design tension}: (i) invertible, (ii) expressive, (iii) cheap determinant. A generic \( d \times d \) Jacobian costs \( \bigoh{d^3} \); each of the \( K \) layers adds a pass.
+    \item \textbf{Design tension}: (i) invertible, (ii) expressive, (iii) cheap determinant.
+
+    A generic \( d \times d \) Jacobian costs \( \bigoh{d^3} \); each of the \( K \) layers adds a pass.
 \end{itemize}
 
 \section{Coupling layers}
 
 \begin{definition}{Affine coupling layer (RealNVP \citep{dinh2017realnvp})}{coupling}
-    Split \( \bx = (\bx_A, \bx_B) \) with \( \bx_A \in \R^m \). A \intro{coupling layer} computes
+    Split \( \bx = (\bx_A, \bx_B) \) with \( \bx_A \in \R^m \).
+
+    A \intro{coupling layer}\origin{dinh2015nice,dinh2017realnvp} computes
     \begin{equation*}
         \by_A = \bx_A, \qquad \by_B = \bx_B \odot \exp\pbrac{\bs(\bx_A)} + \bt(\bx_A),
     \end{equation*}
@@ -54,13 +68,17 @@ A \intro{normalising flow} models \( \bx = f(\bz_0) \) with \( \bz_0 \sim p_0 = 
     \( \bx_A = \by_A \), \( \bx_B = (\by_B - \bt(\by_A)) \odot \exp(-\bs(\by_A)) \); the Jacobian is block lower-triangular with \( \log\abs{\det J} = \sum_j s_j(\bx_A) \), computable in \( \bigoh{d} \).
 \end{proposition}
 \begin{proof}
-    Inverse: \( \by_A \) reveals \( \bx_A \), hence \( \bs, \bt \). Jacobian:
+    Inverse: \( \by_A \) reveals \( \bx_A \), hence \( \bs, \bt \).
+
+    Jacobian:
     \(
         J = \begin{bmatrix}\bI_m & 0 \\ \partial\by_B/\partial\bx_A & \diag{e^{\bs(\bx_A)}}\end{bmatrix}
     \); the determinant of a triangular matrix is the product of its diagonal \pthmref{thm:spectral}.
 \end{proof}
 \begin{itemize}
-    \item RealNVP = ``real-valued non-volume preserving'' (\( \det \neq 1 \)). NICE \citep{dinh2015nice} uses additive coupling (\( \bs = 0 \)): volume preserving.
+    \item RealNVP = ``real-valued non-volume preserving'' (\( \det \neq 1 \)).
+
+    NICE \citep{dinh2015nice} uses additive coupling (\( \bs = 0 \)): volume preserving.
     \item Alternate / permute which half is transformed so every coordinate gets updated.
 \end{itemize}
 
@@ -88,9 +106,17 @@ Let the number of layers go to infinity with infinitesimal updates: \( \bz_{t + 
     \), so \( \log p_1(X_1) = \log p_0(X_0) - \int_0^1\divg\bu_t(X_t)\dd t \).
 \end{theorem}
 \begin{proof}
-    By the \kl{continuity equation} \pthmref{thm:continuity}, \( \partial_t p_t = -\divg(p_t\bu_t) = -\nabla p_t\cdot\bu_t - p_t\divg\bu_t \). Along a trajectory, \( \frac{\dd}{\dd t}p_t(X_t) = \partial_t p_t + \nabla p_t\cdot\dot{X}_t = -p_t\divg\bu_t \). Divide by \( p_t \). (The discrete analogue: \( \log\abs{\det(\bI + hJ_\bu)} = h\tr J_\bu + \bigoh{h^2} = h\divg\bu + \bigoh{h^2} \).)
+    By the \kl{continuity equation} \pthmref{thm:continuity}, \( \partial_t p_t = -\divg(p_t\bu_t) = -\nabla p_t\cdot\bu_t - p_t\divg\bu_t \).
+
+    Along a trajectory, \( \frac{\dd}{\dd t}p_t(X_t) = \partial_t p_t + \nabla p_t\cdot\dot{X}_t = -p_t\divg\bu_t \).
+
+    Divide by \( p_t \).
+
+    (The discrete analogue: \( \log\abs{\det(\bI + hJ_\bu)} = h\tr J_\bu + \bigoh{h^2} = h\divg\bu + \bigoh{h^2} \).)
 \end{proof}
-Training a CNF by MLE needs ODE solves and divergence (trace) estimates through the solver: expensive. \kl{flow matching} learns the same kind of vector field by simple regression, without ever simulating the ODE during training \psecref{chap:fm}.
+Training a CNF by MLE needs ODE solves and divergence (trace) estimates through the solver: expensive.
+
+\kl{flow matching} learns the same kind of vector field by simple regression, without ever simulating the ODE during training \psecref{chap:fm}.
 
 \begin{summary}
     \begin{itemize}

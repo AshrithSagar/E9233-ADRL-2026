@@ -3,14 +3,20 @@
 \chapter{Diffusion models}\label{chap:diffusion}
 
 \begin{intuition}
-    Destroy data gradually by adding Gaussian noise (a fixed Markov chain that ends in pure noise), then learn to reverse each small step. Each reverse step is nearly Gaussian, so learning it is a regression problem: predict the clean image, the added noise, or the score. Generation runs the learnt reversal from pure noise. References: \citep{sohl2015deep, ho2020ddpm, song2021ddim, song2021sde}, the unified tutorial \citep{luo2022understanding} (whose notation we follow), \citep{weng2021diffusion}.
+    Destroy data gradually by adding Gaussian noise (a fixed Markov chain that ends in pure noise), then learn to reverse each small step.
+
+    Each reverse step is nearly Gaussian, so learning it is a regression problem: predict the clean image, the added noise, or the score.
+
+    Generation runs the learnt reversal from pure noise.
+
+    References: \citep{sohl2015deep, ho2020ddpm, song2021ddim, song2021sde}, the unified tutorial \citep{luo2022understanding} (whose notation we follow), \citep{weng2021diffusion}.
 \end{intuition}
 
 \section{DDPM as a hierarchical VAE}
 \profref{GenAI}{73--77}
 
 
-A \intro{diffusion model} (DDPM, denoising diffusion probabilistic model) is a hierarchical VAE \( \bx_0 \to \bx_1 \to \dots \to \bx_T \) with three special properties:
+A \intro{diffusion model}\origin{sohl2015deep,ho2020ddpm} (DDPM, denoising diffusion probabilistic model) is a hierarchical VAE \( \bx_0 \to \bx_1 \to \dots \to \bx_T \) with three special properties:
 \begin{enumerate}
     \item many latent layers \( \bx_1, \dots, \bx_T \) (\( T \sim 1000 \) is a hyperparameter);
     \item every latent has the data's dimension: \( \dim\bx_t = \dim\bx_0 = d \);
@@ -47,7 +53,9 @@ Notation: \( \bx_0 \) is a data point, \( \bx_{1:T} \) its latents (not to be co
     \begin{equation*}
         \bx_t = \sqrt{\alpha_t}\,\bx_{t-1} + \sqrt{1 - \alpha_t}\,\beps_t, \quad \beps_t \iid \Normal(\zero, \bI), \qquad q(\bx_t \mid \bx_{t-1}) = \Normal\pbrac{\bx_t; \sqrt{\alpha_t}\bx_{t-1}, (1 - \alpha_t)\bI},
     \end{equation*}
-    \( q(\bx_{1:T} \mid \bx_0) = \prod_{t=1}^{T}q(\bx_t \mid \bx_{t-1}) \). The \intro{noise schedule} \( \alpha_t \in (0, 1) \) is fixed, with per-step noise \( 1 - \alpha_t \) small at first and increasing.
+    \( q(\bx_{1:T} \mid \bx_0) = \prod_{t=1}^{T}q(\bx_t \mid \bx_{t-1}) \).
+
+    The \intro{noise schedule} \( \alpha_t \in (0, 1) \) is fixed, with per-step noise \( 1 - \alpha_t \) small at first and increasing.
 \end{definition}
 
 \begin{theorem}{Closed-form marginals}{ddpm-marginal}
@@ -57,9 +65,15 @@ Notation: \( \bx_0 \) is a data point, \( \bx_{1:T} \) its latents (not to be co
     \), i.e.\ \( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\,\beps \), \( \beps \sim \Normal(\zero, \bI) \). As \( \bar{\alpha}_T \to 0 \), \( q(\bx_T \mid \bx_0) \to \Normal(\zero, \bI) \), the \kl{stationary distribution}.
 \end{theorem}
 \begin{proof}
-    \pthmref{thm:ar1}. Unrolling one step: \( \bx_t = \sqrt{\alpha_t\alpha_{t-1}}\bx_{t-2} + \sqrt{\alpha_t(1 - \alpha_{t-1})}\beps_{t-1} + \sqrt{1 - \alpha_t}\beps_t \), and the two independent noises combine into \( \sqrt{1 - \alpha_t\alpha_{t-1}}\bar{\beps} \) (variances add). Recurse to \( \bx_0 \).
+    \pthmref{thm:ar1}.
+
+    Unrolling one step: \( \bx_t = \sqrt{\alpha_t\alpha_{t-1}}\bx_{t-2} + \sqrt{\alpha_t(1 - \alpha_{t-1})}\beps_{t-1} + \sqrt{1 - \alpha_t}\beps_t \), and the two independent noises combine into \( \sqrt{1 - \alpha_t\alpha_{t-1}}\bar{\beps} \) (variances add).
+
+    Recurse to \( \bx_0 \).
 \end{proof}
-Consequences: any latent can be sampled directly from \( \bx_0 \) without hopping through \( t \) steps (essential for training), and the signal-to-noise ratio \( \mathrm{SNR}(t) = \bar{\alpha}_t/(1 - \bar{\alpha}_t) \) decreases monotonically. Entropy increases along the chain: information about \( \bx_0 \) is compressed not by reducing dimension but by adding noise.
+Consequences: any latent can be sampled directly from \( \bx_0 \) without hopping through \( t \) steps (essential for training), and the signal-to-noise ratio \( \mathrm{SNR}(t) = \bar{\alpha}_t/(1 - \bar{\alpha}_t) \) decreases monotonically.
+
+Entropy increases along the chain: information about \( \bx_0 \) is compressed not by reducing dimension but by adding noise.
 
 \section{The reverse (decoding) model}
 \profref{GenAI}{77}
@@ -71,7 +85,13 @@ Consequences: any latent can be sampled directly from \( \bx_0 \) without hoppin
         p_\theta(\bx_{0:T}) = p(\bx_T)\prod_{t=1}^{T}p_\theta(\bx_{t-1} \mid \bx_t), \qquad p(\bx_T) = \Normal(\zero, \bI), \qquad p_\theta(\bx_{t-1} \mid \bx_t) = \Normal\pbrac{\bmu_\theta(\bx_t, t), \bSigma_\theta(\bx_t, t)} .
     \end{equation*}
 \end{definition}
-\textbf{Why Gaussian reverse steps?} A random process is a time-indexed collection of RVs; every forward process has a reverse process, and every forward SDE a reverse SDE \citep{song2021sde}. When the forward steps are small Gaussian perturbations, the true reverse conditionals \( q(\bx_{t-1} \mid \bx_t) \) are approximately Gaussian, so the design choice is justified. DDPM does \emph{not} assume the data are Gaussian; only the small reverse steps are. In practice \( \bSigma_\theta = \sigma_t^2\bI \) is fixed (learning it was not found beneficial) and only \( \bmu_\theta \) is learnt.
+\textbf{Why Gaussian reverse steps?} A random process is a time-indexed collection of RVs; every forward process has a reverse process, and every forward SDE a reverse SDE \citep{song2021sde}.
+
+When the forward steps are small Gaussian perturbations, the true reverse conditionals \( q(\bx_{t-1} \mid \bx_t) \) are approximately Gaussian, so the design choice is justified.
+
+DDPM does \emph{not} assume the data are Gaussian; only the small reverse steps are.
+
+In practice \( \bSigma_\theta = \sigma_t^2\bI \) is fixed (learning it was not found beneficial) and only \( \bmu_\theta \) is learnt.
 
 \section{The ELBO, derived}\label{sec:ddpm-elbo}
 \profref{GenAI}{78--85}
@@ -99,7 +119,9 @@ Consequences: any latent can be sampled directly from \( \bx_0 \) without hoppin
         \log\frac{p_\theta(\bx_{0:T})}{q(\bx_{1:T} \mid \bx_0)} = \log p_\theta(\bx_0 \mid \bx_1) + \log\frac{p(\bx_T)}{q(\bx_T \mid \bx_0)} + \sum_{t=2}^{T}\log\frac{p_\theta(\bx_{t-1} \mid \bx_t)}{q(\bx_{t-1} \mid \bx_t, \bx_0)} .
     \end{equation*}
 
-    \textbf{Step 5} (marginalise irrelevant latents): each term depends on few variables, and by the tower property \( \E_{q(\bx_{1:T} \mid \bx_0)}[g(\bx_{t-1}, \bx_t)] = \E_{q(\bx_t \mid \bx_0)}\E_{q(\bx_{t-1} \mid \bx_t, \bx_0)}[g] \). The inner expectation of the log-ratio is minus a KL.
+    \textbf{Step 5} (marginalise irrelevant latents): each term depends on few variables, and by the tower property \( \E_{q(\bx_{1:T} \mid \bx_0)}[g(\bx_{t-1}, \bx_t)] = \E_{q(\bx_t \mid \bx_0)}\E_{q(\bx_{t-1} \mid \bx_t, \bx_0)}[g] \).
+
+    The inner expectation of the log-ratio is minus a KL.
 \end{proof}
 
 \begin{theorem}{The tractable posterior}{ddpm-posterior}
@@ -112,7 +134,9 @@ Consequences: any latent can be sampled directly from \( \bx_0 \) without hoppin
     \end{equation*}
 \end{theorem}
 \begin{proof}
-    \( q(\bx_{t-1} \mid \bx_t, \bx_0) \propto q(\bx_t \mid \bx_{t-1})\,q(\bx_{t-1} \mid \bx_0) \): a linear-Gaussian likelihood \( \Normal(\sqrt{\alpha_t}\bx_{t-1}, (1 - \alpha_t)\bI) \) times a Gaussian prior \( \Normal(\sqrt{\bar{\alpha}_{t-1}}\bx_0, (1 - \bar{\alpha}_{t-1})\bI) \). The log-density in \( \bx_{t-1} \) is
+    \( q(\bx_{t-1} \mid \bx_t, \bx_0) \propto q(\bx_t \mid \bx_{t-1})\,q(\bx_{t-1} \mid \bx_0) \): a linear-Gaussian likelihood \( \Normal(\sqrt{\alpha_t}\bx_{t-1}, (1 - \alpha_t)\bI) \) times a Gaussian prior \( \Normal(\sqrt{\bar{\alpha}_{t-1}}\bx_0, (1 - \bar{\alpha}_{t-1})\bI) \).
+
+    The log-density in \( \bx_{t-1} \) is
     \begin{equation*}
         -\frac{1}{2}\bbrac{\pbrac{\frac{\alpha_t}{1 - \alpha_t} + \frac{1}{1 - \bar{\alpha}_{t-1}}}\norm{\bx_{t-1}}^2 - 2\bx_{t-1}^\top\pbrac{\frac{\sqrt{\alpha_t}}{1 - \alpha_t}\bx_t + \frac{\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}}\bx_0}} + \text{const} .
     \end{equation*}
@@ -154,19 +178,27 @@ Consequences: any latent can be sampled directly from \( \bx_0 \) without hoppin
     \( \beps \)-row: substitute \( \bx_0 = (\bx_t - \sqrt{1 - \bar{\alpha}_t}\beps)/\sqrt{\bar{\alpha}_t} \) into \( \bmu_q \); the \( \bx_t \) coefficients combine to \( \frac{1}{\sqrt{\alpha_t}} \) (same algebra as the precision above) and the \( \beps \) coefficient is \( -\frac{1 - \alpha_t}{\sqrt{\alpha_t}\sqrt{1 - \bar{\alpha}_t}} \).
     Score row: substitute Tweedie's \( \bx_0 = (\bx_t + (1 - \bar{\alpha}_t)\nabla\log p(\bx_t))/\sqrt{\bar{\alpha}_t} \) \plemref{lem:tweedie}.
 \end{proof}
-\citet{ho2020ddpm} drop the weights: \( \calL_{\text{simple}} = \E_{t, \bx_0, \beps}\norm{\beps - \hat{\beps}_\theta(\sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps, t)}^2 \). Unlike in a GAN or VAE, the network never outputs a novel sample: it is a denoiser for every noise level; generation comes from iterating it.
+\citet{ho2020ddpm} drop the weights: \( \calL_{\text{simple}} = \E_{t, \bx_0, \beps}\norm{\beps - \hat{\beps}_\theta(\sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps, t)}^2 \).
+
+Unlike in a GAN or VAE, the network never outputs a novel sample: it is a denoiser for every noise level; generation comes from iterating it.
 
 \section{The score view}\label{sec:score}
 \profref{GenAI}{99--101}
 
 
-The \intro{score} of a density is \( \nabla_\bx\log p(\bx) \): it needs no normalising constant (log is monotone and the constant's gradient vanishes).
+The \intro{score}\origin{song2019ncsn} of a density is \( \nabla_\bx\log p(\bx) \): it needs no normalising constant (log is monotone and the constant's gradient vanishes).
 
 \begin{lemma}{Tweedie's formula \citep{efron2011tweedie}}{tweedie}
-    If \( \bx_t \mid \bx_0 \sim \Normal(\bmu(\bx_0), \bSigma) \) with \( \bSigma \) independent of \( \bx_0 \), then \( \E[\bmu(\bx_0) \mid \bx_t] = \bx_t + \bSigma\nabla\log p(\bx_t) \). For DDPM: \( \sqrt{\bar{\alpha}_t}\,\E[\bx_0 \mid \bx_t] = \bx_t + (1 - \bar{\alpha}_t)\nabla\log p(\bx_t) \). This is \intro{Tweedie's formula}.
+    If \( \bx_t \mid \bx_0 \sim \Normal(\bmu(\bx_0), \bSigma) \) with \( \bSigma \) independent of \( \bx_0 \), then \( \E[\bmu(\bx_0) \mid \bx_t] = \bx_t + \bSigma\nabla\log p(\bx_t) \).
+
+    For DDPM: \( \sqrt{\bar{\alpha}_t}\,\E[\bx_0 \mid \bx_t] = \bx_t + (1 - \bar{\alpha}_t)\nabla\log p(\bx_t) \).
+
+    This is \intro{Tweedie's formula}\origin{efron2011tweedie}.
 \end{lemma}
 \begin{proof}
-    \( \nabla_{\bx_t}p(\bx_t) = \int\nabla_{\bx_t}\Normal(\bx_t; \bmu, \bSigma)p(\bx_0)\dd\bx_0 = \int\bSigma^{-1}(\bmu - \bx_t)p(\bx_t, \bx_0)\dd\bx_0 \). Divide by \( p(\bx_t) \): \( \nabla\log p(\bx_t) = \bSigma^{-1}(\E[\bmu \mid \bx_t] - \bx_t) \).
+    \( \nabla_{\bx_t}p(\bx_t) = \int\nabla_{\bx_t}\Normal(\bx_t; \bmu, \bSigma)p(\bx_0)\dd\bx_0 = \int\bSigma^{-1}(\bmu - \bx_t)p(\bx_t, \bx_0)\dd\bx_0 \).
+
+    Divide by \( p(\bx_t) \): \( \nabla\log p(\bx_t) = \bSigma^{-1}(\E[\bmu \mid \bx_t] - \bx_t) \).
 \end{proof}
 
 \begin{corollary}{Score = scaled negative noise}{score-noise}
@@ -175,18 +207,30 @@ The \intro{score} of a density is \( \nabla_\bx\log p(\bx) \): it needs no norma
     \), and \( \nabla\log p(\bx_t) = -\frac{\E[\beps \mid \bx_t]}{\sqrt{1 - \bar{\alpha}_t}} \). So a noise predictor is a score predictor: \( \mathbf{s}_\theta(\bx_t, t) = -\hat{\beps}_\theta(\bx_t, t)/\sqrt{1 - \bar{\alpha}_t} \). More noise means a flatter density and a smaller score.
 \end{corollary}
 \begin{proof}
-    Differentiate the Gaussian: \( -(\bx_t - \sqrt{\bar{\alpha}_t}\bx_0)/(1 - \bar{\alpha}_t) = -\sqrt{1 - \bar{\alpha}_t}\beps/(1 - \bar{\alpha}_t) \). For the marginal, combine Tweedie with \( \bx_0 = (\bx_t - \sqrt{1 - \bar{\alpha}_t}\beps)/\sqrt{\bar{\alpha}_t} \).
+    Differentiate the Gaussian: \( -(\bx_t - \sqrt{\bar{\alpha}_t}\bx_0)/(1 - \bar{\alpha}_t) = -\sqrt{1 - \bar{\alpha}_t}\beps/(1 - \bar{\alpha}_t) \).
+
+    For the marginal, combine Tweedie with \( \bx_0 = (\bx_t - \sqrt{1 - \bar{\alpha}_t}\beps)/\sqrt{\bar{\alpha}_t} \).
 \end{proof}
 
 \begin{theorem}{Denoising score matching \citep{vincent2011dsm}}{dsm}
     \(
         \E_{\bx_0, \bx_t}\norm{\mathbf{s}_\theta(\bx_t) - \nabla\log q(\bx_t \mid \bx_0)}^2 = \E_{\bx_t}\norm{\mathbf{s}_\theta(\bx_t) - \nabla\log p(\bx_t)}^2 + C
-    \) with \( C \) independent of \( \theta \). Regressing on the tractable conditional score learns the intractable marginal score; this is \intro{denoising score matching}.
+    \) with \( C \) independent of \( \theta \). Regressing on the tractable conditional score learns the intractable marginal score; this is \intro{denoising score matching}\origin{vincent2011dsm}.
 \end{theorem}
 \begin{proof}
-    Expand both squares. The \( \norm{\mathbf{s}_\theta}^2 \) terms agree. Cross terms: \( \E_{\bx_t}\mathbf{s}_\theta^\top\nabla\log p(\bx_t) = \int\mathbf{s}_\theta^\top\nabla p(\bx_t) = \int\mathbf{s}_\theta^\top\int\nabla_{\bx_t}q(\bx_t \mid \bx_0)p(\bx_0)\dd\bx_0\dd\bx_t = \E_{\bx_0, \bx_t}\mathbf{s}_\theta^\top\nabla\log q(\bx_t \mid \bx_0) \). The remaining terms do not involve \( \theta \). (Same argument as \pthmref{thm:fm-cfm}.)
+    Expand both squares.
+
+    The \( \norm{\mathbf{s}_\theta}^2 \) terms agree.
+
+    Cross terms: \( \E_{\bx_t}\mathbf{s}_\theta^\top\nabla\log p(\bx_t) = \int\mathbf{s}_\theta^\top\nabla p(\bx_t) = \int\mathbf{s}_\theta^\top\int\nabla_{\bx_t}q(\bx_t \mid \bx_0)p(\bx_0)\dd\bx_0\dd\bx_t = \E_{\bx_0, \bx_t}\mathbf{s}_\theta^\top\nabla\log q(\bx_t \mid \bx_0) \).
+
+    The remaining terms do not involve \( \theta \).
+
+    (Same argument as \pthmref{thm:fm-cfm}.)
 \end{proof}
-Hence solving the DDPM noise regression is implicitly score matching. With a score, \kl{Langevin dynamics} samples \( p \); connecting SDEs to sampling is the score-SDE view \citep{song2021sde, song2021blog}.
+Hence solving the DDPM noise regression is implicitly score matching.
+
+With a score, \kl{Langevin dynamics} samples \( p \); connecting SDEs to sampling is the score-SDE view \citep{song2021sde, song2021blog}.
 
 \section{Training and sampling}\label{sec:ddpm-algos}
 \profref{GenAI}{91--96}
@@ -236,33 +280,45 @@ The network (usually a U-Net: downsampling then upsampling with skip connections
 \profref{GenAI}{101--104}
 
 
-Theory estimates marginals, but we want conditionals \( p(\bx_0 \mid \by) \) (\( \by \): class label, text embedding from BERT / CLIP / T5). Bayes' rule in score form:
+Theory estimates marginals, but we want conditionals \( p(\bx_0 \mid \by) \) (\( \by \): class label, text embedding from BERT / CLIP / T5).
+
+Bayes' rule in score form:
 \begin{equation*}
     \nabla\log p(\bx_t \mid \by) = \underbrace{\nabla\log p(\bx_t)}_{\text{unconditional score}} + \underbrace{\nabla\log p(\by \mid \bx_t)}_{\text{classifier gradient}} \qquad (\nabla\log p(\by) = 0) .
 \end{equation*}
 \begin{itemize}
-    \item \textbf{\intro{classifier guidance}} \citep{dhariwal2021beat}: train a separate classifier \( p_\phi(\by \mid \bx_t) \) on noisy inputs at every noise level (an off-the-shelf captioner trained on clean images fails) and sample with \( \nabla\log p(\bx_t) + \lambda\nabla\log p_\phi(\by \mid \bx_t) \). Converts a marginal sampler into a conditional one; cross terms are neglected.
-    \item \textbf{\intro{classifier-free guidance}} \citep{ho2022cfg} (SOTA): use Bayes again, \( \nabla\log p(\by \mid \bx_t) = \nabla\log p(\bx_t \mid \by) - \nabla\log p(\bx_t) \), so
+    \item \textbf{\intro{classifier guidance}\origin{dhariwal2021beat}}: train a separate classifier \( p_\phi(\by \mid \bx_t) \) on noisy inputs at every noise level (an off-the-shelf captioner trained on clean images fails) and sample with \( \nabla\log p(\bx_t) + \lambda\nabla\log p_\phi(\by \mid \bx_t) \).
+
+    Converts a marginal sampler into a conditional one; cross terms are neglected.
+    \item \textbf{\intro{classifier-free guidance}\origin{ho2022cfg}} (SOTA): use Bayes again, \( \nabla\log p(\by \mid \bx_t) = \nabla\log p(\bx_t \mid \by) - \nabla\log p(\bx_t) \), so
         \begin{equation*}
             \nabla\log p(\bx_t) + \lambda\nabla\log p(\by \mid \bx_t) = \lambda\nabla\log p(\bx_t \mid \by) + (1 - \lambda)\nabla\log p(\bx_t) .
         \end{equation*}
-        Train one network with the condition randomly replaced by a null token \( \emptyset \) (e.g.\ 10\% of the time), and at sampling time use \( \hat{\beps} = \lambda\hat{\beps}_\theta(\bx_t, \by) + (1 - \lambda)\hat{\beps}_\theta(\bx_t, \emptyset) \). \( \lambda > 1 \) extrapolates: sharper, more prompt-faithful, less diverse.
+        Train one network with the condition randomly replaced by a null token \( \emptyset \) (e.g.\ 10\% of the time), and at sampling time use \( \hat{\beps} = \lambda\hat{\beps}_\theta(\bx_t, \by) + (1 - \lambda)\hat{\beps}_\theta(\bx_t, \emptyset) \).
+
+        \( \lambda > 1 \) extrapolates: sharper, more prompt-faithful, less diverse.
 \end{itemize}
 
 \section{Latent diffusion}\label{sec:ldm}
 \profref{GenAI}{105--106}
 
 
-\intro{latent diffusion} \citep{rombach2022ldm}: train an autoencoder (e.g.\ a VQ-VAE \psecref{sec:vqvae}) \( E_\phi, D_\psi \) with \( \bz_0 = E_\phi(\bx_0) \in \R^k \), \( k \ll d \); project the dataset to latents; train a DDPM on \( \set{\bz_0} \); generate \( \bz_{\text{new}} \) by reverse diffusion and decode \( \bx_{\text{new}} = D_\psi(\bz_{\text{new}}) \). Stable Diffusion; also image editing.
+\intro{latent diffusion} \citep{rombach2022ldm}: train an autoencoder (e.g.\ a VQ-VAE \psecref{sec:vqvae}) \( E_\phi, D_\psi \) with \( \bz_0 = E_\phi(\bx_0) \in \R^k \), \( k \ll d \); project the dataset to latents; train a DDPM on \( \set{\bz_0} \); generate \( \bz_{\text{new}} \) by reverse diffusion and decode \( \bx_{\text{new}} = D_\psi(\bz_{\text{new}}) \).
+
+Stable Diffusion; also image editing.
 
 \section{DDIM}\label{sec:ddim}
 \profref{GenAI}{106--111}
 
 
-\paragraph{Two problems with DDPM.} (i) Slow sampling (\( T \approx 1000 \) sequential network calls). (ii) No deterministic posterior inference: the forward process is stochastic, so running it repeatedly from one \( \bx_0 \) gives different \( \bx_T \); there is no unique \( \bx_T \) that generates a given \( \bx_0 \) (non-unique invertibility), which hampers editing.
+\paragraph{Two problems with DDPM.} (i) Slow sampling (\( T \approx 1000 \) sequential network calls).
+
+(ii) No deterministic posterior inference: the forward process is stochastic, so running it repeatedly from one \( \bx_0 \) gives different \( \bx_T \); there is no unique \( \bx_T \) that generates a given \( \bx_0 \) (non-unique invertibility), which hampers editing.
 
 \begin{examtip}[Notation]
-    The DDIM paper and the instructor's notes write \( \alpha_t \) for the cumulative product. We keep \( \bar{\alpha}_t \) for consistency with the rest of the chapter.
+    The DDIM paper and the instructor's notes write \( \alpha_t \) for the cumulative product.
+
+    We keep \( \bar{\alpha}_t \) for consistency with the rest of the chapter.
 \end{examtip}
 
 \begin{definition}{Non-Markovian forward family \citep{song2021ddim}}{ddim-family}
@@ -277,11 +333,15 @@ Theory estimates marginals, but we want conditionals \( p(\bx_0 \mid \by) \) (\(
     For every \( \sigma \) and \( t \), \( q_\sigma(\bx_t \mid \bx_0) = \Normal(\sqrt{\bar{\alpha}_t}\bx_0, (1 - \bar{\alpha}_t)\bI) \).
 \end{lemma}
 \begin{proof}
-    Downward induction from \( t = T \). If \( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps \), then \( \frac{\bx_t - \sqrt{\bar{\alpha}_t}\bx_0}{\sqrt{1 - \bar{\alpha}_t}} = \beps \) and \( \bx_{t-1} = \sqrt{\bar{\alpha}_{t-1}}\bx_0 + \sqrt{1 - \bar{\alpha}_{t-1} - \sigma_t^2}\,\beps + \sigma_t\mathbf{w} \) with independent \( \beps, \mathbf{w} \): Gaussian with mean \( \sqrt{\bar{\alpha}_{t-1}}\bx_0 \) and variance \( (1 - \bar{\alpha}_{t-1} - \sigma_t^2) + \sigma_t^2 = 1 - \bar{\alpha}_{t-1} \).
+    Downward induction from \( t = T \).
+
+    If \( \bx_t = \sqrt{\bar{\alpha}_t}\bx_0 + \sqrt{1 - \bar{\alpha}_t}\beps \), then \( \frac{\bx_t - \sqrt{\bar{\alpha}_t}\bx_0}{\sqrt{1 - \bar{\alpha}_t}} = \beps \) and \( \bx_{t-1} = \sqrt{\bar{\alpha}_{t-1}}\bx_0 + \sqrt{1 - \bar{\alpha}_{t-1} - \sigma_t^2}\,\beps + \sigma_t\mathbf{w} \) with independent \( \beps, \mathbf{w} \): Gaussian with mean \( \sqrt{\bar{\alpha}_{t-1}}\bx_0 \) and variance \( (1 - \bar{\alpha}_{t-1} - \sigma_t^2) + \sigma_t^2 = 1 - \bar{\alpha}_{t-1} \).
 \end{proof}
 
 \begin{theorem}{DDIM shares the DDPM objective}{ddim}
-    The (noise-prediction) ELBO depends on the forward process only through the marginals \( q(\bx_t \mid \bx_0) \), so for every \( \sigma \) it equals the DDPM objective up to weights and constants. A network trained as a DDPM is simultaneously a trained model for every member of the family: training is identical; only inference differs.
+    The (noise-prediction) ELBO depends on the forward process only through the marginals \( q(\bx_t \mid \bx_0) \), so for every \( \sigma \) it equals the DDPM objective up to weights and constants.
+
+    A network trained as a DDPM is simultaneously a trained model for every member of the family: training is identical; only inference differs.
 \end{theorem}
 \begin{proof}[Proof sketch]
     With \( p_\theta(\bx_{t-1} \mid \bx_t) = q_\sigma(\bx_{t-1} \mid \bx_t, \hat{\bx}_0(\bx_t)) \), each denoising KL is a squared difference of means, \( \propto\norm{\bx_0 - \hat{\bx}_0(\bx_t)}^2 \propto\norm{\beps - \hat{\beps}_\theta(\bx_t)}^2 \), evaluated under \( q(\bx_t \mid \bx_0) \), which is the same for all \( \sigma \) by \plemref{lem:ddim-marginals}.
@@ -298,7 +358,9 @@ Theory estimates marginals, but we want conditionals \( p(\bx_0 \mid \by) \) (\(
 (the instructor's notes write \( \sigma_t^2\mathbf{w} \); the standard deviation \( \sigma_t \) is correct).
 \begin{itemize}
     \item \( \sigma_t = \sqrt{\frac{1 - \bar{\alpha}_{t-1}}{1 - \bar{\alpha}_t}}\sqrt{1 - \frac{\bar{\alpha}_t}{\bar{\alpha}_{t-1}}} = \sigma_q(t) \): recovers DDPM.
-    \item \( \sigma_t = 0 \): the \intro{DDIM}. Deterministic given \( \bx_T \); the corresponding forward map is also deterministic, so \( \bx_0 \leftrightarrow \bx_T \) is uniquely invertible (DDIM inversion, editing); and any increasing sub-sequence of timesteps can be used, giving 10--50 step sampling without retraining.
+    \item \( \sigma_t = 0 \): the \intro{DDIM}\origin{song2021ddim}.
+
+    Deterministic given \( \bx_T \); the corresponding forward map is also deterministic, so \( \bx_0 \leftrightarrow \bx_T \) is uniquely invertible (DDIM inversion, editing); and any increasing sub-sequence of timesteps can be used, giving 10--50 step sampling without retraining.
 \end{itemize}
 
 \begin{algorithm}[H]

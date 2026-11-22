@@ -3,7 +3,13 @@
 \chapter{Latent variable models and EM}\label{chap:lvm}
 
 \begin{intuition}
-    Explain each observation through a hidden cause \( \bz \). The likelihood then needs an integral over \( \bz \), which is hard; Jensen's inequality turns it into a tractable lower bound, the ELBO. EM maximises the ELBO by coordinate ascent when the posterior is tractable (GMMs); VAEs and diffusion models maximise it with neural networks when it is not. References: \citep[Ch.~9]{bishop2006prml}, \citep{dempster1977em}.
+    Explain each observation through a hidden cause \( \bz \).
+
+    The likelihood then needs an integral over \( \bz \), which is hard; Jensen's inequality turns it into a tractable lower bound, the ELBO.
+
+    EM maximises the ELBO by coordinate ascent when the posterior is tractable (GMMs); VAEs and diffusion models maximise it with neural networks when it is not.
+
+    References: \citep[Ch.~9]{bishop2006prml}, \citep{dempster1977em}.
 \end{intuition}
 
 \section{Latent variable models}\label{sec:lvm}
@@ -36,12 +42,16 @@
 \begin{itemize}
     \item \textbf{Discrete \( \bz \)}: \( \bz_i \mid \bx_i \) is a cluster assignment (mixture models, \( k \)-means, GMM).
     \item \textbf{Continuous \( \bz \)}: \( \bz_i \mid \bx_i \) is a feature vector / embedding (autoencoders, VAEs, diffusion).
-    \item With an easy prior and a decoder, an LVM is \emph{generative}: \( \bz \sim p(\bz) \), \( \bx \sim p_\theta(\bx \mid \bz) \). Interpretable latents remain an open problem.
+    \item With an easy prior and a decoder, an LVM is \emph{generative}: \( \bz \sim p(\bz) \), \( \bx \sim p_\theta(\bx \mid \bz) \).
+
+    Interpretable latents remain an open problem.
 \end{itemize}
 
 \section{The evidence lower bound}\label{sec:elbo}
 
-MLE needs the \emph{evidence} \( \ell(\theta) = \log p_\theta(\bx) = \log\int p_\theta(\bx, \bz)\dd\bz \): a log of an integral (``log of sums''), intractable in general. We want sums of logs.
+MLE needs the \emph{evidence} \( \ell(\theta) = \log p_\theta(\bx) = \log\int p_\theta(\bx, \bz)\dd\bz \): a log of an integral (``log of sums''), intractable in general.
+
+We want sums of logs.
 
 \begin{theorem}{ELBO and its gap}{elbo}
     For any density \( q(\bz \mid \bx) \) (the \intro{variational posterior}),
@@ -52,7 +62,9 @@ MLE needs the \emph{evidence} \( \ell(\theta) = \log p_\theta(\bx) = \log\int p_
 \end{theorem}
 \begin{proof}
     \emph{Via Jensen:} \( \log p_\theta(\bx) = \log\E_q\bbrac{\frac{p_\theta(\bx, \bz)}{q(\bz \mid \bx)}} \geq \E_q\bbrac{\log\frac{p_\theta(\bx, \bz)}{q(\bz \mid \bx)}} \).
-    \emph{Exact gap:} write \( p_\theta(\bx, \bz) = p_\theta(\bz \mid \bx)p_\theta(\bx) \): \( \calJ_\theta(q) = \E_q\log p_\theta(\bx) + \E_q\log\frac{p_\theta(\bz \mid \bx)}{q(\bz \mid \bx)} = \log p_\theta(\bx) - \KL{q}{p_\theta(\bz \mid \bx)} \). Gibbs' inequality \pthmref{thm:gibbs} gives the equality condition.
+    \emph{Exact gap:} write \( p_\theta(\bx, \bz) = p_\theta(\bz \mid \bx)p_\theta(\bx) \): \( \calJ_\theta(q) = \E_q\log p_\theta(\bx) + \E_q\log\frac{p_\theta(\bz \mid \bx)}{q(\bz \mid \bx)} = \log p_\theta(\bx) - \KL{q}{p_\theta(\bz \mid \bx)} \).
+
+    Gibbs' inequality \pthmref{thm:gibbs} gives the equality condition.
 \end{proof}
 
 \begin{proposition}{Equivalent forms of the ELBO}{elbo-forms}
@@ -87,7 +99,9 @@ The E-step builds a lower bound that touches \( \ell \) at \( \theta_t \); the M
         p_\theta(\bx) = \sum_{k=1}^{K}\pi_k\Normal(\bx; \bmu_k, \bSigma_k)
     \), \( \theta = \set{\pi_k, \bmu_k, \bSigma_k}_{k=1}^{K} \).
 \end{definition}
-Multi-modal densities are poorly fit by unimodal models; GMMs are universal density approximators. They are samplers (pick \( k \sim \pi \), then sample \( \Normal_k \)) and soft clusterers via the responsibilities \( p_\theta(z = k \mid \bx) \).
+Multi-modal densities are poorly fit by unimodal models; GMMs are universal density approximators.
+
+They are samplers (pick \( k \sim \pi \), then sample \( \Normal_k \)) and soft clusterers via the responsibilities \( p_\theta(z = k \mid \bx) \).
 
 \begin{center}
     \begin{tikzpicture}
@@ -104,7 +118,7 @@ Multi-modal densities are poorly fit by unimodal models; GMMs are universal dens
 \profref{Math-ML}{37--45; GenAI p.~49--51}
 
 
-The \intro{EM algorithm} is coordinate ascent on \( \sum_i\calJ_\theta(q_i) \):
+The \intro{EM algorithm}\origin{dempster1977em} is coordinate ascent on \( \sum_i\calJ_\theta(q_i) \):
 
 \begin{algorithm}[H]
     \caption{Expectation--maximisation}\label{alg:em}
@@ -131,14 +145,24 @@ The \intro{EM algorithm} is coordinate ascent on \( \sum_i\calJ_\theta(q_i) \):
     \end{equation*}
 \end{theorem}
 \begin{proof}
-    The E-step is Bayes' rule. The M-step objective is \( Q(\theta) = \sum_{i,k}\gamma_{ik}\bbrac{\log\pi_k + \log\Normal(\bx_i; \bmu_k, \bSigma_k)} \).
-    \( \nabla_{\bmu_k}Q = \sum_i\gamma_{ik}\bSigma_k^{-1}(\bx_i - \bmu_k) = \zero \) gives \( \bmu_k \). Differentiating w.r.t.\ \( \bSigma_k^{-1} \) with \( \nabla_A\log\det A = A^{-\top} \) and \( \nabla_A\bv^\top A\bv = \bv\bv^\top \): \( \sum_i\gamma_{ik}\bbrac{\half\bSigma_k - \half(\bx_i - \bmu_k)(\bx_i - \bmu_k)^\top} = 0 \). For \( \pi \), maximise \( \sum_k N_k\log\pi_k \) s.t.\ \( \sum_k\pi_k = 1 \): exactly the categorical MLE \pexref{ex:cat-mle}, \( \pi_k = N_k/n \).
+    The E-step is Bayes' rule.
+
+    The M-step objective is \( Q(\theta) = \sum_{i,k}\gamma_{ik}\bbrac{\log\pi_k + \log\Normal(\bx_i; \bmu_k, \bSigma_k)} \).
+    \( \nabla_{\bmu_k}Q = \sum_i\gamma_{ik}\bSigma_k^{-1}(\bx_i - \bmu_k) = \zero \) gives \( \bmu_k \).
+
+    Differentiating w.r.t.\ \( \bSigma_k^{-1} \) with \( \nabla_A\log\det A = A^{-\top} \) and \( \nabla_A\bv^\top A\bv = \bv\bv^\top \): \( \sum_i\gamma_{ik}\bbrac{\half\bSigma_k - \half(\bx_i - \bmu_k)(\bx_i - \bmu_k)^\top} = 0 \).
+
+    For \( \pi \), maximise \( \sum_k N_k\log\pi_k \) s.t.\ \( \sum_k\pi_k = 1 \): exactly the categorical MLE \pexref{ex:cat-mle}, \( \pi_k = N_k/n \).
 \end{proof}
 
 \begin{itemize}
-    \item EM can get stuck in local optima (a known problem); it only guarantees monotonicity. \( k \)-means is the hard-assignment, shared-isotropic-covariance limit.
+    \item EM can get stuck in local optima (a known problem); it only guarantees monotonicity.
+
+    \( k \)-means is the hard-assignment, shared-isotropic-covariance limit.
     \item If the M-step has no closed form, take gradient steps (generalised EM).
-    \item If \( p_\theta(\bz \mid \bx) \) is \textbf{intractable} (a neural decoder), the E-step is impossible: amortise it with an encoder network \( q_\phi(\bz \mid \bx) \) and optimise the ELBO by SGD over \( (\theta, \phi) \). That is the VAE \psecref{chap:vae}.
+    \item If \( p_\theta(\bz \mid \bx) \) is \textbf{intractable} (a neural decoder), the E-step is impossible: amortise it with an encoder network \( q_\phi(\bz \mid \bx) \) and optimise the ELBO by SGD over \( (\theta, \phi) \).
+
+    That is the VAE \psecref{chap:vae}.
 \end{itemize}
 
 \begin{summary}
